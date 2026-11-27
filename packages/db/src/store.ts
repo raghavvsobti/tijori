@@ -1,4 +1,4 @@
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { money, type Account, type Category, type CategoryRule, type Entry, type RawMessage } from '@tijori/core';
 import type { Candidate, CaptureStore, LogEvent } from '@tijori/capture';
 import type { Db } from './migrate';
@@ -32,6 +32,19 @@ const rowToRule = (r: typeof categoryRules.$inferSelect): CategoryRule =>
 
 const rowToMessage = (r: typeof rawMessages.$inferSelect): RawMessage => ({ id: r.id, sender: r.sender, body: r.body, receivedAt: r.receivedAt });
 
+const rowToCategory = (r: typeof categories.$inferSelect): Category => ({ id: r.id, name: r.name, kind: r.kind as Category['kind'] });
+
+const rowToCandidate = (r: typeof candidates.$inferSelect): Candidate =>
+  withoutNullish({
+    id: r.id,
+    rawMessageId: r.rawMessageId,
+    accountId: r.accountId,
+    money: money(r.amountMinor, r.currency as Entry['money']['currency']),
+    merchant: r.merchant ?? undefined,
+    occurredAt: r.occurredAt,
+    suggestedCategoryId: r.suggestedCategoryId ?? undefined,
+  });
+
 const rowToEntry = (r: typeof entries.$inferSelect): Entry =>
   withoutNullish({
     id: r.id,
@@ -56,11 +69,15 @@ export class SqliteStore implements CaptureStore {
 
   accounts = (): Account[] => this.db.select().from(accounts).all().map(rowToAccount);
 
+  categories = (): Category[] => this.db.select().from(categories).all().map(rowToCategory);
+
   entries = (): Entry[] => this.db.select().from(entries).orderBy(asc(entries.occurredAt)).all().map(rowToEntry);
 
   rules = (): CategoryRule[] => this.db.select().from(categoryRules).all().map(rowToRule);
 
   recentMessages = (): RawMessage[] => this.db.select().from(rawMessages).orderBy(asc(rawMessages.receivedAt)).all().map(rowToMessage);
+
+  candidates = (): Candidate[] => this.db.select().from(candidates).orderBy(asc(candidates.occurredAt)).all().map(rowToCandidate);
 
   saveMessage = (m: RawMessage): void => {
     this.db.insert(rawMessages).values({ id: m.id, sender: m.sender, body: m.body, receivedAt: m.receivedAt }).run();
@@ -86,6 +103,10 @@ export class SqliteStore implements CaptureStore {
       .run();
   };
 
+  deleteEntry = (id: string): void => {
+    this.db.delete(entries).where(eq(entries.id, id)).run();
+  };
+
   saveCandidate = (c: Candidate): void => {
     this.db
       .insert(candidates)
@@ -101,6 +122,12 @@ export class SqliteStore implements CaptureStore {
       })
       .run();
   };
+
+  removeCandidate = (id: string): void => {
+    this.db.delete(candidates).where(eq(candidates.id, id)).run();
+  };
+
+  addRule = (r: CategoryRule): void => insertCategoryRule(this.db, r);
 
   log = (e: LogEvent): void => {
     this.db.insert(logEvents).values({ recordedAt: new Date().toISOString(), payload: JSON.stringify(e) }).run();

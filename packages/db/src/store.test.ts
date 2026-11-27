@@ -50,12 +50,50 @@ describe('SqliteStore repositories', () => {
     expect(store.entries()).toEqual([entry]);
   });
 
-  it('saves a candidate without throwing and keeps it out of entries', () => {
+  it('saves a candidate without throwing, keeps it out of entries, and lists it back', () => {
+    const store = freshStore();
+    insertAccount(store.db, anAccount({ id: 'enbd' }));
+    store.saveMessage(aRawMessage({ id: 'm1', sender: 'ENBD' }));
+    const candidate = { id: 'c1', rawMessageId: 'm1', accountId: 'enbd', money: money(-9_500, 'AED'), occurredAt: '2026-11-27T10:00', suggestedCategoryId: undefined };
+    store.saveCandidate(candidate);
+    expect(store.entries()).toHaveLength(0);
+    expect(store.candidates()).toEqual([candidate]);
+  });
+
+  it('removes a candidate by id once it has been confirmed', () => {
     const store = freshStore();
     insertAccount(store.db, anAccount({ id: 'enbd' }));
     store.saveMessage(aRawMessage({ id: 'm1', sender: 'ENBD' }));
     store.saveCandidate({ id: 'c1', rawMessageId: 'm1', accountId: 'enbd', money: money(-9_500, 'AED'), occurredAt: '2026-11-27T10:00', suggestedCategoryId: undefined });
+    store.removeCandidate('c1');
+    expect(store.candidates()).toHaveLength(0);
+  });
+
+  it('deletes an entry by id', () => {
+    const store = freshStore();
+    insertAccount(store.db, anAccount({ id: 'enbd' }));
+    const entry = anEntry({ id: 'e1', accountId: 'enbd' });
+    store.saveEntry(entry);
+    store.deleteEntry('e1');
     expect(store.entries()).toHaveLength(0);
+  });
+
+  it('adds a rule at runtime through addRule, same as insertCategoryRule', () => {
+    const store = freshStore();
+    insertAccount(store.db, anAccount({ id: 'enbd' }));
+    insertCategory(store.db, { id: 'fuel', name: 'Fuel', kind: 'expense' });
+    store.addRule({ id: 'r1', categoryId: 'fuel', keywords: ['ENOC'] });
+    expect(store.rules()).toEqual([{ id: 'r1', categoryId: 'fuel', keywords: ['ENOC'] }]);
+  });
+
+  it('lists categories back in the shape they were inserted', () => {
+    const store = freshStore();
+    insertCategory(store.db, { id: 'fuel', name: 'Fuel', kind: 'expense' });
+    insertCategory(store.db, { id: 'salary', name: 'Salary', kind: 'income' });
+    expect(store.categories()).toEqual([
+      { id: 'fuel', name: 'Fuel', kind: 'expense' },
+      { id: 'salary', name: 'Salary', kind: 'income' },
+    ]);
   });
 
   it('logs an event and can read it back as the same discriminated union value', () => {
