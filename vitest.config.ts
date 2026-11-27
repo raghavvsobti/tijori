@@ -9,6 +9,7 @@ export default defineConfig({
       '@tijori/core': r('./packages/core/src/index.ts'),
       '@tijori/capture': r('./packages/capture/src/index.ts'),
       '@tijori/test-kit': r('./packages/test-kit/src/index.ts'),
+      '@tijori/db': r('./packages/db/src/index.ts'),
     },
   },
   test: {

@@ -13,7 +13,8 @@
     "paths": {
       "@tijori/core": ["packages/core/src/index.ts"],
       "@tijori/capture": ["packages/capture/src/index.ts"],
-      "@tijori/test-kit": ["packages/test-kit/src/index.ts"]
+      "@tijori/test-kit": ["packages/test-kit/src/index.ts"],
+      "@tijori/db": ["packages/db/src/index.ts"]
     }
   },
   "include": ["packages/*/src/**/*.ts"]
