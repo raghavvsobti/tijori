@@ -1,0 +1,23 @@
+appId: com.tijori.app
+name: "E2E-13 · FD maturity is calculated"
+tags: [wealth]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: baseline
+- tapOn: { id: "tab.wealth" }
+- tapOn: { id: "wealth.tile.deposits" }
+- tapOn: { id: "deposits.add" }
+- tapOn: { id: "fd.type.NRE" }
+- tapOn: { id: "fd.principal" }
+- inputText: "500000"
+- tapOn: { id: "fd.rate" }
+- inputText: "7.25"
+- tapOn: { id: "fd.term-months" }
+- inputText: "12"
+- tapOn: { id: "fd.start" }
+- inputText: "2025-12-14"
+- tapOn: { id: "fd.save" }
+- assertVisible: { id: "fd.maturity-value", text: "Rs 5,37,248" }
+- assertVisible: { id: "fd.matures-on", text: "14 Dec 2026" }

@@ -1,0 +1,4 @@
+appId: com.tijori.app
+---
+# Sends a message through the real capture pipeline (parse, dedupe, rules, balance check).
+- openLink: "tijori-test://inject-sms?sender=${SENDER}&body=${BODY}&at=${AT}"

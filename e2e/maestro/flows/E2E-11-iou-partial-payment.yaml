@@ -1,0 +1,16 @@
+appId: com.tijori.app
+name: "E2E-11 · Partial payment on an IOU"
+tags: [give-take]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: iou-rahul
+- tapOn: { id: "tab.activity" }
+- tapOn: { id: "activity.chip.give-take" }
+- tapOn: { id: "givetake.row.Rahul S." }
+- tapOn: { id: "iou.record-payment" }
+- inputText: "350"
+- tapOn: { id: "iou.save" }
+- assertVisible: { id: "givetake.row.Rahul S.", text: ".*AED 850.00.*" }
+- assertVisible: { id: "givetake.row.Rahul S.progress", text: "Paid 350 of 1,200" }

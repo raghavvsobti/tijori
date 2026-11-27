@@ -1,0 +1,31 @@
+appId: com.tijori.app
+name: "E2E-04 · OTP and duplicate are filtered"
+tags: [capture]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: baseline
+- runFlow:
+    file: ../subflows/inject-sms.yaml
+    env:
+      SENDER: ENBD
+      BODY: "Your%20OTP%20for%20transaction%20of%20AED%2095.00%20is%20482913.%20Do%20not%20share."
+      AT: "2026-11-27T14:05"
+- runFlow:
+    file: ../subflows/inject-sms.yaml
+    env:
+      SENDER: ENBD
+      BODY: "Purchase%20of%20AED%20142.30%20at%20CARREFOUR%20MOE%20with%20card%20ending%204821.%20Avl%20bal%20AED%209%2C360.00."
+      AT: "2026-11-27T13:42"
+- runFlow:
+    file: ../subflows/inject-sms.yaml
+    env:
+      SENDER: ENBD
+      BODY: "Purchase%20of%20AED%20142.30%20at%20CARREFOUR%20MOE%20with%20card%20ending%204821.%20Avl%20bal%20AED%209%2C360.00."
+      AT: "2026-11-27T13:44"
+- assertVisible: { id: "home.pending.count", text: "1" }
+- tapOn: { id: "tab.settings" }
+- tapOn: { id: "settings.activity-log" }
+- assertVisible: "OTP skipped"
+- assertVisible: "Duplicate ignored"

@@ -1,0 +1,13 @@
+appId: com.tijori.app
+name: "E2E-19 · INR tax zone and refund"
+tags: [tax]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: inr-income-200123
+- tapOn: { id: "tab.wealth" }
+- tapOn: { id: "wealth.tile.tax" }
+- assertVisible: { id: "tax.zone", text: "You are in the green zone" }
+- assertVisible: { id: "tax.payable", text: "Rs 0" }
+- assertVisible: { id: "tax.refund", text: "Rs 62,438" }

@@ -1,0 +1,17 @@
+appId: com.tijori.app
+name: "E2E-18 · Calendar day sheet and day log"
+tags: [insights]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: november
+- tapOn: { id: "tab.insights" }
+- tapOn: { id: "insights.calendar" }
+- tapOn: { id: "calendar.day.14" }
+- assertVisible: { id: "day.expense", text: "−AED 752.43" }
+- assertVisible: { id: "day.entries.count", text: "3" }
+- tapOn: { id: "day.note" }
+- inputText: "Ahmed's wedding"
+- tapOn: { id: "day.note.save" }
+- assertVisible: { id: "calendar.day.14.note-dot" }

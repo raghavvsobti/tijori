@@ -1,0 +1,17 @@
+appId: com.tijori.app
+name: "E2E-06 · Balance drift is flagged"
+tags: [capture, audit]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: baseline
+- runFlow:
+    file: ../subflows/inject-sms.yaml
+    env:
+      SENDER: Chase
+      BODY: "Chase%3A%20Your%20available%20balance%20on%20account%20ending%200917%20is%20%242%2C127.60."
+      AT: "2026-11-27T14:05"
+- assertVisible: { id: "home.balance-gap", text: "1 balance gap" }
+- tapOn: { id: "home.balance-gap" }
+- assertVisible: { id: "wealth.account.chase.gap", text: ".*gap \\$12.40.*" }

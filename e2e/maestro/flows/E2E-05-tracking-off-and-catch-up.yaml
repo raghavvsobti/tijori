@@ -1,0 +1,27 @@
+appId: com.tijori.app
+name: "E2E-05 · Tracking off, then catch up"
+tags: [capture]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: baseline
+- tapOn: { id: "tab.settings" }
+- tapOn: { id: "settings.tracking" }
+- runFlow:
+    file: ../subflows/inject-sms.yaml
+    env:
+      SENDER: ENBD
+      BODY: "Purchase%20of%20AED%2095.00%20at%20POS%20ENOC%201042%20with%20card%20ending%204821.%20Avl%20bal%20AED%209%2C265.00."
+      AT: "2026-11-27T14:05"
+- runFlow:
+    file: ../subflows/inject-sms.yaml
+    env:
+      SENDER: ENBD
+      BODY: "Purchase%20of%20AED%20142.30%20at%20CARREFOUR%20MOE%20with%20card%20ending%204821.%20Avl%20bal%20AED%209%2C360.00."
+      AT: "2026-11-27T15:00"
+- assertNotVisible: { id: "home.pending" }
+- tapOn: { id: "settings.tracking" }
+- assertVisible: { id: "catchup.count", text: "2" }
+- tapOn: { id: "catchup.review" }
+- assertVisible: { id: "prompt.position", text: "1 of 2" }

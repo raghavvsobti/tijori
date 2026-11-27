@@ -1,0 +1,14 @@
+appId: com.tijori.app
+name: "E2E-10 · Delete and undo"
+tags: [entry]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: carrefour-saved
+- tapOn: { id: "tab.activity" }
+- swipe: { from: { id: "activity.row.Carrefour" }, direction: LEFT }
+- tapOn: { id: "activity.row.Carrefour.delete" }
+- assertVisible: "Carrefour deleted"
+- tapOn: { id: "toast.undo" }
+- assertVisible: { id: "activity.row.Carrefour" }
