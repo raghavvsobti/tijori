@@ -1,0 +1,75 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Typecheck, unit, golden and integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test:coverage   # fails under 95% branch coverage in packages/core
+
+  e2e-web:
+    # Device suites need the app (milestone M3). Until then they run only on manual dispatch.
+    if: github.event_name == 'workflow_dispatch'
+    name: Playwright (web + desktop)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e:web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-report, path: playwright-report }
+
+  e2e-android:
+    # Device suites need the app (milestone M3). Until then they run only on manual dispatch.
+    if: github.event_name == 'workflow_dispatch'
+    name: Maestro on Android emulator
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: curl -fsSL "https://get.maestro.mobile.dev" | bash
+      - name: Build test APK and run flows
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          script: |
+            pnpm --filter mobile exec expo run:android --variant debug
+            adb emu sms send ENBD "Purchase of AED 95.00 at POS ENOC 1042 with card ending 4821. Avl bal AED 9,265.00."
+            ~/.maestro/bin/maestro test e2e/maestro/flows
+
+  e2e-ios:
+    # Device suites need the app (milestone M3). Until then they run only on manual dispatch.
+    if: github.event_name == 'workflow_dispatch'
+    name: Maestro on iOS simulator
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: curl -fsSL "https://get.maestro.mobile.dev" | bash
+      - run: pnpm --filter mobile exec expo run:ios --configuration Debug
+      - run: ~/.maestro/bin/maestro test e2e/maestro/flows
