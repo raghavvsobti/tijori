@@ -1,0 +1,148 @@
+import {
+  BANK_PROFILES,
+  balanceOf,
+  checkBalance,
+  isDuplicate,
+  makeTransfer,
+  pairRefund,
+  parseBankSms,
+  suggestCategory,
+  type Account,
+  type BalanceCheck,
+  type BankProfile,
+  type CategoryRule,
+  type Entry,
+  type Money,
+  type RawMessage,
+} from '@tijori/core';
+
+/** What the pipeline needs from storage. `packages/db` implements it over SQLite; tests use the in-memory store. */
+export interface CaptureStore {
+  accounts(): Account[];
+  entries(): Entry[];
+  rules(): CategoryRule[];
+  recentMessages(): RawMessage[];
+  saveMessage(m: RawMessage): void;
+  saveEntry(e: Entry): void;
+  saveCandidate(c: Candidate): void;
+  log(event: LogEvent): void;
+}
+
+export interface Candidate {
+  id: string;
+  rawMessageId: string;
+  accountId: string;
+  money: Money;
+  merchant?: string;
+  occurredAt: string;
+  suggestedCategoryId: string | undefined;
+}
+
+export type LogEvent =
+  | { type: 'skipped'; reason: 'tracking-off' | 'otp' | 'promo' | 'duplicate' | 'unknown-account' | 'unreadable'; messageId: string }
+  | { type: 'captured'; messageId: string; candidateId: string }
+  | { type: 'auto-saved'; messageId: string; entryId: string; ruleId: string }
+  | { type: 'refund-paired'; entryId: string; originalId: string }
+  | { type: 'cash-withdrawal'; transferId: string }
+  | { type: 'balance-check'; accountId: string; check: BalanceCheck };
+
+export interface CaptureContext {
+  store: CaptureStore;
+  trackingOn: boolean;
+  newId: (prefix: string) => string;
+  profiles?: readonly BankProfile[];
+}
+
+export type Outcome = 'skipped' | 'candidate' | 'saved' | 'balance-checked';
+
+/** The single path every bank message takes: receive → dedupe → parse → classify → suggest → store → check balance. */
+export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
+  const { store } = ctx;
+  if (!ctx.trackingOn) return skip(ctx, raw, 'tracking-off');
+
+  const accounts = store.accounts();
+  const bankAccounts = accounts.filter((a) => a.smsSenders.some((s) => s.toUpperCase() === raw.sender.toUpperCase()));
+  if (!bankAccounts.length) return skip(ctx, raw, 'unknown-account');
+  if (isDuplicate(raw, store.recentMessages())) return skip(ctx, raw, 'duplicate');
+  store.saveMessage(raw);
+
+  const parsed = parseBankSms(raw, ctx.profiles ?? BANK_PROFILES);
+  if (parsed.type === 'otp' || parsed.type === 'promo') return skip(ctx, raw, parsed.type);
+  if (parsed.type === 'ignored' || parsed.type === 'unknown') return skip(ctx, raw, 'unreadable');
+
+  const account = bankAccounts.find((a) => !parsed.last4 || a.last4 === parsed.last4) ?? bankAccounts[0]!;
+
+  if (parsed.type === 'balanceOnly') {
+    runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
+    return 'balance-checked';
+  }
+
+  const signed: Money = { ...parsed.amount, minor: parsed.direction === 'debit' ? -parsed.amount.minor : parsed.amount.minor };
+
+  if (parsed.isAtm) {
+    const cash = accounts.find((a) => a.kind === 'cash' && a.currency === account.currency);
+    if (cash) {
+      const t = makeTransfer({ id: ctx.newId('trf'), fromAccountId: account.id, toAccountId: cash.id, amount: parsed.amount, at: raw.receivedAt });
+      store.saveEntry({ ...t.from, source: 'sms', rawMessageId: raw.id });
+      store.saveEntry({ ...t.to, source: 'sms', rawMessageId: raw.id });
+      store.log({ type: 'cash-withdrawal', transferId: t.id });
+      if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
+      return 'saved';
+    }
+  }
+
+  if (parsed.isRefund) {
+    const entry: Entry = { id: ctx.newId('ent'), accountId: account.id, kind: 'refund', money: signed, occurredAt: raw.receivedAt, source: 'sms', rawMessageId: raw.id, ...(parsed.merchant ? { merchant: parsed.merchant } : {}) };
+    const original = pairRefund(entry, store.entries());
+    if (original?.categoryId) entry.categoryId = original.categoryId;
+    store.saveEntry(entry);
+    if (original) store.log({ type: 'refund-paired', entryId: entry.id, originalId: original.id });
+    return 'saved';
+  }
+
+  const suggestion = suggestCategory({ accountId: account.id, ...(parsed.merchant ? { merchant: parsed.merchant } : {}) }, store.rules(), store.entries());
+
+  if (suggestion.reason === 'rule' && suggestion.categoryId && suggestion.ruleId) {
+    const entry: Entry = {
+      id: ctx.newId('ent'),
+      accountId: account.id,
+      kind: parsed.direction === 'debit' ? 'expense' : 'income',
+      money: signed,
+      occurredAt: raw.receivedAt,
+      source: 'sms',
+      rawMessageId: raw.id,
+      categoryId: suggestion.categoryId,
+      ...(parsed.merchant ? { merchant: parsed.merchant } : {}),
+    };
+    store.saveEntry(entry);
+    store.log({ type: 'auto-saved', messageId: raw.id, entryId: entry.id, ruleId: suggestion.ruleId });
+    if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
+    return 'saved';
+  }
+
+  const candidate: Candidate = {
+    id: ctx.newId('cand'),
+    rawMessageId: raw.id,
+    accountId: account.id,
+    money: signed,
+    occurredAt: raw.receivedAt,
+    suggestedCategoryId: suggestion.categoryId,
+    ...(parsed.merchant ? { merchant: parsed.merchant } : {}),
+  };
+  store.saveCandidate(candidate);
+  store.log({ type: 'captured', messageId: raw.id, candidateId: candidate.id });
+  // The candidate is not yet an entry, so compare the SMS balance against entries plus this amount.
+  if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt, signed);
+  return 'candidate';
+}
+
+function skip(ctx: CaptureContext, raw: RawMessage, reason: Extract<LogEvent, { type: 'skipped' }>['reason']): Outcome {
+  ctx.store.log({ type: 'skipped', reason, messageId: raw.id });
+  return 'skipped';
+}
+
+function runBalanceCheck(ctx: CaptureContext, account: Account, smsBalance: Money, at: string, pending?: Money): void {
+  const app = balanceOf(account.id, account.currency, ctx.store.entries(), at);
+  const withPending = pending ? { ...app, minor: app.minor + pending.minor } : app;
+  ctx.store.log({ type: 'balance-check', accountId: account.id, check: checkBalance(withPending, smsBalance) });
+}
