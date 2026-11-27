@@ -1,0 +1,28 @@
+appId: com.tijori.app
+name: "E2E-01 · First run setup"
+tags: [smoke, onboarding]
+---
+- clearState
+- launchApp
+- tapOn: { id: "signin.email" }
+- inputText: "me@example.com"
+- tapOn: { id: "signin.continue" }
+- tapOn: { id: "setup.currency.AED" }
+- tapOn: { id: "setup.currency.USD" }
+- tapOn: { id: "setup.currency.INR" }
+- tapOn: { id: "setup.next" }
+- tapOn: { id: "setup.bank.Emirates NBD" }
+- tapOn: { id: "setup.bank.Chase" }
+- tapOn: { id: "setup.bank.HDFC" }
+- tapOn: { id: "setup.next" }
+- tapOn: { id: "setup.next" }
+- tapOn: { id: "setup.next" }
+- tapOn: { id: "setup.opening.cash.amount" }
+- inputText: "3215"
+- tapOn: { id: "setup.next" }
+- tapOn: { id: "setup.skip-history" }
+- assertVisible: { id: "home.networth.AED" }
+- assertVisible: { id: "home.networth.USD" }
+- assertVisible: { id: "home.networth.INR" }
+- tapOn: { id: "tab.activity" }
+- assertVisible: { id: "activity.empty" }

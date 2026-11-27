@@ -1,0 +1,20 @@
+appId: com.tijori.app
+name: "E2E-08 · Cross-currency transfer"
+tags: [entry]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: baseline
+- tapOn: { id: "home.add" }
+- tapOn: { id: "add.type.Transfer" }
+- tapOn: { id: "add.amount" }
+- inputText: "2000"
+- tapOn: { id: "add.field.To" }
+- tapOn: "Savings · Rs"
+- tapOn: { id: "add.field.Rate" }
+- inputText: "22.85"
+- assertVisible: { id: "add.field.They receive", text: ".*Rs 45,700.*" }
+- tapOn: { id: "add.save" }
+- tapOn: { id: "tab.insights" }
+- assertVisible: { id: "insights.spent", text: "AED 0.00" }

@@ -1,0 +1,18 @@
+appId: com.tijori.app
+name: "E2E-07 · Manual cash expense with optional receipt"
+tags: [entry]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: baseline
+- tapOn: { id: "home.add" }
+- assertVisible: { id: "add.save", enabled: false }
+- tapOn: { id: "add.amount" }
+- inputText: "45"
+- tapOn: { id: "add.pay.Cash" }
+- tapOn: { id: "add.save" }
+- assertVisible: "Saved · AED 45 · Expense"
+- tapOn: { id: "tab.wealth" }
+- tapOn: { id: "wealth.tile.cash" }
+- assertVisible: { id: "cash.balance", text: "AED 3,170.00" }

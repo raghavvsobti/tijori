@@ -1,0 +1,5 @@
+appId: com.tijori.app
+---
+- openLink: "tijori-test://reset?seed=${SEED}"
+- assertVisible:
+    id: "home.screen"

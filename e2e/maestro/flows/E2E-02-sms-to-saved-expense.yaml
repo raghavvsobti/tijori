@@ -1,0 +1,24 @@
+appId: com.tijori.app
+name: "E2E-02 · SMS becomes a saved expense"
+tags: [smoke, capture]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: baseline
+- runFlow:
+    file: ../subflows/inject-sms.yaml
+    env:
+      SENDER: ENBD
+      BODY: "Purchase%20of%20AED%2095.00%20at%20POS%20ENOC%201042%20with%20card%20ending%204821.%20Avl%20bal%20AED%209%2C265.00."
+      AT: "2026-11-27T14:05"
+- tapOn: { id: "home.pending" }
+- assertVisible: { id: "prompt.amount", text: "AED 95.00" }
+- assertVisible: { id: "prompt.category.Fuel.suggested" }
+- tapOn: { id: "prompt.save" }
+- assertVisible: "All caught up"
+- tapOn: { id: "prompt.done" }
+- tapOn: { id: "tab.activity" }
+- assertVisible: { id: "activity.row.ENOC 1042", text: ".*−AED 95.00.*" }
+- tapOn: { id: "tab.wealth" }
+- assertVisible: { id: "wealth.account.enbd.balance", text: "9,265.00" }

@@ -1,0 +1,18 @@
+appId: com.tijori.app
+name: "E2E-09 · Split a bill with a friend"
+tags: [entry, give-take]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: carrefour-saved
+- tapOn: { id: "tab.activity" }
+- tapOn: { id: "activity.row.Carrefour" }
+- tapOn: { id: "detail.split" }
+- tapOn: { id: "detail.split.add-person" }
+- tapOn: "Ahmed K."
+- assertVisible: { id: "detail.share.me", text: "AED 71.15" }
+- assertVisible: { id: "detail.share.Ahmed K.", text: "AED 71.15" }
+- tapOn: { id: "detail.save" }
+- tapOn: { id: "activity.chip.give-take" }
+- assertVisible: { id: "givetake.row.Ahmed K.", text: ".*AED 71.15.*" }

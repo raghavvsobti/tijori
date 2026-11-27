@@ -1,0 +1,19 @@
+appId: com.tijori.app
+name: "E2E-21 · Mom's data stays separate"
+tags: [profiles]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: two-profiles
+- tapOn: { id: "tab.settings" }
+- tapOn: { id: "settings.profile" }
+- tapOn: { id: "switcher.profile.mom" }
+- tapOn: { id: "simple.add-expense" }
+- tapOn: { id: "add.amount" }
+- inputText: "640"
+- tapOn: { id: "add.save" }
+- tapOn: { id: "simple.switch-profile" }
+- tapOn: { id: "switcher.profile.me" }
+- tapOn: { id: "tab.activity" }
+- assertNotVisible: "Rs 640"

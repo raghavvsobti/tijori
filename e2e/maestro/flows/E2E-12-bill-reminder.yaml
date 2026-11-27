@@ -1,0 +1,20 @@
+appId: com.tijori.app
+name: "E2E-12 · Bill reminder fires on time"
+tags: [bills]
+---
+- runFlow:
+    file: ../subflows/reset.yaml
+    env:
+      SEED: baseline
+- tapOn: { id: "tab.wealth" }
+- tapOn: { id: "wealth.tile.bills" }
+- tapOn: { id: "bills.add" }
+- tapOn: { id: "bills.type.Electricity" }
+- tapOn: { id: "bills.field.provider" }
+- inputText: "DEWA"
+- tapOn: { id: "bills.field.due-day" }
+- inputText: "18"
+- tapOn: { id: "bills.remind.3 days" }
+- tapOn: { id: "bills.save" }
+- openLink: "tijori-test://clock?today=2026-12-15"
+- assertVisible: { id: "notification.latest", text: ".*DEWA due in 3 days.*" }
