@@ -1,7 +1,50 @@
-import { Pressable, Switch, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Platform, Pressable, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, spacing, typeScale } from '@tijori/ui';
 import { useAppState } from '../../lib/app-state';
+import { getPermissionStatus, requestPermission, type SmsPermissionStatus } from '../../modules/sms-reader';
+
+/** Android only: current READ_SMS/RECEIVE_SMS grant, and a button to (re)request it. See
+ *  apps/mobile/lib/native-sms-inbox.tsx — granting here is what starts the backlog scan and the
+ *  live listener. UNVERIFIED on a real device: modules/sms-reader/README.md. */
+function SmsPermissionRow() {
+  const [status, setStatus] = useState<SmsPermissionStatus>('undetermined');
+
+  const refresh = useCallback(() => {
+    void getPermissionStatus().then(setStatus);
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const onRequest = useCallback(() => {
+    void requestPermission().then(setStatus);
+  }, []);
+
+  const label = status === 'granted' ? 'Granted' : status === 'denied' ? 'Denied — tap to open settings' : 'Not granted';
+
+  return (
+    <Pressable testID="settings.sms-permission" onPress={onRequest} style={styles.row}>
+      <Text style={styles.rowLabel}>Read SMS automatically</Text>
+      <Text style={styles.action}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** iOS does not let third-party apps read SMS at all (an Apple platform restriction, not something
+ *  this app can work around) — explain that plainly and point at the manual-entry alternative
+ *  instead of showing a permission control that could never do anything. */
+function SmsUnavailableRow() {
+  return (
+    <View style={styles.row}>
+      <Text style={styles.rowLabel}>
+        SMS auto-capture isn&apos;t available on iOS. Use Add log to enter transactions manually instead.
+      </Text>
+    </View>
+  );
+}
 
 export default function Settings() {
   const router = useRouter();
@@ -15,6 +58,8 @@ export default function Settings() {
         <Text style={styles.rowLabel}>Track new SMS automatically</Text>
         <Switch testID="settings.tracking" value={trackingOn} onValueChange={setTracking} />
       </View>
+
+      {Platform.OS === 'android' ? <SmsPermissionRow /> : Platform.OS === 'ios' ? <SmsUnavailableRow /> : null}
 
       {catchup && catchup.length > 0 ? (
         <View style={styles.row}>
