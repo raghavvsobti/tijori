@@ -152,3 +152,29 @@ export function insertCategoryRule(db: Db, r: CategoryRule): void {
     .values({ id: r.id, categoryId: r.categoryId, keywords: JSON.stringify(r.keywords), accountId: r.accountId ?? null })
     .run();
 }
+
+/** Deletes every row from every table, leaving the schema (and schema_migrations) in place. */
+export function clearStore(db: Db): void {
+  for (const table of [logEvents, candidates, entries, categoryRules, rawMessages, categories, accounts]) db.delete(table).run();
+}
+
+export interface StoreSeed {
+  accounts: Account[];
+  categories: Category[];
+  rules: CategoryRule[];
+  entries: Entry[];
+}
+
+/** Replaces whatever the database holds with exactly `seed` and returns a store over it: the
+ *  SQLite-backed equivalent of `new MemoryStore(seed.accounts, seed.rules, seed.entries,
+ *  seed.categories)` (apps/mobile/lib/app-state.tsx), used by the native app's reset() and
+ *  completeSetup() the same way those construct a fresh MemoryStore on web. */
+export function seedStore(db: Db, seed: StoreSeed): SqliteStore {
+  clearStore(db);
+  for (const a of seed.accounts) insertAccount(db, a);
+  for (const c of seed.categories) insertCategory(db, c);
+  for (const r of seed.rules) insertCategoryRule(db, r);
+  const store = new SqliteStore(db);
+  for (const e of seed.entries) store.saveEntry(e);
+  return store;
+}
