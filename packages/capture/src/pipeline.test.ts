@@ -31,7 +31,7 @@ describe('capture pipeline', () => {
   it('E2E-02 · a debit SMS becomes a candidate with amount, merchant and balance check', () => {
     expect(processMessage(aRawMessage({ sender: 'ENBD', body: SMS.enbdEnoc }), ctx)).toBe('candidate');
     expect(store.candidates()[0]).toMatchObject({ accountId: 'enbd', money: money(-9_500, 'AED'), merchant: 'ENOC 1042' });
-    expect(store.events).toContainEqual(expect.objectContaining({ type: 'balance-check', check: { status: 'match', gap: money(0, 'AED') } }));
+    expect(store.events()).toContainEqual(expect.objectContaining({ type: 'balance-check', check: { status: 'match', gap: money(0, 'AED') } }));
   });
 
   it('E2E-03 · an "Always use" rule saves straight to the category with no prompt', () => {
@@ -49,7 +49,7 @@ describe('capture pipeline', () => {
     processMessage(first, ctx);
     expect(processMessage(again, ctx)).toBe('skipped');
     expect(store.candidates()).toHaveLength(1);
-    expect(store.events.filter((e) => e.type === 'skipped').map((e) => 'reason' in e && e.reason)).toEqual(['otp', 'duplicate']);
+    expect(store.events().filter((e) => e.type === 'skipped').map((e) => 'reason' in e && e.reason)).toEqual(['otp', 'duplicate']);
   });
 
   it('E2E-05 · nothing is read while tracking is off', () => {
@@ -60,7 +60,7 @@ describe('capture pipeline', () => {
 
   it('E2E-06 · a balance-only SMS that disagrees raises a drift of −$12.40', () => {
     expect(processMessage(aRawMessage({ sender: 'Chase', body: SMS.chaseBalance }), ctx)).toBe('balance-checked');
-    expect(store.events.at(-1)).toEqual({ type: 'balance-check', accountId: 'chase', check: { status: 'drift', gap: money(-1_240, 'USD') } });
+    expect(store.events().at(-1)).toEqual({ type: 'balance-check', accountId: 'chase', check: { status: 'drift', gap: money(-1_240, 'USD') } });
   });
 
   it('E4 · an ATM withdrawal moves money from the bank to the cash wallet as one transfer', () => {
@@ -74,11 +74,11 @@ describe('capture pipeline', () => {
     store.saveEntry(anEntry({ id: 'noon', accountId: 'enbd', merchant: 'NOON.COM', amount: -8_900, categoryId: 'shopping', occurredAt: '2026-11-22T10:00' }));
     processMessage(aRawMessage({ sender: 'ENBD', body: 'Refund of AED 89.00 from NOON.COM to card 4821.', receivedAt: '2026-11-26T11:40' }), ctx);
     expect(store.saved.at(-1)).toMatchObject({ kind: 'refund', categoryId: 'shopping', money: money(8_900, 'AED') });
-    expect(store.events.at(-1)).toMatchObject({ type: 'refund-paired', originalId: 'noon' });
+    expect(store.events().at(-1)).toMatchObject({ type: 'refund-paired', originalId: 'noon' });
   });
 
   it('ignores messages from senders not linked to any account', () => {
     expect(processMessage(aRawMessage({ sender: 'AD-PROMO', body: 'Sale!' }), ctx)).toBe('skipped');
-    expect(store.events.at(-1)).toMatchObject({ reason: 'unknown-account' });
+    expect(store.events().at(-1)).toMatchObject({ reason: 'unknown-account' });
   });
 });
