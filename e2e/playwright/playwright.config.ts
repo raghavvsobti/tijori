@@ -9,6 +9,11 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:8081',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // Lets a sandbox with its own pre-installed Chromium (no access to playwright's download CDN)
+    // point at it without touching the CI path, which installs browsers the normal way.
+    ...(process.env.PW_CHROMIUM_PATH
+      ? { launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH, args: ['--no-sandbox'] } }
+      : {}),
   },
   webServer: process.env.E2E_BASE_URL
     ? undefined
