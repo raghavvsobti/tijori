@@ -2,3 +2,6 @@
 export * from './money/money';
 export * from './ledger/types';
 export * from './ledger/time';
+export * from './sms/profiles';
+export * from './sms/parse';
+export * from './sms/dedupe';
