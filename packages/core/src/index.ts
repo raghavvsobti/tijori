@@ -9,3 +9,8 @@ export * from './rules/rules';
 export * from './ledger/ledger';
 export * from './ledger/audit';
 export * from './insights/insights';
+export * from './wealth/fd';
+export * from './wealth/invest';
+export * from './wealth/bills';
+export * from './wealth/iou';
+export * from './wealth/networth';
