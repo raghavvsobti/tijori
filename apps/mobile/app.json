@@ -7,8 +7,15 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "icon": "./assets/icon.png",
     "ios": { "bundleIdentifier": "com.tijori.app", "supportsTablet": true },
-    "android": { "package": "com.tijori.app" },
+    "android": {
+      "package": "com.tijori.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0F172A"
+      }
+    },
     "web": { "bundler": "metro", "output": "static" },
     "plugins": ["expo-router", "expo-sqlite"]
   }
