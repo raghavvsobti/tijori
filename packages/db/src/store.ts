@@ -1,0 +1,132 @@
+import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import { asc } from 'drizzle-orm';
+import type Database from 'better-sqlite3';
+import { money, type Account, type Category, type CategoryRule, type Entry, type RawMessage } from '@tijori/core';
+import type { Candidate, CaptureStore, LogEvent } from '@tijori/capture';
+import { accounts, candidates, categories, categoryRules, entries, logEvents, rawMessages } from './schema';
+
+type Db = BetterSQLite3Database;
+
+const parseJsonArray = (s: string): string[] => JSON.parse(s) as string[];
+
+/** Drops a key entirely when its value is null/undefined, instead of keeping `key: undefined`, so
+ *  callers get back exactly what they would have constructed by hand (matters for exactOptionalPropertyTypes
+ *  and for equality checks in tests). The input type allows null/undefined on every field; the return
+ *  type is the stricter shape those fields are declared as once nullish ones are gone. */
+function withoutNullish<T extends object>(o: { [K in keyof T]: T[K] | null | undefined }): T {
+  const out = {} as T;
+  for (const [k, v] of Object.entries(o)) if (v !== null && v !== undefined) (out as Record<string, unknown>)[k] = v;
+  return out;
+}
+
+const rowToAccount = (r: typeof accounts.$inferSelect): Account =>
+  withoutNullish({
+    id: r.id,
+    profileId: r.profileId,
+    currency: r.currency as Account['currency'],
+    kind: r.kind as Account['kind'],
+    institution: r.institution,
+    last4: r.last4 ?? undefined,
+    smsSenders: parseJsonArray(r.smsSenders),
+  });
+
+const rowToRule = (r: typeof categoryRules.$inferSelect): CategoryRule =>
+  withoutNullish({ id: r.id, categoryId: r.categoryId, keywords: parseJsonArray(r.keywords), accountId: r.accountId ?? undefined });
+
+const rowToMessage = (r: typeof rawMessages.$inferSelect): RawMessage => ({ id: r.id, sender: r.sender, body: r.body, receivedAt: r.receivedAt });
+
+const rowToEntry = (r: typeof entries.$inferSelect): Entry =>
+  withoutNullish({
+    id: r.id,
+    accountId: r.accountId,
+    kind: r.kind as Entry['kind'],
+    money: money(r.amountMinor, r.currency as Entry['money']['currency']),
+    occurredAt: r.occurredAt,
+    merchant: r.merchant ?? undefined,
+    categoryId: r.categoryId ?? undefined,
+    source: r.source as Entry['source'],
+    transferId: r.transferId ?? undefined,
+    rawMessageId: r.rawMessageId ?? undefined,
+    note: r.note ?? undefined,
+  });
+
+/** Implements CaptureStore over a migrated SQLite connection, plus a handful of extra methods
+ *  (events, db) used to seed data and assert on log output in tests. */
+export class SqliteStore implements CaptureStore {
+  readonly db: Db;
+
+  constructor(sqlite: InstanceType<typeof Database>) {
+    this.db = drizzle(sqlite);
+  }
+
+  accounts = (): Account[] => this.db.select().from(accounts).all().map(rowToAccount);
+
+  entries = (): Entry[] => this.db.select().from(entries).orderBy(asc(entries.occurredAt)).all().map(rowToEntry);
+
+  rules = (): CategoryRule[] => this.db.select().from(categoryRules).all().map(rowToRule);
+
+  recentMessages = (): RawMessage[] => this.db.select().from(rawMessages).orderBy(asc(rawMessages.receivedAt)).all().map(rowToMessage);
+
+  saveMessage = (m: RawMessage): void => {
+    this.db.insert(rawMessages).values({ id: m.id, sender: m.sender, body: m.body, receivedAt: m.receivedAt }).run();
+  };
+
+  saveEntry = (e: Entry): void => {
+    this.db
+      .insert(entries)
+      .values({
+        id: e.id,
+        accountId: e.accountId,
+        kind: e.kind,
+        amountMinor: e.money.minor,
+        currency: e.money.currency,
+        occurredAt: e.occurredAt,
+        merchant: e.merchant ?? null,
+        categoryId: e.categoryId ?? null,
+        source: e.source,
+        transferId: e.transferId ?? null,
+        rawMessageId: e.rawMessageId ?? null,
+        note: e.note ?? null,
+      })
+      .run();
+  };
+
+  saveCandidate = (c: Candidate): void => {
+    this.db
+      .insert(candidates)
+      .values({
+        id: c.id,
+        rawMessageId: c.rawMessageId,
+        accountId: c.accountId,
+        amountMinor: c.money.minor,
+        currency: c.money.currency,
+        merchant: c.merchant ?? null,
+        occurredAt: c.occurredAt,
+        suggestedCategoryId: c.suggestedCategoryId ?? null,
+      })
+      .run();
+  };
+
+  log = (e: LogEvent): void => {
+    this.db.insert(logEvents).values({ recordedAt: new Date().toISOString(), payload: JSON.stringify(e) }).run();
+  };
+
+  /** Not part of CaptureStore: lets tests assert on exactly which events were logged, in order. */
+  events = (): LogEvent[] => this.db.select().from(logEvents).orderBy(asc(logEvents.id)).all().map((r) => JSON.parse(r.payload) as LogEvent);
+}
+
+export function insertAccount(db: Db, a: Account): void {
+  db.insert(accounts)
+    .values({ id: a.id, profileId: a.profileId, currency: a.currency, kind: a.kind, institution: a.institution, last4: a.last4 ?? null, smsSenders: JSON.stringify(a.smsSenders) })
+    .run();
+}
+
+export function insertCategory(db: Db, c: Category): void {
+  db.insert(categories).values({ id: c.id, name: c.name, kind: c.kind }).run();
+}
+
+export function insertCategoryRule(db: Db, r: CategoryRule): void {
+  db.insert(categoryRules)
+    .values({ id: r.id, categoryId: r.categoryId, keywords: JSON.stringify(r.keywords), accountId: r.accountId ?? null })
+    .run();
+}
