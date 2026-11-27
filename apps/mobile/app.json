@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Tijori",
+    "slug": "tijori",
+    "scheme": ["tijori", "tijori-test"],
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": { "bundleIdentifier": "com.tijori.app", "supportsTablet": true },
+    "android": { "package": "com.tijori.app" },
+    "web": { "bundler": "metro", "output": "static" },
+    "plugins": ["expo-router", "expo-sqlite"]
+  }
+}

@@ -20,7 +20,7 @@ export default defineConfig({
   test: {
     passWithNoTests: true,
     setupFiles: ['./vitest.setup.ts'],
-    include: ['packages/**/src/**/*.test.{ts,tsx}'],
+    include: ['packages/**/src/**/*.test.{ts,tsx}', 'apps/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
       include: ['packages/core/src/**/*.ts'],
