@@ -5,6 +5,10 @@
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4"

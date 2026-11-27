@@ -16,6 +16,7 @@
       "@tijori/capture": ["packages/capture/src/index.ts"],
       "@tijori/test-kit": ["packages/test-kit/src/index.ts"],
       "@tijori/db": ["packages/db/src/index.ts"],
+      "@tijori/db/node": ["packages/db/src/node.ts"],
       "@tijori/ui": ["packages/ui/src/index.ts"]
     }
   },

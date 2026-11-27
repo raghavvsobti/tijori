@@ -1,16 +1,11 @@
-import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { money, type Account, type CategoryRule } from '@tijori/core';
 import { MemoryStore, processMessage, type CaptureContext } from '@tijori/capture';
 import { SMS, aRawMessage, anAccount, anEntry } from '@tijori/test-kit';
-import { migrate } from './migrate';
+import { openNodeDb } from './node';
 import { insertAccount, insertCategory, insertCategoryRule, SqliteStore } from './store';
 
-const freshStore = (): SqliteStore => {
-  const sqlite = new Database(':memory:');
-  migrate(sqlite);
-  return new SqliteStore(sqlite);
-};
+const freshStore = (): SqliteStore => new SqliteStore(openNodeDb());
 
 describe('SqliteStore repositories', () => {
   it('round-trips an account, including its SMS senders array and optional last4', () => {
