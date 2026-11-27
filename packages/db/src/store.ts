@@ -1,11 +1,8 @@
-import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { asc } from 'drizzle-orm';
-import type Database from 'better-sqlite3';
 import { money, type Account, type Category, type CategoryRule, type Entry, type RawMessage } from '@tijori/core';
 import type { Candidate, CaptureStore, LogEvent } from '@tijori/capture';
+import type { Db } from './migrate';
 import { accounts, candidates, categories, categoryRules, entries, logEvents, rawMessages } from './schema';
-
-type Db = BetterSQLite3Database;
 
 const parseJsonArray = (s: string): string[] => JSON.parse(s) as string[];
 
@@ -50,14 +47,12 @@ const rowToEntry = (r: typeof entries.$inferSelect): Entry =>
     note: r.note ?? undefined,
   });
 
-/** Implements CaptureStore over a migrated SQLite connection, plus a handful of extra methods
- *  (events, db) used to seed data and assert on log output in tests. */
+/** Implements CaptureStore over an already-migrated drizzle SQLite database, plus a handful of
+ *  extra methods (events, db) used to seed data and assert on log output in tests. Takes the
+ *  drizzle instance directly rather than a raw driver handle, so the same class works whether the
+ *  caller built it with `drizzle-orm/better-sqlite3` (Node) or `drizzle-orm/expo-sqlite` (device). */
 export class SqliteStore implements CaptureStore {
-  readonly db: Db;
-
-  constructor(sqlite: InstanceType<typeof Database>) {
-    this.db = drizzle(sqlite);
-  }
+  constructor(readonly db: Db) {}
 
   accounts = (): Account[] => this.db.select().from(accounts).all().map(rowToAccount);
 

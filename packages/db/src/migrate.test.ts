@@ -1,16 +1,17 @@
 import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { migrate } from './migrate';
+import { migrate, type Db } from './migrate';
 
-const tableNames = (db: InstanceType<typeof Database>): string[] =>
-  db
-    .prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name")
-    .all()
-    .map((r) => (r as { name: string }).name);
+const freshDb = (): Db => drizzle(new Database(':memory:'));
+
+const tableNames = (db: Db): string[] =>
+  db.all<{ name: string }>(sql`select name from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name`).map((r) => r.name);
 
 describe('migrate', () => {
   it('creates every table on a fresh database', () => {
-    const db = new Database(':memory:');
+    const db = freshDb();
     migrate(db);
     expect(tableNames(db)).toEqual([
       'accounts',
@@ -25,24 +26,24 @@ describe('migrate', () => {
   });
 
   it('records which migrations ran, in order', () => {
-    const db = new Database(':memory:');
+    const db = freshDb();
     migrate(db);
-    const rows = db.prepare('select id from schema_migrations order by id').all() as { id: string }[];
+    const rows = db.all<{ id: string }>(sql`select id from schema_migrations order by id`);
     expect(rows.map((r) => r.id)).toEqual(['0001_init']);
   });
 
   it('is idempotent: running it twice does not error or duplicate tables', () => {
-    const db = new Database(':memory:');
+    const db = freshDb();
     migrate(db);
     expect(() => migrate(db)).not.toThrow();
-    const rows = db.prepare('select id from schema_migrations').all();
+    const rows = db.all(sql`select id from schema_migrations`);
     expect(rows).toHaveLength(1);
   });
 
   it('lets a row be inserted and read back on each table it creates', () => {
-    const db = new Database(':memory:');
+    const db = freshDb();
     migrate(db);
-    db.prepare("insert into accounts (id, profile_id, currency, kind, institution, sms_senders) values ('a1','me','AED','bank','ENBD','[]')").run();
-    expect(db.prepare('select id from accounts').get()).toEqual({ id: 'a1' });
+    db.run("insert into accounts (id, profile_id, currency, kind, institution, sms_senders) values ('a1','me','AED','bank','ENBD','[]')");
+    expect(db.get(sql`select id from accounts`)).toEqual({ id: 'a1' });
   });
 });
