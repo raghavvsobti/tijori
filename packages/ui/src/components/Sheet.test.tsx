@@ -31,7 +31,7 @@ describe('Sheet', () => {
         <Text>Choose a category</Text>
       </Sheet>,
     );
-    fireEvent.click(screen.getByTestId('categorize-backdrop'));
+    fireEvent.click(screen.getByTestId('categorize.backdrop'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
