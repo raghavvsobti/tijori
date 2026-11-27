@@ -3,7 +3,7 @@ import { money, type Account, type CategoryRule } from '@tijori/core';
 import { MemoryStore, processMessage, type CaptureContext } from '@tijori/capture';
 import { SMS, aRawMessage, anAccount, anEntry } from '@tijori/test-kit';
 import { openNodeDb } from './node';
-import { insertAccount, insertCategory, insertCategoryRule, SqliteStore } from './store';
+import { clearStore, insertAccount, insertCategory, insertCategoryRule, seedStore, SqliteStore } from './store';
 
 const freshStore = (): SqliteStore => new SqliteStore(openNodeDb());
 
@@ -143,5 +143,51 @@ describe('SqliteStore against the capture pipeline', () => {
     const dbResult = processMessage(again, ctx);
 
     expect(dbResult).toBe(memResult);
+  });
+});
+
+// Exercises clearStore/seedStore — the logic apps/mobile/lib/store-factory.native.ts uses to
+// reset/reseed the on-device database (reset()/completeSetup() in app-state.tsx). expo-sqlite
+// itself can't run under Node, so this stands in for it the same way the rest of this file does:
+// openNodeDb gives the identical schema and migrations over better-sqlite3 instead.
+describe('seedStore/clearStore', () => {
+  it('replaces whatever a database holds with exactly the given seed', () => {
+    const db = openNodeDb();
+    insertAccount(db, anAccount({ id: 'stale' }));
+    insertCategory(db, { id: 'stale-cat', name: 'Stale', kind: 'expense' });
+
+    const enbd = anAccount({ id: 'enbd', last4: '4821', smsSenders: ['ENBD'] });
+    const category = { id: 'fuel', name: 'Fuel', kind: 'expense' as const };
+    const rule: CategoryRule = { id: 'r1', categoryId: 'fuel', keywords: ['ENOC'] };
+    const entry = anEntry({ id: 'e1', accountId: 'enbd' });
+
+    const store = seedStore(db, { accounts: [enbd], categories: [category], rules: [rule], entries: [entry] });
+
+    expect(store.accounts()).toEqual([enbd]);
+    expect(store.categories()).toEqual([category]);
+    expect(store.rules()).toEqual([rule]);
+    expect(store.entries()).toEqual([entry]);
+  });
+
+  it('leaves an empty database empty when seeded with nothing', () => {
+    const db = openNodeDb();
+    const store = seedStore(db, { accounts: [], categories: [], rules: [], entries: [] });
+    expect(store.accounts()).toEqual([]);
+    expect(store.categories()).toEqual([]);
+    expect(store.rules()).toEqual([]);
+    expect(store.entries()).toEqual([]);
+  });
+
+  it('clearStore empties every table without dropping the schema', () => {
+    const db = openNodeDb();
+    insertAccount(db, anAccount({ id: 'enbd' }));
+    insertCategory(db, { id: 'fuel', name: 'Fuel', kind: 'expense' });
+    clearStore(db);
+    const store = new SqliteStore(db);
+    expect(store.accounts()).toEqual([]);
+    expect(store.categories()).toEqual([]);
+    // Schema still present: inserting after clearStore doesn't throw "no such table".
+    insertAccount(db, anAccount({ id: 'cash', kind: 'cash', institution: 'Cash wallet', smsSenders: [] }));
+    expect(store.accounts()).toHaveLength(1);
   });
 });
