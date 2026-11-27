@@ -6,7 +6,7 @@ export class MemoryStore implements CaptureStore {
   readonly messages: RawMessage[] = [];
   readonly saved: Entry[] = [];
   readonly candidateList: Candidate[] = [];
-  readonly events: LogEvent[] = [];
+  readonly eventList: LogEvent[] = [];
 
   constructor(
     private readonly accts: Account[],
@@ -23,6 +23,7 @@ export class MemoryStore implements CaptureStore {
   rules = () => this.ruleList;
   recentMessages = () => this.messages;
   candidates = () => this.candidateList;
+  events = () => this.eventList;
   saveMessage = (m: RawMessage) => void this.messages.push(m);
   saveEntry = (e: Entry) => void this.saved.push(e);
   deleteEntry = (id: string) => {
@@ -35,5 +36,5 @@ export class MemoryStore implements CaptureStore {
     if (i >= 0) this.candidateList.splice(i, 1);
   };
   addRule = (r: CategoryRule) => void (this.ruleList = [...this.ruleList, r]);
-  log = (e: LogEvent) => void this.events.push(e);
+  log = (e: LogEvent) => void this.eventList.push(e);
 }

@@ -28,6 +28,9 @@ export interface CaptureStore {
   rules(): CategoryRule[];
   recentMessages(): RawMessage[];
   candidates(): Candidate[];
+  /** Everything `log()` has recorded, oldest first. The app's activity log (#18) reads this to
+   *  show "OTP skipped", "Duplicate ignored", and the rest of the capture trail. */
+  events(): LogEvent[];
   saveMessage(m: RawMessage): void;
   saveEntry(e: Entry): void;
   deleteEntry(id: string): void;
