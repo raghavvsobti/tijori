@@ -14,3 +14,5 @@ export * from './wealth/invest';
 export * from './wealth/bills';
 export * from './wealth/iou';
 export * from './wealth/networth';
+export * from './tax/tax';
+export * from './tax/slabs';
