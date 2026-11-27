@@ -1,0 +1,6 @@
+node_modules/
+coverage/
+playwright-report/
+.expo/
+dist/
+node_modules
