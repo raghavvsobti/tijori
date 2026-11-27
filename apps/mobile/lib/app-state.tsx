@@ -9,14 +9,17 @@ import {
   type CurrencyCode,
   type Entry,
 } from '@tijori/core';
-import { MemoryStore, processMessage, type CaptureStore, type Candidate } from '@tijori/capture';
+import { processMessage, type CaptureStore, type Candidate } from '@tijori/capture';
 import { SEEDS, aRawMessage, type Seed } from '@tijori/test-kit';
+import { createStore } from './store-factory';
 
 let seq = 0;
 const newId = (prefix: string): string => `${prefix}_${++seq}`;
 
+/** MemoryStore on web, SqliteStore over on-device SQLite on native (#15) — see store-factory.ts
+ *  and its store-factory.native.ts sibling. */
 function storeFromSeed(seed: Seed): CaptureStore {
-  return new MemoryStore(seed.accounts, seed.rules, seed.entries, seed.categories);
+  return createStore({ accounts: seed.accounts, categories: seed.categories, rules: seed.rules, entries: seed.entries });
 }
 
 export interface InjectResult {
@@ -67,7 +70,7 @@ interface AppStateValue {
 const AppStateContext = createContext<AppStateValue | null>(null);
 
 /** Before sign-in or setup has run, there is nothing to seed yet: an empty, account-less store. */
-const emptyStore = (): CaptureStore => new MemoryStore([], [], [], []);
+const emptyStore = (): CaptureStore => createStore({ accounts: [], categories: [], rules: [], entries: [] });
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const storeRef = useRef<CaptureStore>(emptyStore());
@@ -111,7 +114,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const entries: Entry[] = openingCashMinor
       ? [{ id: newId('ent'), accountId: cash.id, kind: 'opening', money: { minor: openingCashMinor, currency: cash.currency }, occurredAt: new Date().toISOString().slice(0, 16), source: 'manual' }]
       : [];
-    storeRef.current = new MemoryStore(accounts, [], entries, SEEDS.baseline!.categories);
+    storeRef.current = createStore({ accounts, categories: SEEDS.baseline!.categories, rules: [], entries });
     setOnboarded(true);
     setVersion((v) => v + 1);
   }, []);
