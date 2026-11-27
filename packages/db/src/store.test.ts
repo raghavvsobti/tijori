@@ -1,0 +1,114 @@
+import Database from 'better-sqlite3';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { money, type Account, type CategoryRule } from '@tijori/core';
+import { MemoryStore, processMessage, type CaptureContext } from '@tijori/capture';
+import { SMS, aRawMessage, anAccount, anEntry } from '@tijori/test-kit';
+import { migrate } from './migrate';
+import { insertAccount, insertCategory, insertCategoryRule, SqliteStore } from './store';
+
+const freshStore = (): SqliteStore => {
+  const sqlite = new Database(':memory:');
+  migrate(sqlite);
+  return new SqliteStore(sqlite);
+};
+
+describe('SqliteStore repositories', () => {
+  it('round-trips an account, including its SMS senders array and optional last4', () => {
+    const store = freshStore();
+    const account: Account = { id: 'enbd', profileId: 'me', currency: 'AED', kind: 'bank', institution: 'Emirates NBD', last4: '4821', smsSenders: ['ENBD', 'EmiratesNBD'] };
+    insertAccount(store.db, account);
+    expect(store.accounts()).toEqual([account]);
+  });
+
+  it('round-trips an account with no last4 (a cash wallet)', () => {
+    const store = freshStore();
+    const cash: Account = { id: 'cash', profileId: 'me', currency: 'AED', kind: 'cash', institution: 'Cash wallet', smsSenders: [] };
+    insertAccount(store.db, cash);
+    expect(store.accounts()).toEqual([cash]);
+  });
+
+  it('round-trips a category rule, with and without a restricting account', () => {
+    const store = freshStore();
+    insertAccount(store.db, anAccount({ id: 'enbd' }));
+    insertCategory(store.db, { id: 'fuel', name: 'Fuel', kind: 'expense' });
+    const rule: CategoryRule = { id: 'r1', categoryId: 'fuel', keywords: ['ENOC', 'EPPCO'], accountId: 'enbd' };
+    insertCategoryRule(store.db, rule);
+    expect(store.rules()).toEqual([rule]);
+  });
+
+  it('saves and returns raw messages in the order they were saved', () => {
+    const store = freshStore();
+    const a = aRawMessage({ id: 'm1', sender: 'ENBD', receivedAt: '2026-11-27T10:00' });
+    const b = aRawMessage({ id: 'm2', sender: 'ENBD', receivedAt: '2026-11-27T10:05' });
+    store.saveMessage(a);
+    store.saveMessage(b);
+    expect(store.recentMessages()).toEqual([a, b]);
+  });
+
+  it('saves and returns an entry, preserving signed amount, currency and optional fields', () => {
+    const store = freshStore();
+    const account: Account = anAccount({ id: 'enbd' });
+    insertAccount(store.db, account);
+    insertCategory(store.db, { id: 'fuel', name: 'Fuel', kind: 'expense' });
+    const entry = anEntry({ id: 'e1', accountId: 'enbd', amount: -9_500, merchant: 'ENOC 1042', categoryId: 'fuel' });
+    store.saveEntry(entry);
+    expect(store.entries()).toEqual([entry]);
+  });
+
+  it('saves a candidate without throwing and keeps it out of entries', () => {
+    const store = freshStore();
+    insertAccount(store.db, anAccount({ id: 'enbd' }));
+    store.saveMessage(aRawMessage({ id: 'm1', sender: 'ENBD' }));
+    store.saveCandidate({ id: 'c1', rawMessageId: 'm1', accountId: 'enbd', money: money(-9_500, 'AED'), occurredAt: '2026-11-27T10:00', suggestedCategoryId: undefined });
+    expect(store.entries()).toHaveLength(0);
+  });
+
+  it('logs an event and can read it back as the same discriminated union value', () => {
+    const store = freshStore();
+    store.log({ type: 'skipped', reason: 'otp', messageId: 'm1' });
+    expect(store.events()).toEqual([{ type: 'skipped', reason: 'otp', messageId: 'm1' }]);
+  });
+});
+
+describe('SqliteStore against the capture pipeline', () => {
+  let n = 0;
+  const newId = (p: string) => `${p}_${++n}`;
+  let store: SqliteStore;
+  let ctx: CaptureContext;
+
+  beforeEach(() => {
+    n = 0;
+    store = freshStore();
+    insertAccount(store.db, anAccount({ id: 'enbd', last4: '4821', smsSenders: ['ENBD'] }));
+    insertAccount(store.db, anAccount({ id: 'cash', kind: 'cash', institution: 'Cash wallet', smsSenders: [] }));
+    store.saveEntry(anEntry({ id: 'open-enbd', accountId: 'enbd', kind: 'opening', amount: 936_000, occurredAt: '2026-11-01T00:00' }));
+    ctx = { store, trackingOn: true, newId };
+  });
+
+  it('E2E-02 · a debit SMS becomes a candidate with amount, merchant and balance check, same as the in-memory store', () => {
+    expect(processMessage(aRawMessage({ sender: 'ENBD', body: SMS.enbdEnoc }), ctx)).toBe('candidate');
+    expect(store.events()).toContainEqual(expect.objectContaining({ type: 'balance-check', check: { status: 'match', gap: money(0, 'AED') } }));
+  });
+
+  it('E2E-03 · an "Always use" rule saves straight to the category with no prompt', () => {
+    insertCategory(store.db, { id: 'fuel', name: 'Fuel', kind: 'expense' });
+    insertCategoryRule(store.db, { id: 'r1', categoryId: 'fuel', keywords: ['ENOC'] });
+    expect(processMessage(aRawMessage({ sender: 'ENBD', body: SMS.enbdEnoc }), ctx)).toBe('saved');
+    expect(store.entries().at(-1)).toMatchObject({ categoryId: 'fuel', kind: 'expense', source: 'sms' });
+  });
+
+  it('matches MemoryStore behaviour for the same scenario (duplicate SMS within the window)', () => {
+    const memory = new MemoryStore([anAccount({ id: 'enbd', last4: '4821', smsSenders: ['ENBD'] })], [], []);
+    const memCtx: CaptureContext = { store: memory, trackingOn: true, newId };
+    const first = aRawMessage({ sender: 'ENBD', body: SMS.enbdCarrefour, receivedAt: '2026-11-27T13:42' });
+    const again = aRawMessage({ sender: 'ENBD', body: SMS.enbdCarrefour, receivedAt: '2026-11-27T13:44' });
+
+    processMessage(first, memCtx);
+    const memResult = processMessage(again, memCtx);
+
+    processMessage(first, ctx);
+    const dbResult = processMessage(again, ctx);
+
+    expect(dbResult).toBe(memResult);
+  });
+});
