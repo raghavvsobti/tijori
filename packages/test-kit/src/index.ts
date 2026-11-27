@@ -1,6 +1,8 @@
 import { money, type CurrencyCode } from '@tijori/core';
 import type { Account, Entry, RawMessage } from '@tijori/core';
 
+export * from './seeds';
+
 let seq = 0;
 const nextId = (prefix: string) => `${prefix}_${++seq}`;
 
