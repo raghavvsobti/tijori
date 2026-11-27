@@ -17,17 +17,17 @@ export function ListRow({ testID, title, subtitle, trailing, categoryColor, onPr
   const Container = onPress ? Pressable : View;
   return (
     <Container testID={testID} onPress={onPress} style={styles.row}>
-      {categoryColor ? <View testID={`${testID}-swatch`} style={[styles.swatch, { backgroundColor: categoryColor }]} /> : null}
+      {categoryColor ? <View testID={`${testID}.swatch`} style={[styles.swatch, { backgroundColor: categoryColor }]} /> : null}
       <View style={styles.titles}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? (
-          <Text testID={`${testID}-subtitle`} style={styles.subtitle}>
+          <Text testID={`${testID}.subtitle`} style={styles.subtitle}>
             {subtitle}
           </Text>
         ) : null}
       </View>
       {trailing ? (
-        <Text testID={`${testID}-trailing`} style={styles.trailing}>
+        <Text testID={`${testID}.trailing`} style={styles.trailing}>
           {trailing}
         </Text>
       ) : null}

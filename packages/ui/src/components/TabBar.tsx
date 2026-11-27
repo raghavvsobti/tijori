@@ -22,7 +22,7 @@ export function TabBar<K extends string>({ testID, tabs, activeKey, onSelect }: 
         return (
           <Pressable
             key={tab.key}
-            testID={`${testID}-${tab.key}`}
+            testID={`${testID}.${tab.key}`}
             accessibilityRole="tab"
             aria-selected={active}
             onPress={() => onSelect(tab.key)}

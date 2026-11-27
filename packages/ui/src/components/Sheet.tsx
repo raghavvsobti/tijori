@@ -14,8 +14,8 @@ export interface SheetProps {
 export function Sheet({ testID, visible, onClose, children }: SheetProps) {
   if (!visible) return null;
   return (
-    <View testID={`${testID}-overlay`} style={styles.overlay}>
-      <Pressable testID={`${testID}-backdrop`} onPress={onClose} style={styles.backdrop} />
+    <View testID={`${testID}.overlay`} style={styles.overlay}>
+      <Pressable testID={`${testID}.backdrop`} onPress={onClose} style={styles.backdrop} />
       <View testID={testID} style={styles.sheet}>
         {children}
       </View>

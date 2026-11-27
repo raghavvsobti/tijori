@@ -14,8 +14,8 @@ describe('ListRow', () => {
 
   it('omits the subtitle and trailing value when neither is given', () => {
     render(<ListRow testID="row-plain" title="Groceries" />);
-    expect(screen.queryByTestId('row-plain-subtitle')).toBeNull();
-    expect(screen.queryByTestId('row-plain-trailing')).toBeNull();
+    expect(screen.queryByTestId('row-plain.subtitle')).toBeNull();
+    expect(screen.queryByTestId('row-plain.trailing')).toBeNull();
   });
 
   it('calls onPress with no arguments when tapped, and is not pressable without one', () => {
@@ -27,6 +27,6 @@ describe('ListRow', () => {
 
   it('exposes a category color swatch when a categoryColor is given', () => {
     render(<ListRow testID="row-colored" title="Fuel" categoryColor="#FF9F0A" />);
-    expect(screen.getByTestId('row-colored-swatch')).toBeTruthy();
+    expect(screen.getByTestId('row-colored.swatch')).toBeTruthy();
   });
 });

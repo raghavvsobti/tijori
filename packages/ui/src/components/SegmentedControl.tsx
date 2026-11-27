@@ -22,7 +22,7 @@ export function SegmentedControl<V extends string>({ testID, options, value, onC
         return (
           <Pressable
             key={opt.value}
-            testID={`${testID}-${opt.value}`}
+            testID={`${testID}.${opt.value}`}
             accessibilityRole="button"
             aria-pressed={selected}
             onPress={() => {
