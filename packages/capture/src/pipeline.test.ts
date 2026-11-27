@@ -30,7 +30,7 @@ beforeEach(() => {
 describe('capture pipeline', () => {
   it('E2E-02 · a debit SMS becomes a candidate with amount, merchant and balance check', () => {
     expect(processMessage(aRawMessage({ sender: 'ENBD', body: SMS.enbdEnoc }), ctx)).toBe('candidate');
-    expect(store.candidates[0]).toMatchObject({ accountId: 'enbd', money: money(-9_500, 'AED'), merchant: 'ENOC 1042' });
+    expect(store.candidates()[0]).toMatchObject({ accountId: 'enbd', money: money(-9_500, 'AED'), merchant: 'ENOC 1042' });
     expect(store.events).toContainEqual(expect.objectContaining({ type: 'balance-check', check: { status: 'match', gap: money(0, 'AED') } }));
   });
 
@@ -39,7 +39,7 @@ describe('capture pipeline', () => {
     ctx = { ...ctx, store };
     expect(processMessage(aRawMessage({ sender: 'ENBD', body: SMS.enbdEnoc }), ctx)).toBe('saved');
     expect(store.saved.at(-1)).toMatchObject({ categoryId: 'fuel', kind: 'expense', source: 'sms' });
-    expect(store.candidates).toHaveLength(0);
+    expect(store.candidates()).toHaveLength(0);
   });
 
   it('E2E-04 · OTPs are skipped and the same SMS twice is one candidate', () => {
@@ -48,7 +48,7 @@ describe('capture pipeline', () => {
     const again = aRawMessage({ sender: 'ENBD', body: SMS.enbdCarrefour, receivedAt: '2026-11-27T13:44' });
     processMessage(first, ctx);
     expect(processMessage(again, ctx)).toBe('skipped');
-    expect(store.candidates).toHaveLength(1);
+    expect(store.candidates()).toHaveLength(1);
     expect(store.events.filter((e) => e.type === 'skipped').map((e) => 'reason' in e && e.reason)).toEqual(['otp', 'duplicate']);
   });
 

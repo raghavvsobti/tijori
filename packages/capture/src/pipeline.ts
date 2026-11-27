@@ -10,21 +10,30 @@ import {
   type Account,
   type BalanceCheck,
   type BankProfile,
+  type Category,
   type CategoryRule,
   type Entry,
   type Money,
   type RawMessage,
 } from '@tijori/core';
 
-/** What the pipeline needs from storage. `packages/db` implements it over SQLite; tests use the in-memory store. */
+/** What the pipeline needs from storage. `packages/db` implements it over SQLite; tests use the
+ *  in-memory store. The app (#18) also reads and mutates through this interface: candidates() and
+ *  removeCandidate() for the pending list and the categorize prompt, deleteEntry() for swipe-to-
+ *  delete, addRule() for the prompt's "always use" switch, categories() for the picker. */
 export interface CaptureStore {
   accounts(): Account[];
+  categories(): Category[];
   entries(): Entry[];
   rules(): CategoryRule[];
   recentMessages(): RawMessage[];
+  candidates(): Candidate[];
   saveMessage(m: RawMessage): void;
   saveEntry(e: Entry): void;
+  deleteEntry(id: string): void;
   saveCandidate(c: Candidate): void;
+  removeCandidate(id: string): void;
+  addRule(rule: CategoryRule): void;
   log(event: LogEvent): void;
 }
 
