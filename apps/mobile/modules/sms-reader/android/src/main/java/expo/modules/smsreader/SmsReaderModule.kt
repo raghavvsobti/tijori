@@ -7,7 +7,6 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import java.time.Instant
 
 private val SMS_PERMISSIONS = arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
 
@@ -47,8 +46,9 @@ class SmsReaderModule : Module() {
       }
     }
 
-    AsyncFunction("scanInbox") { promise: expo.modules.kotlin.Promise ->
-      promise.resolve(if (hasPermission()) readInbox() else emptyList<Map<String, String>>())
+    // sinceMillis: only messages strictly newer than this (epoch millis). 0 reads the whole inbox.
+    AsyncFunction("scanInbox") { sinceMillis: Double, promise: expo.modules.kotlin.Promise ->
+      promise.resolve(if (hasPermission()) readInbox(sinceMillis.toLong()) else emptyList<Map<String, Any>>())
     }
 
     // One OS-level BroadcastReceiver registration no matter how many JS listeners are attached:
@@ -57,7 +57,7 @@ class SmsReaderModule : Module() {
     OnStartObserving {
       if (!receiverRegistered) {
         SmsReceiver.register(reactContext()) { sender, body, receivedAtMillis ->
-          sendEvent("onSmsReceived", mapOf("sender" to sender, "body" to body, "receivedAt" to isoFromMillis(receivedAtMillis)))
+          sendEvent("onSmsReceived", mapOf("sender" to sender, "body" to body, "receivedAtMillis" to receivedAtMillis.toDouble()))
         }
         receiverRegistered = true
       }
@@ -85,10 +85,10 @@ class SmsReaderModule : Module() {
     SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(reactContext(), it) == PackageManager.PERMISSION_GRANTED }
 
   /** Oldest-first backlog read over content://sms/inbox, the standard Android SMS provider. */
-  private fun readInbox(): List<Map<String, String>> {
-    val results = mutableListOf<Map<String, String>>()
+  private fun readInbox(sinceMillis: Long): List<Map<String, Any>> {
+    val results = mutableListOf<Map<String, Any>>()
     val uri = Uri.parse("content://sms/inbox")
-    val cursor = reactContext().contentResolver.query(uri, arrayOf("address", "body", "date"), null, null, "date ASC")
+    val cursor = reactContext().contentResolver.query(uri, arrayOf("address", "body", "date"), "date > ?", arrayOf(sinceMillis.toString()), "date ASC")
     cursor?.use {
       val addressIdx = it.getColumnIndex("address")
       val bodyIdx = it.getColumnIndex("body")
@@ -97,11 +97,9 @@ class SmsReaderModule : Module() {
         val sender = if (addressIdx >= 0) it.getString(addressIdx) ?: "" else ""
         val body = if (bodyIdx >= 0) it.getString(bodyIdx) ?: "" else ""
         val millis = if (dateIdx >= 0) it.getLong(dateIdx) else System.currentTimeMillis()
-        results.add(mapOf("sender" to sender, "body" to body, "receivedAt" to isoFromMillis(millis)))
+        results.add(mapOf("sender" to sender, "body" to body, "receivedAtMillis" to millis.toDouble()))
       }
     }
     return results
   }
 }
-
-private fun isoFromMillis(millis: Long): String = Instant.ofEpochMilli(millis).toString()

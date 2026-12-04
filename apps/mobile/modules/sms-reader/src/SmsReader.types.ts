@@ -6,6 +6,15 @@ export type SmsPermissionStatus = 'granted' | 'denied' | 'undetermined' | 'unsup
 export interface SmsMessage {
   sender: string;
   body: string;
-  /** ISO 8601, matching RawMessage.receivedAt (@tijori/core) — the device's own SMS timestamp. */
+  /** Local wall-clock `YYYY-MM-DDTHH:mm`, matching RawMessage.receivedAt (@tijori/core). */
   receivedAt: string;
+  /** The device's own SMS timestamp, epoch milliseconds. Used to remember how far the inbox was read. */
+  receivedAtMillis: number;
+}
+
+/** What the native module returns, before the TS wrapper adds the local-time string. */
+export interface NativeSmsMessage {
+  sender: string;
+  body: string;
+  receivedAtMillis: number;
 }

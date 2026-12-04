@@ -26,9 +26,12 @@ object SmsReceiver {
     val r = object : BroadcastReceiver() {
       override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-        for (message in Telephony.Sms.Intents.getMessagesFromIntent(intent)) {
-          onMessage(message.originatingAddress ?: "", message.messageBody ?: "", message.timestampMillis)
+        // A long SMS arrives as several parts in one intent. Join the parts from each sender into
+        // one message, in the order received, before it reaches the capture pipeline.
+        val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent).map {
+          SmsPart(it.originatingAddress ?: "", it.messageBody ?: "", it.timestampMillis)
         }
+        for (joined in joinParts(parts)) onMessage(joined.sender, joined.body, joined.timestampMillis)
       }
     }
     // SMS_RECEIVED is a protected system broadcast (only the OS can send it), so RECEIVER_EXPORTED
@@ -49,3 +52,12 @@ object SmsReceiver {
     receiver = null
   }
 }
+
+data class SmsPart(val sender: String, val body: String, val timestampMillis: Long)
+
+/** Joins message parts into whole messages: one per sender, bodies concatenated in order, stamped
+ *  with the first part's time. Senders keep the order they first appeared in. */
+fun joinParts(parts: List<SmsPart>): List<SmsPart> =
+  parts.groupBy { it.sender }.map { (sender, group) ->
+    SmsPart(sender, group.joinToString("") { it.body }, group.first().timestampMillis)
+  }
