@@ -1,46 +1,57 @@
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { formatMoney } from '@tijori/core';
-import { colors, spacing, typeScale } from '@tijori/ui';
+import { Card, Empty, Screen } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
+import { CURRENCY_NAME } from '../../lib/present';
 import { spendByCurrency } from '../../lib/spend';
+import { categoryLook, tone, useTheme } from '../../lib/theme';
+import { IconTile } from '../../components/ui';
 
-/** Spend-by-category, one section per currency. Deeper breakdowns (month over month,
- *  budgets) are out of scope for #18 and land with the insights issue. */
+/** Spend by category, one card per currency. Currencies never mix. */
 export default function Insights() {
+  const { p } = useTheme();
   const { store, categories, version } = useAppState();
   void version;
   const groups = spendByCurrency(store.entries());
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Spending by category</Text>
+    <Screen title="Insights">
       {groups.length === 0 ? (
-        <Text style={styles.empty}>Nothing categorized yet.</Text>
+        <Empty title="No spending yet" body="Save a few expenses and your categories show up here." />
       ) : (
-        groups.map((group) => (
-          <View key={group.currency} style={styles.group}>
-            <Text style={styles.currency}>{group.currency}</Text>
-            {group.rows.map(({ categoryId, minor }) => (
-              <View key={categoryId} style={styles.row}>
-                <Text style={styles.rowLabel}>{categories.find((c) => c.id === categoryId)?.name ?? categoryId}</Text>
-                <Text style={styles.rowAmount}>{formatMoney({ minor, currency: group.currency })}</Text>
+        groups.map((group) => {
+          const total = group.rows.reduce((s, r) => s + r.minor, 0);
+          const max = group.rows[0]?.minor ?? 1;
+          return (
+            <View key={group.currency} style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 4, marginTop: 4 }}>
+                <Text style={{ fontSize: 20, fontWeight: '700', color: p.text }}>{CURRENCY_NAME[group.currency] ?? group.currency}</Text>
+                <Text style={{ fontSize: 15, fontWeight: '600', color: p.sub }}>{formatMoney({ minor: total, currency: group.currency })}</Text>
               </View>
-            ))}
-          </View>
-        ))
+              <Card style={{ paddingVertical: 6 }}>
+                {group.rows.map(({ categoryId, minor }) => {
+                  const look = categoryLook(categoryId);
+                  const t = tone(p, look.tone);
+                  return (
+                    <View key={categoryId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
+                      <IconTile name={look.icon} tint={look.tone} />
+                      <View style={{ flex: 1, gap: 6 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                          <Text style={{ fontSize: 15, fontWeight: '500', color: p.text }}>{categories.find((c) => c.id === categoryId)?.name ?? categoryId}</Text>
+                          <Text style={{ fontSize: 15, fontWeight: '500', color: p.text }}>{formatMoney({ minor, currency: group.currency })}</Text>
+                        </View>
+                        <View style={{ height: 6, borderRadius: 3, backgroundColor: p.track, overflow: 'hidden' }}>
+                          <View style={{ width: `${Math.max(4, Math.round((minor / max) * 100))}%`, height: '100%', borderRadius: 3, backgroundColor: t.fg }} />
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </Card>
+            </View>
+          );
+        })
       )}
-    </ScrollView>
+    </Screen>
   );
 }
-
-const styles = {
-  screen: { flex: 1, backgroundColor: colors.light.background },
-  content: { padding: spacing.lg, gap: spacing.sm },
-  title: { ...typeScale.title2, color: colors.light.textPrimary, marginBottom: spacing.sm },
-  group: { gap: spacing.sm, marginBottom: spacing.md },
-  currency: { ...typeScale.caption1, color: colors.light.textSecondary },
-  empty: { ...typeScale.body, color: colors.light.textSecondary },
-  row: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, backgroundColor: colors.light.surface, borderRadius: 12, padding: spacing.md },
-  rowLabel: { ...typeScale.body, color: colors.light.textPrimary },
-  rowAmount: { ...typeScale.body, color: colors.light.textSecondary },
-};

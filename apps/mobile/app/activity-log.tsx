@@ -1,5 +1,8 @@
-import { FlatList, Text, View } from 'react-native';
-import { colors, spacing, typeScale } from '@tijori/ui';
+import { FlatList, Pressable, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Empty, Icon } from '../components/ui';
+import { tone, useTheme, type IconName, type Tone } from '../lib/theme';
 import type { LogEvent } from '@tijori/capture';
 import { useAppState } from '../lib/app-state';
 
@@ -29,33 +32,73 @@ function describe(e: LogEvent): string {
   }
 }
 
-/** Every message the pipeline has ever touched, in order, so a doubtful "why wasn't this
- *  captured?" has an answer without digging through logs. */
+const LOOK: Record<LogEvent['type'], { icon: IconName; tone: Tone }> = {
+  skipped: { icon: 'other', tone: 'gray' },
+  captured: { icon: 'message', tone: 'orange' },
+  'auto-saved': { icon: 'check', tone: 'green' },
+  'refund-paired': { icon: 'refund', tone: 'pink' },
+  'cash-withdrawal': { icon: 'cash', tone: 'green' },
+  'balance-check': { icon: 'bank', tone: 'blue' },
+};
+
+/** Every message the pipeline has touched, newest first, so "why wasn't this captured?" has an
+ *  answer. Virtualized: a first inbox scan can log hundreds of events. */
 export default function ActivityLog() {
+  const router = useRouter();
+  const { p } = useTheme();
+  const insets = useSafeAreaInsets();
   const { events } = useAppState();
+  const list = [...events].reverse();
 
   return (
-    <FlatList
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      data={events}
-      keyExtractor={(_, i) => String(i)}
-      ListHeaderComponent={<Text style={styles.title}>Activity log</Text>}
-      ListEmptyComponent={<Text style={styles.empty}>Nothing logged yet.</Text>}
-      renderItem={({ item }) => (
-        <View style={styles.row}>
-          <Text style={styles.rowText}>{describe(item)}</Text>
-        </View>
-      )}
-    />
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
+      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 8, height: insets.top + 50, justifyContent: 'center' }}>
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }} hitSlop={10}>
+          <Icon name="back" size={22} color={p.accent} width={2.4} />
+          <Text style={{ fontSize: 17, color: p.accent }}>Settings</Text>
+        </Pressable>
+      </View>
+      <FlatList
+        data={list}
+        keyExtractor={(_, i) => String(i)}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 32 }}
+        ListHeaderComponent={
+          <View style={{ gap: 4, marginBottom: 12 }}>
+            <Text style={{ fontSize: 34, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>Activity log</Text>
+            <Text style={{ fontSize: 15, color: p.sub }}>Every bank message Tijori read, and what it did.</Text>
+          </View>
+        }
+        ListEmptyComponent={<Empty title="Nothing logged yet" body="Messages show up here as Tijori reads them." />}
+        renderItem={({ item, index }) => {
+          const look = item.type === 'skipped' && item.reason === 'tracking-off' ? { icon: 'pause' as const, tone: 'orange' as const } : LOOK[item.type];
+          const t = tone(p, look.tone);
+          const first = index === 0;
+          const last = index === list.length - 1;
+          return (
+            <View
+              style={{
+                backgroundColor: p.card,
+                borderTopLeftRadius: first ? 16 : 0,
+                borderTopRightRadius: first ? 16 : 0,
+                borderBottomLeftRadius: last ? 16 : 0,
+                borderBottomRightRadius: last ? 16 : 0,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                borderBottomWidth: last ? 0 : 0.5,
+                borderBottomColor: p.sep,
+              }}
+            >
+              <View style={{ width: 28, height: 28, borderRadius: 7, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={look.icon} size={15} color={t.fg} />
+              </View>
+              <Text style={{ flex: 1, fontSize: 15, color: p.text }}>{describe(item)}</Text>
+            </View>
+          );
+        }}
+      />
+    </View>
   );
 }
-
-const styles = {
-  screen: { flex: 1, backgroundColor: colors.light.background },
-  content: { padding: spacing.lg, gap: spacing.xs },
-  title: { ...typeScale.title2, color: colors.light.textPrimary, marginBottom: spacing.sm },
-  empty: { ...typeScale.body, color: colors.light.textSecondary },
-  row: { paddingVertical: spacing.xs },
-  rowText: { ...typeScale.footnote, color: colors.light.textPrimary },
-};

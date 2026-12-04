@@ -1,0 +1,209 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useColorScheme } from 'react-native';
+import type { Settings } from '@tijori/capture';
+
+/** The approved Tijori design's palette, copied from the design canvas (pam/theme.js). Light and
+ *  dark variants share role names, so a screen never branches on the mode itself. */
+export interface Palette {
+  dark: boolean;
+  bg: string;
+  card: string;
+  text: string;
+  sub: string;
+  sub2: string;
+  fill: string;
+  bar: string;
+  line: string;
+  sep: string;
+  accent: string;
+  chev: string;
+  on: string;
+  off: string;
+  pos: string;
+  neg: string;
+  track: string;
+  scrim: string;
+  toastBg: string;
+  toastFg: string;
+  toastLink: string;
+  segOn: string;
+}
+
+const LIGHT: Palette = {
+  dark: false,
+  bg: '#F2F2F7',
+  card: '#FFFFFF',
+  text: '#000000',
+  sub: '#6C6C70',
+  sub2: '#3C3C43',
+  fill: '#E3E3E8',
+  bar: 'rgba(249,249,249,0.94)',
+  line: '#C6C6C8',
+  sep: '#E5E5EA',
+  accent: '#0A66D6',
+  chev: '#AEAEB2',
+  on: '#1E9E4A',
+  off: '#E3E3E8',
+  pos: '#1E7F3A',
+  neg: '#B3261E',
+  track: '#E5E5EA',
+  scrim: 'rgba(0,0,0,0.4)',
+  toastBg: '#1C1C1E',
+  toastFg: '#FFFFFF',
+  toastLink: '#4C9BFF',
+  segOn: '#FFFFFF',
+};
+
+const DARK: Palette = {
+  dark: true,
+  bg: '#000000',
+  card: '#1C1C1E',
+  text: '#FFFFFF',
+  sub: '#98989F',
+  sub2: '#D1D1D6',
+  fill: '#2C2C2E',
+  bar: 'rgba(22,22,24,0.94)',
+  line: '#38383A',
+  sep: '#38383A',
+  accent: '#4C9BFF',
+  chev: '#5A5A5F',
+  on: '#30D158',
+  off: '#39393D',
+  pos: '#5EDB7F',
+  neg: '#FF6961',
+  track: '#2C2C2E',
+  scrim: 'rgba(0,0,0,0.6)',
+  toastBg: '#E5E5EA',
+  toastFg: '#000000',
+  toastLink: '#0A66D6',
+  segOn: '#636366',
+};
+
+export type Tone = 'green' | 'blue' | 'orange' | 'purple' | 'red' | 'gray' | 'pink' | 'teal';
+
+const TONES: Record<'light' | 'dark', Record<Tone, [string, string]>> = {
+  light: {
+    green: ['#E6F4EA', '#1E7F3A'],
+    blue: ['#E5EEFB', '#0A66D6'],
+    orange: ['#FFF1E0', '#B35900'],
+    purple: ['#F3E8FD', '#7A3FC2'],
+    red: ['#FDECEA', '#B3261E'],
+    gray: ['#EEF0F3', '#3C3C43'],
+    pink: ['#FCE8F3', '#A3236B'],
+    teal: ['#E3F5F5', '#0B7474'],
+  },
+  dark: {
+    green: ['rgba(48,209,88,0.18)', '#5EDB7F'],
+    blue: ['rgba(10,132,255,0.22)', '#6AB0FF'],
+    orange: ['rgba(255,159,10,0.2)', '#FFB340'],
+    purple: ['rgba(191,90,242,0.22)', '#D29BF7'],
+    red: ['rgba(255,69,58,0.2)', '#FF7B72'],
+    gray: ['#2C2C2E', '#D1D1D6'],
+    pink: ['rgba(255,55,95,0.2)', '#FF7FA0'],
+    teal: ['rgba(64,200,224,0.2)', '#6FD6E8'],
+  },
+};
+
+export const tone = (p: Palette, t: Tone): { tint: string; fg: string } => {
+  const [tint, fg] = TONES[p.dark ? 'dark' : 'light'][t];
+  return { tint, fg };
+};
+
+/** 24x24 stroke icon paths from the design. */
+export const ICONS = {
+  home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+  activity: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  wealth: 'M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18',
+  insights: 'M5 20v-8M12 20V5M19 20v-5M3 20h18',
+  settings: 'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1',
+  plus: 'M12 5v14M5 12h14',
+  moon: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',
+  sun: 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6L4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  message: 'M4 5h16v11H8l-4 4z',
+  chevron: 'M9 6l6 6-6 6',
+  back: 'M15 6l-6 6 6 6',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  tag: 'M4 4h7l9 9-7 7-9-9zM8 8h.01',
+  check: 'M5 12l5 5L20 7',
+  cash: 'M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 10v.01M18 14v.01',
+  bank: 'M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18',
+  card: 'M3 6h18v12H3zM3 10h18M7 15h3',
+  givetake: 'M4 8h14l-4-4M20 16H6l4 4',
+  lock: 'M6 11h12v9H6zM8 11V7a4 4 0 0 1 8 0v4',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  log: 'M7 3h10v18H7zM10 8h4M10 12h4M10 16h2',
+  sms: 'M4 5h16v11H8l-4 4zM8 10h.01M12 10h.01M16 10h.01',
+  pause: 'M8 5v14M16 5v14',
+  groceries: 'M3 4h2l2.4 11h11l2-8H6.2M9 20h.01M18 20h.01',
+  dining: 'M7 3v8a2 2 0 0 0 2 2v8M11 3v8M7 7h4M17 3c-2 2-2 6 0 8v10',
+  transport: 'M5 16l1.5-5h11l1.5 5M4 16h16v3H4zM7 19v2M17 19v2',
+  fuel: 'M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 8l3 3v6a1.5 1.5 0 0 0 3 0V9l-3-3',
+  bills: 'M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21zM10 8h4M10 12h4',
+  shopping: 'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2',
+  health: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
+  entertainment: 'M4 5h16v14H4zM10 9l5 3-5 3z',
+  family: 'M3 11l9-7 9 7M5 10v10h14V10M12 17s-3-1.8-3-3.6a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 1.8-3 3.6-3 3.6z',
+  subs: 'M17 2l3 3-3 3M3 11V9a4 4 0 0 1 4-4h13M7 22l-3-3 3-3M21 13v2a4 4 0 0 1-4 4H4',
+  income: 'M12 3v12M7 10l5 5 5-5M4 21h16',
+  transfer: 'M7 7h13l-4-4M17 17H4l4 4',
+  refund: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  other: 'M6 12h.01M12 12h.01M18 12h.01',
+  unknown: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 18h.01',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+const CATEGORY_LOOK: Record<string, { icon: IconName; tone: Tone }> = {
+  fuel: { icon: 'fuel', tone: 'orange' },
+  groceries: { icon: 'groceries', tone: 'green' },
+  dining: { icon: 'dining', tone: 'red' },
+  shopping: { icon: 'shopping', tone: 'pink' },
+  transport: { icon: 'transport', tone: 'blue' },
+  bills: { icon: 'bills', tone: 'gray' },
+  entertainment: { icon: 'entertainment', tone: 'purple' },
+  'family-support': { icon: 'family', tone: 'orange' },
+  salary: { icon: 'income', tone: 'green' },
+  'other-income': { icon: 'income', tone: 'teal' },
+};
+
+/** Icon and tone for a category id, or for an entry with no category yet. */
+export function categoryLook(categoryId: string | undefined, kind?: string): { icon: IconName; tone: Tone } {
+  if (categoryId && CATEGORY_LOOK[categoryId]) return CATEGORY_LOOK[categoryId];
+  if (kind === 'transfer') return { icon: 'transfer', tone: 'gray' };
+  if (kind === 'refund') return { icon: 'refund', tone: 'pink' };
+  if (kind === 'income') return { icon: 'income', tone: 'green' };
+  if (!categoryId) return { icon: 'unknown', tone: 'orange' };
+  return { icon: 'other', tone: 'purple' };
+}
+
+export type Appearance = 'system' | 'light' | 'dark';
+const APPEARANCE_KEY = 'appearance';
+
+interface ThemeValue {
+  p: Palette;
+  appearance: Appearance;
+  setAppearance: (a: Appearance) => void;
+}
+
+const ThemeContext = createContext<ThemeValue>({ p: LIGHT, appearance: 'system', setAppearance: () => undefined });
+
+/** Follows the phone's light/dark setting unless the user picked one; the choice persists. */
+export function ThemeProvider({ settings, children }: { settings: Settings; children: ReactNode }) {
+  const scheme = useColorScheme();
+  const [appearance, setState] = useState<Appearance>(() => (settings.get(APPEARANCE_KEY) as Appearance | null) ?? 'system');
+  const value = useMemo<ThemeValue>(() => {
+    const dark = appearance === 'dark' || (appearance === 'system' && scheme === 'dark');
+    return {
+      p: dark ? DARK : LIGHT,
+      appearance,
+      setAppearance: (a) => {
+        settings.set(APPEARANCE_KEY, a);
+        setState(a);
+      },
+    };
+  }, [appearance, scheme, settings]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+export const useTheme = (): ThemeValue => useContext(ThemeContext);
+export const palettes = { light: LIGHT, dark: DARK };

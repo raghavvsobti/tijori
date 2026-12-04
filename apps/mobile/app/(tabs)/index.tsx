@@ -1,80 +1,140 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, radii, spacing, typeScale } from '@tijori/ui';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
+import { Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
-
-const QUICK_ACTIONS = [
-  { id: 'add-log', label: 'Add expense', href: '/add-log' },
-  { id: 'cash', label: 'Cash', href: '/cash' },
-  { id: 'give-take', label: 'Give & take', href: '/give-take' },
-] as const;
+import { formatSigned } from '../../lib/format';
+import { CURRENCY_NAME, accountLabel, categoryName, longDate, spentThisMonth, whenLabel } from '../../lib/present';
+import { categoryLook, tone, useTheme } from '../../lib/theme';
 
 export default function Home() {
   const router = useRouter();
-  const { netWorthByCurrency, candidates, trackingOn } = useAppState();
+  const { p, setAppearance } = useTheme();
+  const { width } = useWindowDimensions();
+  const { netWorthByCurrency, candidates, trackingOn, accounts, store, categories, version } = useAppState();
+  void version;
+  const [index, setIndex] = useState(0);
+  const now = new Date();
   const pending = trackingOn ? candidates : [];
   const currencies = Object.keys(netWorthByCurrency) as CurrencyCode[];
+  const entries = store.entries();
+  const spent = spentThisMonth(entries, now);
+  const recent = entries
+    .filter((e) => e.kind !== 'opening')
+    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+    .slice(0, 4);
+  const cardWidth = Math.min(width, 520) - 32;
+  const warn = tone(p, 'orange');
 
   return (
-    <ScrollView testID="home.screen" style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Net worth</Text>
-      <View style={styles.tileRow}>
-        {currencies.map((code) => (
-          <View key={code} testID={`home.networth.${code}`} style={styles.tile}>
-            <Text style={styles.tileCurrency}>{code}</Text>
-            <Text style={styles.tileAmount}>{formatMoney(money(netWorthByCurrency[code] ?? 0, code))}</Text>
-          </View>
-        ))}
+    <Screen
+      testID="home.screen"
+      eyebrow={longDate(now)}
+      title="Overview"
+      actions={
+        <>
+          <CircleButton icon={p.dark ? 'sun' : 'moon'} label={p.dark ? 'Switch to light mode' : 'Switch to dark mode'} onPress={() => setAppearance(p.dark ? 'light' : 'dark')} />
+          <CircleButton testID="home.add-log" icon="plus" label="Add log" onPress={() => router.push('/add-log')} />
+        </>
+      }
+    >
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pill testID="home.tracking" label={trackingOn ? 'Tracking on' : 'Tracking paused'} dot={trackingOn ? p.on : warn.fg} onPress={() => router.replace('/settings')} />
       </View>
 
-      <View style={styles.actions}>
-        {QUICK_ACTIONS.map((a) => (
-          <Pressable key={a.id} testID={`home.${a.id}`} onPress={() => router.push(a.href)} style={styles.action}>
-            <Text style={styles.actionLabel}>{a.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {currencies.length > 0 ? (
+        <View style={{ gap: 8 }}>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            snapToInterval={cardWidth + 10}
+            decelerationRate="fast"
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / (cardWidth + 10)))}
+            contentContainerStyle={{ gap: 10 }}
+          >
+            {currencies.map((code) => {
+              const held = accounts.filter((a) => a.currency === code);
+              return (
+                <Pressable key={code} testID={`home.networth.${code}`} onPress={() => router.replace('/wealth')} style={{ width: cardWidth, backgroundColor: p.card, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 18, gap: 6 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>{CURRENCY_NAME[code] ?? code} · Net worth</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: p.sub2 }}>{code}</Text>
+                  </View>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 36, fontWeight: '700', letterSpacing: -0.6, color: p.text, fontVariant: ['tabular-nums'] }}>
+                    {formatMoney(money(netWorthByCurrency[code] ?? 0, code))}
+                  </Text>
+                  <Text numberOfLines={1} style={{ fontSize: 13, color: p.sub }}>
+                    {held.length} account{held.length === 1 ? '' : 's'} · {held.map((a) => (a.kind === 'cash' ? 'Cash' : a.institution)).join(' · ')}
+                  </Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                    <Text style={{ fontSize: 13, color: p.sub }}>Spent this month</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>{formatMoney(money(spent[code] ?? 0, code))}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          {currencies.length > 1 ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
+              {currencies.map((c, j) => (
+                <View key={c} style={{ width: j === index ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: j === index ? p.text : p.chev }} />
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       {pending.length > 0 ? (
-        <Pressable
-          testID="home.pending"
-          onPress={() => router.push('/prompt')}
-          style={styles.pendingBanner}
-        >
-          <Text style={styles.pendingText}>
-            {pending.length} transaction{pending.length === 1 ? '' : 's'} need{pending.length === 1 ? 's' : ''} a category
-          </Text>
-          <Text testID="home.pending.count" style={styles.pendingCount}>
-            {pending.length}
-          </Text>
+        <Pressable testID="home.pending" onPress={() => router.push('/prompt')} style={{ backgroundColor: p.card, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: warn.tint, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="message" color={warn.fg} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>
+              {pending.length} detected expense{pending.length === 1 ? '' : 's'}
+            </Text>
+            <Text style={{ fontSize: 13, color: p.sub }}>Choose a category to save {pending.length === 1 ? 'it' : 'them'}</Text>
+          </View>
+          <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#0A66D6', alignItems: 'center', justifyContent: 'center' }}>
+            <Text testID="home.pending.count" style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600' }}>
+              {pending.length}
+            </Text>
+          </View>
         </Pressable>
       ) : null}
-    </ScrollView>
+
+      <SectionHeader title="Recent" onSeeAll={() => router.replace('/activity')} testID="home.see-all" />
+      <Card>
+        {recent.length === 0 ? (
+          <Row leading={<IconTile name="sms" tint="blue" />} title="Nothing yet" meta="Bank SMS show up here as they arrive" last />
+        ) : (
+          recent.map((e, i) => {
+            const look = categoryLook(e.categoryId, e.kind);
+            const acc = accounts.find((a) => a.id === e.accountId);
+            return (
+              <Row
+                key={e.id}
+                icon={look.icon}
+                iconTone={look.tone}
+                title={e.merchant ?? categoryName(categories, e.categoryId) ?? accountLabel(acc)}
+                meta={`${categoryName(categories, e.categoryId) ?? 'Uncategorized'} · ${whenLabel(e.occurredAt, now)}`}
+                value={formatSigned(e.money)}
+                valueColor={e.money.minor > 0 ? p.pos : p.text}
+                last={i === recent.length - 1}
+              />
+            );
+          })
+        )}
+      </Card>
+
+      <SectionHeader title="Quick actions" />
+      <Card>
+        <Row icon="plus" iconTone="blue" title="Add expense" meta="Log something by hand" chevron onPress={() => router.push('/add-log')} />
+        <Row testID="home.cash" icon="cash" iconTone="green" title="Cash wallet" meta="Withdrawals and cash spends" chevron onPress={() => router.push('/cash')} />
+        <Row testID="home.give-take" icon="givetake" iconTone="orange" title="Give & Take" meta="Money you lent or owe" chevron onPress={() => router.push('/give-take')} last />
+      </Card>
+    </Screen>
   );
 }
-
-const styles = {
-  screen: { flex: 1, backgroundColor: colors.light.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  title: { ...typeScale.title2, color: colors.light.textPrimary },
-  tileRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.sm },
-  tile: { backgroundColor: colors.light.surface, borderRadius: radii.md, padding: spacing.md, minWidth: 100, gap: spacing.xs },
-  tileCurrency: { ...typeScale.caption1, color: colors.light.textSecondary },
-  tileAmount: { ...typeScale.headline, color: colors.light.textPrimary },
-  actions: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.sm },
-  action: { backgroundColor: colors.light.surface, borderRadius: radii.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
-  actionLabel: { ...typeScale.callout, color: colors.light.accent, fontWeight: '600' as const },
-  pendingBanner: {
-    flexDirection: 'row' as const,
-    justifyContent: 'space-between' as const,
-    alignItems: 'center' as const,
-    backgroundColor: colors.light.surface,
-    borderRadius: radii.md,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.light.warning,
-    padding: spacing.md,
-  },
-  pendingText: { ...typeScale.body, color: colors.light.textPrimary, flex: 1 },
-  pendingCount: { ...typeScale.headline, color: colors.light.warning },
-};

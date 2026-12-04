@@ -1,20 +1,19 @@
-import { Text, View } from 'react-native';
-import { colors, spacing, typeScale } from '@tijori/ui';
+import { useRouter } from 'expo-router';
+import { Card, NavLink, Row, SheetScreen } from '../components/ui';
 
-/** IOUs with other people: who owes who, and partial settlements. The full flow (#11's
- *  wealth/iou logic already exists in @tijori/core) is a follow-up; this is the placeholder
- *  screen the app shell's navigation can already point to. */
+/** IOUs with friends and family. The ledger logic exists in @tijori/core; the editing flow ships
+ *  in a later version, so this screen says so plainly. */
 export default function GiveTake() {
+  const router = useRouter();
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
   return (
-    <View style={styles.screen} testID="give-take.screen">
-      <Text style={styles.title}>Give &amp; take</Text>
-      <Text style={styles.body}>Track what you lent or borrowed with friends and family. Coming soon.</Text>
-    </View>
+    <SheetScreen testID="give-take.screen" title="Give & Take" left={<NavLink label="Close" onPress={close} />}>
+      <Card>
+        <Row icon="givetake" iconTone="orange" title="Coming in the next version" meta="Track who you lent to and who owes you" last />
+      </Card>
+      <Card>
+        <Row icon="plus" iconTone="blue" title="For now, log it as an expense" meta="Add log, then pick Family Support" chevron onPress={() => router.replace('/add-log')} last />
+      </Card>
+    </SheetScreen>
   );
 }
-
-const styles = {
-  screen: { flex: 1, backgroundColor: colors.light.background, padding: spacing.lg, gap: spacing.md },
-  title: { ...typeScale.title2, color: colors.light.textPrimary },
-  body: { ...typeScale.body, color: colors.light.textSecondary },
-};

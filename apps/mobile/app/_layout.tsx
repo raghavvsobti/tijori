@@ -1,5 +1,8 @@
 import { Stack } from 'expo-router';
-import { AppStateProvider } from '../lib/app-state';
+import { StatusBar } from 'expo-status-bar';
+import type { ReactNode } from 'react';
+import { AppStateProvider, useAppState } from '../lib/app-state';
+import { ThemeProvider, useTheme } from '../lib/theme';
 import { isTestMode } from '../lib/test-mode';
 import { NativeSmsInbox } from '../lib/native-sms-inbox';
 
@@ -11,6 +14,7 @@ export default function RootLayout() {
     <AppStateProvider>
       {TestHarness ? <TestHarness /> : null}
       <NativeSmsInbox />
+      <Themed>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="sign-in" />
@@ -22,6 +26,22 @@ export default function RootLayout() {
         <Stack.Screen name="give-take" options={{ presentation: 'modal' }} />
         <Stack.Screen name="activity-log" />
       </Stack>
+      </Themed>
     </AppStateProvider>
   );
+}
+
+function Themed({ children }: { children: ReactNode }) {
+  const { settings } = useAppState();
+  return (
+    <ThemeProvider settings={settings}>
+      <Bar />
+      {children}
+    </ThemeProvider>
+  );
+}
+
+function Bar() {
+  const { p } = useTheme();
+  return <StatusBar style={p.dark ? 'light' : 'dark'} />;
 }
