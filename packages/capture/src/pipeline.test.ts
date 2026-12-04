@@ -81,4 +81,13 @@ describe('capture pipeline', () => {
     expect(processMessage(aRawMessage({ sender: 'AD-PROMO', body: 'Sale!' }), ctx)).toBe('skipped');
     expect(store.events().at(-1)).toMatchObject({ reason: 'unknown-account' });
   });
+
+  it('matches an account whose sender ID arrives with a carrier prefix and suffix', () => {
+    const hdfc = anAccount({ id: 'hdfc', currency: 'INR', institution: 'HDFC', last4: '1234', smsSenders: ['HDFCBK'] });
+    const s = new MemoryStore([hdfc], [], [], []);
+    const body = 'Rs 450.00 debited from a/c **1234 on 27-11-26';
+    const outcome = processMessage(aRawMessage({ sender: 'VM-HDFCBK-S', body }), { store: s, trackingOn: true, newId: (p) => `${p}_1` });
+    expect(outcome).toBe('candidate');
+    expect(s.candidates()[0]?.money).toEqual(money(-45000, 'INR'));
+  });
 });
