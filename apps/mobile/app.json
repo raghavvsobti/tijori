@@ -8,16 +8,29 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "icon": "./assets/icon.png",
-    "ios": { "bundleIdentifier": "com.tijori.app", "supportsTablet": true },
+    "ios": {
+      "bundleIdentifier": "com.tijori.app",
+      "supportsTablet": true
+    },
     "android": {
       "package": "com.tijori.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0F172A"
+        "backgroundColor": "#0A66D6"
       },
-      "permissions": ["android.permission.READ_SMS", "android.permission.RECEIVE_SMS"]
+      "permissions": [
+        "android.permission.READ_SMS",
+        "android.permission.RECEIVE_SMS"
+      ]
     },
-    "web": { "bundler": "metro", "output": "static" },
-    "plugins": ["expo-router", "expo-sqlite"]
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite"
+    ]
   }
 }
