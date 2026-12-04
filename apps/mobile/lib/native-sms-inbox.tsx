@@ -2,12 +2,14 @@ import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { addSmsReceivedListener, getPermissionStatus, scanInbox, type SmsMessage } from '../modules/sms-reader';
 import { useAppState } from './app-state';
+import { noteLiveMessage, scanBacklog } from './inbox-sync';
 
 /**
  * Mounted once near the app root (app/_layout.tsx), Android only — iOS and web render nothing and
  * do nothing, same as before #15. Once SMS permission is granted (via the settings.sms-permission
  * row on the Settings screen, or an earlier grant from a previous session), this:
- *   1. scans the existing SMS inbox once for a backlog (modules/sms-reader's scanInbox), and
+ *   1. scans the SMS inbox once per launch for messages newer than the last scan (the position is
+ *      saved in the database, see inbox-sync.ts), and
  *   2. subscribes to new incoming SMS going forward (addSmsReceivedListener, backed by a
  *      BroadcastReceiver on the native side),
  * feeding every message — backlog and live alike — through the exact same `injectSms` action
@@ -23,8 +25,10 @@ import { useAppState } from './app-state';
  * — see modules/sms-reader/README.md for exactly what a human needs to check.
  */
 export function NativeSmsInbox() {
-  const { injectSms } = useAppState();
+  const { injectSms, settings, trackingOn } = useAppState();
   const scannedBacklog = useRef(false);
+  const trackingRef = useRef(trackingOn);
+  trackingRef.current = trackingOn;
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
@@ -33,6 +37,10 @@ export function NativeSmsInbox() {
     let subscription: ReturnType<typeof addSmsReceivedListener> = null;
 
     const onMessage = (m: SmsMessage) => injectSms(m.sender, m.body, m.receivedAt);
+    const onLive = (m: SmsMessage) => {
+      onMessage(m);
+      noteLiveMessage(settings, m, trackingRef.current);
+    };
 
     const ensureListening = async () => {
       const status = await getPermissionStatus();
@@ -40,14 +48,14 @@ export function NativeSmsInbox() {
 
       if (!scannedBacklog.current) {
         scannedBacklog.current = true;
-        const backlog = await scanInbox();
+        // Only what arrived since the last launch: the position is saved in the database.
+        await scanBacklog({ settings, scan: scanInbox, inject: onMessage, now: Date.now });
         if (cancelled) return;
-        for (const m of backlog) onMessage(m);
       }
 
       if (!listening) {
         listening = true;
-        subscription = addSmsReceivedListener(onMessage);
+        subscription = addSmsReceivedListener(onLive);
       }
     };
 
@@ -62,7 +70,7 @@ export function NativeSmsInbox() {
       appStateSub.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [injectSms]);
+  }, [injectSms, settings]);
 
   return null;
 }

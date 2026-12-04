@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
-import type { SmsMessage, SmsPermissionStatus } from './src/SmsReader.types';
+import type { NativeSmsMessage, SmsMessage, SmsPermissionStatus } from './src/SmsReader.types';
+import { localIsoFromMillis } from './src/time';
 
 export type { SmsMessage, SmsPermissionStatus };
 
@@ -11,8 +12,8 @@ export type { SmsMessage, SmsPermissionStatus };
 interface SmsReaderNativeModule {
   getPermissionStatus(): Promise<'granted' | 'denied' | 'undetermined'>;
   requestPermission(): Promise<'granted' | 'denied'>;
-  scanInbox(): Promise<SmsMessage[]>;
-  addListener(eventName: 'onSmsReceived', listener: (message: SmsMessage) => void): EventSubscription;
+  scanInbox(sinceMillis: number): Promise<NativeSmsMessage[]>;
+  addListener(eventName: 'onSmsReceived', listener: (message: NativeSmsMessage) => void): EventSubscription;
 }
 
 // requireOptionalNativeModule (unlike requireNativeModule) returns null instead of throwing when
@@ -36,18 +37,18 @@ export async function requestPermission(): Promise<SmsPermissionStatus> {
   return native.requestPermission();
 }
 
-/** Backlog scan: every SMS already in the device inbox, oldest first, read via
- *  content://sms/inbox. Call once, right after permission is granted, and feed each result through
- *  injectSms the same way the new-message listener below does. Returns [] when unsupported or not
- *  yet granted. */
-export async function scanInbox(): Promise<SmsMessage[]> {
+const toSmsMessage = (m: NativeSmsMessage): SmsMessage => ({ ...m, receivedAt: localIsoFromMillis(m.receivedAtMillis) });
+
+/** Backlog scan: SMS in the device inbox newer than `sinceMillis` (epoch ms, 0 for all), oldest
+ *  first, read via content://sms/inbox. Returns [] when unsupported or not yet granted. */
+export async function scanInbox(sinceMillis = 0): Promise<SmsMessage[]> {
   if (!native) return [];
-  return native.scanInbox();
+  return (await native.scanInbox(sinceMillis)).map(toSmsMessage);
 }
 
 /** Fires once per incoming SMS, for as long as the subscription is held, backed by the module's
  *  BroadcastReceiver (registered only while at least one listener is attached). Returns null
  *  anywhere the native module isn't available. */
 export function addSmsReceivedListener(listener: (message: SmsMessage) => void): EventSubscription | null {
-  return native ? native.addListener('onSmsReceived', listener) : null;
+  return native ? native.addListener('onSmsReceived', (m) => listener(toSmsMessage(m))) : null;
 }
