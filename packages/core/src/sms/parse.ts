@@ -20,9 +20,21 @@ export type ParseResult =
   | { type: 'unknown'; bank: string }
   | { type: 'ignored' };
 
+/** Reduces a sender ID to the bank's own ID: upper case, with the carrier routing prefix ("VM-",
+ *  "AD-", "JD-") and the trailing category suffix ("-S", "-T") removed. India delivers HDFC as
+ *  "VM-HDFCBK-S" or "AD-HDFCBK", never as the bare "HDFCBK". */
+export function normalizeSender(sender: string): string {
+  const s = sender.trim().toUpperCase();
+  const m = /^(?:[A-Z]{2}-)?(.+?)(?:-[A-Z])?$/.exec(s);
+  return m?.[1] ?? s;
+}
+
+export function senderMatches(a: string, b: string): boolean {
+  return normalizeSender(a) === normalizeSender(b);
+}
+
 export function findProfile(sender: string, profiles: readonly BankProfile[]): BankProfile | undefined {
-  const s = sender.toUpperCase();
-  return profiles.find((p) => p.senders.some((x) => x.toUpperCase() === s));
+  return profiles.find((p) => p.senders.some((x) => senderMatches(x, sender)));
 }
 
 export function parseBankSms(raw: RawMessage, profiles: readonly BankProfile[]): ParseResult {

@@ -6,6 +6,7 @@ import {
   makeTransfer,
   pairRefund,
   parseBankSms,
+  senderMatches,
   suggestCategory,
   type Account,
   type BalanceCheck,
@@ -73,7 +74,7 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   if (!ctx.trackingOn) return skip(ctx, raw, 'tracking-off');
 
   const accounts = store.accounts();
-  const bankAccounts = accounts.filter((a) => a.smsSenders.some((s) => s.toUpperCase() === raw.sender.toUpperCase()));
+  const bankAccounts = accounts.filter((a) => a.smsSenders.some((s) => senderMatches(s, raw.sender)));
   if (!bankAccounts.length) return skip(ctx, raw, 'unknown-account');
   if (isDuplicate(raw, store.recentMessages())) return skip(ctx, raw, 'duplicate');
   store.saveMessage(raw);

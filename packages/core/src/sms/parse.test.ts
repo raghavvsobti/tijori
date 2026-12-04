@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BANK_PROFILES } from './profiles';
-import { parseBankSms } from './parse';
+import { findProfile, normalizeSender, parseBankSms, senderMatches } from './parse';
 import { isDuplicate } from './dedupe';
 import { money } from '../money/money';
 
@@ -92,5 +92,31 @@ describe('isDuplicate', () => {
 
   it('keeps a different message', () => {
     expect(isDuplicate({ ...base, id: 'b', body: base.body.replace('38.00', '39.00') }, [base])).toBe(false);
+  });
+});
+
+describe('normalizeSender and findProfile · carrier-routed sender IDs', () => {
+  it.each([
+    ['VM-HDFCBK-S', 'HDFCBK'],
+    ['AD-HDFCBK', 'HDFCBK'],
+    ['JD-ICICIB-T', 'ICICIB'],
+    ['hdfcbk', 'HDFCBK'],
+    ['ENBD', 'ENBD'],
+    ['EmiratesNBD', 'EMIRATESNBD'],
+    ['  CHASE ', 'CHASE'],
+  ])('%s becomes %s', (input, expected) => {
+    expect(normalizeSender(input)).toBe(expected);
+  });
+
+  it('matches an Indian bank under any routing prefix and suffix', () => {
+    for (const sender of ['VM-HDFCBK-S', 'AD-HDFCBK', 'JD-HDFCBK', 'HDFCBK']) {
+      expect(findProfile(sender, BANK_PROFILES)?.bank).toBe('HDFC');
+      expect(senderMatches(sender, 'HDFCBK')).toBe(true);
+    }
+  });
+
+  it('does not match a different bank', () => {
+    expect(senderMatches('VM-ICICIB-S', 'HDFCBK')).toBe(false);
+    expect(findProfile('AD-PROMO', BANK_PROFILES)).toBeUndefined();
   });
 });
