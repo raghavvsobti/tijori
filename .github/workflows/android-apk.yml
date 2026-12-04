@@ -23,7 +23,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: pnpm install --frozen-lockfile
+      # Hoisted layout: React Native and Gradle autolinking expect a flat node_modules.
+      - run: pnpm install --frozen-lockfile --node-linker=hoisted
       - name: Generate the Android project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install
