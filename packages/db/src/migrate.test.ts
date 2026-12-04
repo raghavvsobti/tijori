@@ -15,6 +15,7 @@ describe('migrate', () => {
     migrate(db);
     expect(tableNames(db)).toEqual([
       'accounts',
+      'app_settings',
       'candidates',
       'categories',
       'category_rules',
@@ -29,7 +30,7 @@ describe('migrate', () => {
     const db = freshDb();
     migrate(db);
     const rows = db.all<{ id: string }>(sql`select id from schema_migrations order by id`);
-    expect(rows.map((r) => r.id)).toEqual(['0001_init']);
+    expect(rows.map((r) => r.id)).toEqual(['0001_init', '0002_app_settings']);
   });
 
   it('is idempotent: running it twice does not error or duplicate tables', () => {
@@ -37,7 +38,7 @@ describe('migrate', () => {
     migrate(db);
     expect(() => migrate(db)).not.toThrow();
     const rows = db.all(sql`select id from schema_migrations`);
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2);
   });
 
   it('lets a row be inserted and read back on each table it creates', () => {

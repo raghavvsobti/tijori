@@ -1,4 +1,4 @@
-import { ScrollView, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { colors, spacing, typeScale } from '@tijori/ui';
 import type { LogEvent } from '@tijori/capture';
 import { useAppState } from '../lib/app-state';
@@ -35,18 +35,19 @@ export default function ActivityLog() {
   const { events } = useAppState();
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Activity log</Text>
-      {events.length === 0 ? (
-        <Text style={styles.empty}>Nothing logged yet.</Text>
-      ) : (
-        events.map((e, i) => (
-          <View key={i} style={styles.row}>
-            <Text style={styles.rowText}>{describe(e)}</Text>
-          </View>
-        ))
+    <FlatList
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      data={events}
+      keyExtractor={(_, i) => String(i)}
+      ListHeaderComponent={<Text style={styles.title}>Activity log</Text>}
+      ListEmptyComponent={<Text style={styles.empty}>Nothing logged yet.</Text>}
+      renderItem={({ item }) => (
+        <View style={styles.row}>
+          <Text style={styles.rowText}>{describe(item)}</Text>
+        </View>
       )}
-    </ScrollView>
+    />
   );
 }
 

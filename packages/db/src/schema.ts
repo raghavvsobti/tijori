@@ -63,3 +63,8 @@ export const logEvents = sqliteTable('log_events', {
   recordedAt: text('recorded_at').notNull(),
   payload: text('payload').notNull(),
 });
+
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});

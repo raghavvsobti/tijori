@@ -6,7 +6,7 @@ Every flow is named after its ID in the spec's test catalog (E2E-01 … E2E-24).
 
 - Every tappable element and every value a test reads has a `testID` (kebab-case, `screen.element`), e.g.
   `home.add`, `prompt.save`, `activity.row.<merchant>`, `wealth.balance-gap`.
-- Debug and test builds register the deep link scheme `tijori-test://`. It is compiled out of release builds.
+- Debug and test builds register the deep link scheme `tijori-test://`. It exists only in builds made with `EXPO_PUBLIC_TIJORI_TEST=1` (the Playwright config sets it for you). A release build has no `tijori-test` scheme, no `/__test` routes and no harness.
   - `tijori-test://reset?seed=<name>` wipes the local database and loads a named seed from `packages/test-kit/seeds`.
   - `tijori-test://inject-sms?sender=ENBD&body=<urlencoded>&at=<iso>` sends a message through the real capture pipeline.
   - `tijori-test://clock?today=2026-12-15` freezes the app clock.

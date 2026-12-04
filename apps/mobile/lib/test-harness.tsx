@@ -2,16 +2,15 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useAppState } from './app-state';
-import type { SEEDS } from '@tijori/test-kit';
+import { SEEDS } from '@tijori/test-kit';
 
 /** The native half of the tijori-test:// contract (e2e/README.md): `tijori-test://reset?seed=` and
  *  `tijori-test://inject-sms?sender=&body=&at=`, delivered as a real OS deep link on iOS/Android
  *  and handled here via expo-linking. The web half of the same contract is two ordinary routes,
  *  `app/__test/reset.tsx` and `app/__test/inject-sms.tsx` — Expo Router's static web build 404s
  *  any URL that isn't a real route before a pathname-watching component like this one would ever
- *  get to run, so web can't share this listener the way it first looked like it could. Compiled
- *  out of release builds in a later issue; for now it's harmless; nothing reaches it except a test
- *  runner that knows to open this link. */
+ *  get to run, so web can't share this listener the way it first looked like it could. Mounted
+ *  only when isTestMode() (EXPO_PUBLIC_TIJORI_TEST=1), see app/_layout.tsx. */
 declare global {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
   interface Window {
@@ -43,7 +42,8 @@ export function TestHarness() {
       handledUrls.current.add(url);
       const { hostname, queryParams } = Linking.parse(url);
       if (hostname === 'reset' && queryParams?.['seed']) {
-        app.reset(queryParams['seed'] as keyof typeof SEEDS);
+        const seed = SEEDS[String(queryParams['seed'])];
+        if (seed) app.reset(seed);
       } else if (hostname === 'inject-sms' && queryParams?.['sender'] && queryParams?.['body'] && queryParams?.['at']) {
         app.injectSms(String(queryParams['sender']), String(queryParams['body']), String(queryParams['at']));
       }

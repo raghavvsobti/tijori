@@ -9,8 +9,9 @@ export default defineConfig({
       '@tijori/core': r('./packages/core/src/index.ts'),
       '@tijori/capture': r('./packages/capture/src/index.ts'),
       '@tijori/test-kit': r('./packages/test-kit/src/index.ts'),
-      '@tijori/db': r('./packages/db/src/index.ts'),
+      // Longer path first: Vite matches alias keys as prefixes, in order.
       '@tijori/db/node': r('./packages/db/src/node.ts'),
+      '@tijori/db': r('./packages/db/src/index.ts'),
       '@tijori/ui': r('./packages/ui/src/index.ts'),
       // Component tests render against react-native-web, not the native package: same component
       // code, a DOM we can assert against in Node with no simulator and no Metro bundler.

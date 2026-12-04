@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAppState } from '../../lib/app-state';
+import { isTestMode } from '../../lib/test-mode';
 
 /** The web half of `tijori-test://inject-sms?sender=&body=&at=`: sends one message through the
  *  real capture pipeline, then returns to Home, same as the native deep link does. Reachable only
@@ -9,6 +10,11 @@ import { useAppState } from '../../lib/app-state';
  *  suite drives this one through `window.__TIJORI_TEST__.injectSms` instead (see
  *  `lib/test-harness.tsx` and `e2e/playwright/specs/helpers.ts`) and never visits this route. */
 export default function TestInjectSms() {
+  if (!isTestMode()) return <Redirect href="/" />;
+  return <TestInjectSmsInner />;
+}
+
+function TestInjectSmsInner() {
   const router = useRouter();
   const { injectSms } = useAppState();
   const { sender, body, at } = useLocalSearchParams<{ sender?: string; body?: string; at?: string }>();

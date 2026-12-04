@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, spacing, typeScale } from '@tijori/ui';
 import { useAppState } from '../../lib/app-state';
@@ -20,8 +20,14 @@ function SmsPermissionRow() {
   }, [refresh]);
 
   const onRequest = useCallback(() => {
+    // Android shows the system dialog only until the user denies twice. After a denial, the only
+    // way back is the app's page in system settings.
+    if (status === 'denied') {
+      void Linking.openSettings();
+      return;
+    }
     void requestPermission().then(setStatus);
-  }, []);
+  }, [status]);
 
   const label = status === 'granted' ? 'Granted' : status === 'denied' ? 'Denied — tap to open settings' : 'Not granted';
 
