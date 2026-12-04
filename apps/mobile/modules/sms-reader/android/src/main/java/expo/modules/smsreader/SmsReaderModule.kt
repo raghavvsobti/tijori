@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.interfaces.permissions.Permissions
 
 private val SMS_PERMISSIONS = arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
 
@@ -38,12 +39,7 @@ class SmsReaderModule : Module() {
     }
 
     AsyncFunction("requestPermission") { promise: expo.modules.kotlin.Promise ->
-      val permissions = appContext.permissions
-      if (permissions == null) {
-        promise.reject("ERR_SMS_READER_NO_PERMISSIONS_MANAGER", "Permissions manager unavailable", null)
-      } else {
-        permissions.askForPermissions(promise, *SMS_PERMISSIONS)
-      }
+      Permissions.askForPermissionsWithPermissionsManager(appContext.permissions, promise, *SMS_PERMISSIONS)
     }
 
     // sinceMillis: only messages strictly newer than this (epoch millis). 0 reads the whole inbox.
