@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  BANK_PROFILES,
+  DEFAULT_CATEGORIES,
   balanceOf,
   checkBalance,
   money,
@@ -9,18 +11,12 @@ import {
   type CurrencyCode,
   type Entry,
 } from '@tijori/core';
-import { processMessage, type CaptureStore, type Candidate } from '@tijori/capture';
-import { SEEDS, aRawMessage, type Seed } from '@tijori/test-kit';
-import { createStore } from './store-factory';
+import { processMessage, type AppStorage, type CaptureStore, type Candidate, type Settings, type StoreSeed } from '@tijori/capture';
+import { openStorage } from './store-factory';
+import { newId } from './ids';
 
-let seq = 0;
-const newId = (prefix: string): string => `${prefix}_${++seq}`;
-
-/** MemoryStore on web, SqliteStore over on-device SQLite on native (#15) — see store-factory.ts
- *  and its store-factory.native.ts sibling. */
-function storeFromSeed(seed: Seed): CaptureStore {
-  return createStore({ accounts: seed.accounts, categories: seed.categories, rules: seed.rules, entries: seed.entries });
-}
+const SIGNED_IN = 'signedIn';
+const ONBOARDED = 'onboarded';
 
 export interface InjectResult {
   outcome: ReturnType<typeof processMessage>;
@@ -52,14 +48,18 @@ interface AppStateValue {
   accounts: Account[];
   categories: Category[];
   netWorthByCurrency: Partial<Record<CurrencyCode, number>>;
-  reset: (seedName: keyof typeof SEEDS) => void;
+  /** Replaces the whole ledger with `seed` and marks sign-in and setup as done. Test harness only. */
+  reset: (seed: StoreSeed) => void;
+  /** Persisted key/value facts (last SMS scan time and the like). */
+  settings: Settings;
   setTracking: (on: boolean) => void;
   /** Standing in for the real device's SMS inbox (native work, #15): while tracking is off, a
    *  message is queued here instead of reaching the pipeline, exactly as it would sit unread in
    *  the phone's own inbox; turning tracking back on is what finally runs it through. */
   injectSms: (sender: string, body: string, at: string) => InjectResult;
   confirmCandidate: (candidateId: string, categoryId: string, alwaysUse: boolean) => void;
-  reviewNextCatchup: () => void;
+  /** Saves a manually entered entry and refreshes every screen that lists entries. */
+  addEntry: (entry: Entry) => void;
   deleteEntry: (entryId: string) => void;
   undoDelete: () => void;
   canUndo: boolean;
@@ -69,60 +69,75 @@ interface AppStateValue {
 
 const AppStateContext = createContext<AppStateValue | null>(null);
 
-/** Before sign-in or setup has run, there is nothing to seed yet: an empty, account-less store. */
-const emptyStore = (): CaptureStore => createStore({ accounts: [], categories: [], rules: [], entries: [] });
-
-export function AppStateProvider({ children }: { children: ReactNode }) {
-  const storeRef = useRef<CaptureStore>(emptyStore());
+export function AppStateProvider({ children, storage: injected }: { children: ReactNode; storage?: AppStorage }) {
+  // Opened once per launch. Re-running this on every render would reopen (and on a device,
+  // wipe) the database each time a screen updated.
+  const [storage] = useState<AppStorage>(() => injected ?? openStorage());
   const offlineInbox = useRef<{ sender: string; body: string; at: string }[]>([]);
   const lastDeleted = useRef<Entry | null>(null);
   const [version, setVersion] = useState(0);
   const [trackingOn, setTrackingOn] = useState(true);
   const [catchup, setCatchup] = useState<Candidate[] | null>(null);
   const [catchupTotal, setCatchupTotal] = useState(0);
-  const [signedIn, setSignedIn] = useState(false);
-  const [onboarded, setOnboarded] = useState(false);
+  const [signedIn, setSignedIn] = useState(() => storage.settings.get(SIGNED_IN) === '1');
+  const [onboarded, setOnboarded] = useState(() => storage.settings.get(ONBOARDED) === '1');
   const [lastDeletedLabel, setLastDeletedLabel] = useState<string | null>(null);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
-  const reset = useCallback((seedName: keyof typeof SEEDS) => {
-    storeRef.current = storeFromSeed(SEEDS[seedName]!);
-    offlineInbox.current = [];
-    lastDeleted.current = null;
-    setTrackingOn(true);
-    setCatchup(null);
-    setCatchupTotal(0);
+  const reset = useCallback(
+    (seed: StoreSeed) => {
+      storage.replace(seed);
+      storage.settings.set(SIGNED_IN, '1');
+      storage.settings.set(ONBOARDED, '1');
+      offlineInbox.current = [];
+      lastDeleted.current = null;
+      setTrackingOn(true);
+      setCatchup(null);
+      setCatchupTotal(0);
+      setSignedIn(true);
+      setOnboarded(true);
+      setVersion((v) => v + 1);
+    },
+    [storage],
+  );
+
+  const completeSignIn = useCallback(() => {
+    storage.settings.set(SIGNED_IN, '1');
     setSignedIn(true);
-    setOnboarded(true);
-    setVersion((v) => v + 1);
-  }, []);
+  }, [storage]);
 
-  const completeSignIn = useCallback(() => setSignedIn(true), []);
-
-  const completeSetup = useCallback(({ currencies, banks, openingCashMinor }: SetupInput) => {
-    const primary = currencies[0] ?? 'AED';
-    const cash: Account = { id: newId('acc'), profileId: 'me', currency: primary, kind: 'cash', institution: 'Cash wallet', smsSenders: [] };
-    const bankAccounts: Account[] = banks.map((institution, i) => ({
-      id: newId('acc'),
-      profileId: 'me',
-      currency: currencies[i % currencies.length] ?? primary,
-      kind: 'bank',
-      institution,
-      smsSenders: [institution],
-    }));
-    const accounts = [cash, ...bankAccounts];
-    const entries: Entry[] = openingCashMinor
-      ? [{ id: newId('ent'), accountId: cash.id, kind: 'opening', money: { minor: openingCashMinor, currency: cash.currency }, occurredAt: new Date().toISOString().slice(0, 16), source: 'manual' }]
-      : [];
-    storeRef.current = createStore({ accounts, categories: SEEDS.baseline!.categories, rules: [], entries });
-    setOnboarded(true);
-    setVersion((v) => v + 1);
-  }, []);
+  const completeSetup = useCallback(
+    ({ currencies, banks, openingCashMinor }: SetupInput) => {
+      const primary = currencies[0] ?? 'AED';
+      const cash: Account = { id: newId('acc'), profileId: 'me', currency: primary, kind: 'cash', institution: 'Cash wallet', smsSenders: [] };
+      const bankAccounts: Account[] = banks.map((institution) => {
+        // A bank's real SMS sender IDs and currency come from its profile, not its display name.
+        const profile = BANK_PROFILES.find((p) => p.bank === institution);
+        return {
+          id: newId('acc'),
+          profileId: 'me',
+          currency: profile?.currency ?? primary,
+          kind: 'bank',
+          institution,
+          smsSenders: profile ? [...profile.senders] : [institution],
+        };
+      });
+      const accounts = [cash, ...bankAccounts];
+      const entries: Entry[] = openingCashMinor
+        ? [{ id: newId('ent'), accountId: cash.id, kind: 'opening', money: { minor: openingCashMinor, currency: cash.currency }, occurredAt: new Date().toISOString().slice(0, 16), source: 'manual' }]
+        : [];
+      storage.replace({ accounts, categories: DEFAULT_CATEGORIES, rules: [], entries });
+      storage.settings.set(ONBOARDED, '1');
+      setOnboarded(true);
+      setVersion((v) => v + 1);
+    },
+    [storage],
+  );
 
   const runThroughPipeline = useCallback((sender: string, body: string, at: string) => {
-    const raw = aRawMessage({ sender, body, receivedAt: at });
-    return processMessage(raw, { store: storeRef.current, trackingOn: true, newId });
-  }, []);
+    const raw = { id: newId('raw'), sender, body, receivedAt: at };
+    return processMessage(raw, { store: storage.store, trackingOn: true, newId });
+  }, [storage]);
 
   const injectSms = useCallback(
     (sender: string, body: string, at: string): InjectResult => {
@@ -142,21 +157,21 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     (on: boolean) => {
       setTrackingOn(on);
       if (on && offlineInbox.current.length > 0) {
-        const before = new Set(storeRef.current.candidates().map((c) => c.id));
+        const before = new Set(storage.store.candidates().map((c) => c.id));
         for (const m of offlineInbox.current) runThroughPipeline(m.sender, m.body, m.at);
         offlineInbox.current = [];
-        const fresh = storeRef.current.candidates().filter((c) => !before.has(c.id));
+        const fresh = storage.store.candidates().filter((c) => !before.has(c.id));
         setCatchup(fresh.length > 0 ? fresh : null);
         setCatchupTotal(fresh.length);
       }
       bump();
     },
-    [bump, runThroughPipeline],
+    [bump, runThroughPipeline, storage],
   );
 
   const confirmCandidate = useCallback(
     (candidateId: string, categoryId: string, alwaysUse: boolean) => {
-      const store = storeRef.current;
+      const store = storage.store;
       const candidate = store.candidates().find((c) => c.id === candidateId);
       if (!candidate) return;
       const entry: Entry = {
@@ -176,19 +191,20 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setCatchup((prev) => (prev ? prev.filter((c) => c.id !== candidateId) : prev));
       bump();
     },
-    [bump],
+    [bump, storage],
   );
 
-  const reviewNextCatchup = useCallback(() => {
-    setCatchup((prev) => {
-      if (!prev || prev.length === 0) return null;
-      return prev.length > 1 ? prev : null;
-    });
-  }, []);
+  const addEntry = useCallback(
+    (entry: Entry) => {
+      storage.store.saveEntry(entry);
+      bump();
+    },
+    [bump, storage],
+  );
 
   const deleteEntry = useCallback(
     (entryId: string) => {
-      const store = storeRef.current;
+      const store = storage.store;
       const entry = store.entries().find((e) => e.id === entryId) ?? null;
       lastDeleted.current = entry;
       if (entry) {
@@ -197,23 +213,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       }
       bump();
     },
-    [bump],
+    [bump, storage],
   );
 
   const undoDelete = useCallback(() => {
     if (!lastDeleted.current) return;
-    storeRef.current.saveEntry(lastDeleted.current);
+    storage.store.saveEntry(lastDeleted.current);
     lastDeleted.current = null;
     setLastDeletedLabel(null);
     bump();
-  }, [bump]);
+  }, [bump, storage]);
 
-  const accounts = useMemo(() => storeRef.current.accounts(), [version]);
-  const categories = useMemo(() => storeRef.current.categories(), [version]);
-  const candidates = useMemo(() => storeRef.current.candidates(), [version]);
-  const events = useMemo(() => storeRef.current.events(), [version]);
+  const accounts = useMemo(() => storage.store.accounts(), [version]);
+  const categories = useMemo(() => storage.store.categories(), [version]);
+  const candidates = useMemo(() => storage.store.candidates(), [version]);
+  const events = useMemo(() => storage.store.events(), [version]);
   const netWorthByCurrency = useMemo(() => {
-    const entries = storeRef.current.entries();
+    const entries = storage.store.entries();
     const totals: Partial<Record<CurrencyCode, number>> = {};
     for (const acc of accounts) {
       const bal = balanceOf(acc.id, acc.currency, entries, new Date().toISOString());
@@ -223,7 +239,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [accounts, version]);
 
   const value: AppStateValue = {
-    store: storeRef.current,
+    store: storage.store,
+    settings: storage.settings,
     signedIn,
     onboarded,
     completeSignIn,
@@ -241,7 +258,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setTracking,
     injectSms,
     confirmCandidate,
-    reviewNextCatchup,
+    addEntry,
     deleteEntry,
     undoDelete,
     canUndo: lastDeleted.current !== null,

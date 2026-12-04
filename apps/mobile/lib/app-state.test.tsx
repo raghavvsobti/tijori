@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { SEEDS } from '@tijori/test-kit';
+import { sqliteStorage } from '@tijori/db';
+import { openNodeDb } from '@tijori/db/node';
+import type { AppStorage } from '@tijori/capture';
 import { AppStateProvider, useAppState, type InjectResult } from './app-state';
 
 const ENOC_SMS = 'Purchase of AED 95.00 at POS ENOC 1042 with card ending 4821. Avl bal AED 9,265.00.';
@@ -13,14 +17,15 @@ type Api = ReturnType<typeof useAppState>;
  *  … 05, 10) drive it through taps. Exercising `app-state.tsx` directly here means a regression in
  *  the pipeline wiring fails in milliseconds, same reasoning as `pipeline.test.ts` for the capture
  *  package itself; the screens on top are then just rendering what this already proves correct. */
-function setup() {
+function setup(storage?: AppStorage) {
   let api!: Api;
-  render(
-    <AppStateProvider>
+  const view = render(
+    <AppStateProvider {...(storage ? { storage } : {})}>
       <Probe onReady={(v) => (api = v)} />
     </AppStateProvider>,
   );
   return {
+    unmount: view.unmount,
     get: () => api,
     act: (fn: (a: Api) => void) => act(() => fn(api)),
   };
@@ -34,7 +39,7 @@ function Probe({ onReady }: { onReady: (v: Api) => void }) {
 describe('app-state', () => {
   it('E2E-02: an SMS becomes a pending candidate, then a saved, categorized expense', () => {
     const h = setup();
-    h.act((a) => a.reset('baseline'));
+    h.act((a) => a.reset(SEEDS.baseline!));
     let outcome!: InjectResult;
     h.act((a) => {
       outcome = a.injectSms('ENBD', ENOC_SMS, '2026-11-27T14:05');
@@ -54,7 +59,7 @@ describe('app-state', () => {
 
   it('E2E-03: "always use" adds a rule that auto-saves the next matching SMS', () => {
     const h = setup();
-    h.act((a) => a.reset('baseline'));
+    h.act((a) => a.reset(SEEDS.baseline!));
     h.act((a) => a.injectSms('ENBD', ENOC_SMS, '2026-11-27T14:05'));
     const candidate = h.get().candidates[0]!;
     h.act((a) => a.confirmCandidate(candidate.id, 'fuel', true));
@@ -72,7 +77,7 @@ describe('app-state', () => {
 
   it('E2E-04: an OTP and a duplicate are both filtered out, leaving one real candidate', () => {
     const h = setup();
-    h.act((a) => a.reset('baseline'));
+    h.act((a) => a.reset(SEEDS.baseline!));
     h.act((a) => a.injectSms('ENBD', OTP_SMS, '2026-11-27T14:05'));
     h.act((a) => a.injectSms('ENBD', CARREFOUR_SMS, '2026-11-27T13:42'));
     h.act((a) => a.injectSms('ENBD', CARREFOUR_SMS, '2026-11-27T13:44'));
@@ -87,7 +92,7 @@ describe('app-state', () => {
 
   it('E2E-05: tracking off queues SMS; turning it back on replays them as a catch-up batch', () => {
     const h = setup();
-    h.act((a) => a.reset('baseline'));
+    h.act((a) => a.reset(SEEDS.baseline!));
     h.act((a) => a.setTracking(false));
     h.act((a) => a.injectSms('ENBD', ENOC_SMS, '2026-11-27T14:05'));
     h.act((a) => a.injectSms('ENBD', CARREFOUR_SMS, '2026-11-27T15:00'));
@@ -100,7 +105,7 @@ describe('app-state', () => {
 
   it('E2E-10: deleting an entry removes it; undo brings the exact entry back', () => {
     const h = setup();
-    h.act((a) => a.reset('carrefour-saved'));
+    h.act((a) => a.reset(SEEDS['carrefour-saved']!));
     const entry = h.get().store.entries().find((e) => e.merchant === 'Carrefour')!;
 
     h.act((a) => a.deleteEntry(entry.id));
@@ -123,5 +128,70 @@ describe('app-state', () => {
     expect(accounts.filter((a) => a.kind === 'cash')).toHaveLength(1);
     expect(accounts.filter((a) => a.kind === 'bank').map((a) => a.institution)).toEqual(['Emirates NBD', 'Chase', 'HDFC']);
     expect(h.get().netWorthByCurrency.AED).toBe(321_500);
+  });
+
+  describe('persistence (a phone keeps its database between launches)', () => {
+    const HDFC_SMS = 'Rs 450.00 debited from a/c **1234 on 27-11-26';
+
+    it('keeps data when screens re-render many times', () => {
+      const storage = sqliteStorage(openNodeDb());
+      const h = setup(storage);
+      h.act((a) => a.completeSetup({ currencies: ['AED'], banks: ['Emirates NBD'], openingCashMinor: 50_000 }));
+      const accounts = h.get().accounts.length;
+      for (let i = 0; i < 5; i++) h.act((a) => a.injectSms('ENBD', OTP_SMS, `2026-11-27T14:0${i}`));
+      expect(h.get().accounts).toHaveLength(accounts);
+      expect(storage.store.entries()).toHaveLength(1);
+    });
+
+    it('remembers sign-in and setup after a restart, and does not wipe the ledger', () => {
+      const db = openNodeDb();
+      const first = setup(sqliteStorage(db));
+      expect(first.get().signedIn).toBe(false);
+      first.act((a) => a.completeSignIn());
+      first.act((a) => a.completeSetup({ currencies: ['AED'], banks: ['Emirates NBD'], openingCashMinor: 50_000 }));
+      first.unmount();
+
+      const second = setup(sqliteStorage(db));
+      expect(second.get().signedIn).toBe(true);
+      expect(second.get().onboarded).toBe(true);
+      expect(second.get().accounts.map((a) => a.institution)).toEqual(['Cash wallet', 'Emirates NBD']);
+      expect(second.get().store.entries()).toHaveLength(1);
+    });
+
+    it('keeps working after a restart: new ids never collide with saved ones', () => {
+      const db = openNodeDb();
+      const first = setup(sqliteStorage(db));
+      first.act((a) => a.completeSetup({ currencies: ['AED'], banks: ['Emirates NBD'], openingCashMinor: 0 }));
+      first.act((a) => a.injectSms('ENBD', ENOC_SMS, '2026-11-27T14:05'));
+      first.unmount();
+
+      const second = setup(sqliteStorage(db));
+      expect(() => second.act((a) => a.injectSms('ENBD', CARREFOUR_SMS, '2026-11-27T15:05'))).not.toThrow();
+      expect(second.get().candidates).toHaveLength(2);
+    });
+
+    it('setup gives a bank its real sender IDs and currency, so a carrier-routed SMS is captured', () => {
+      const h = setup();
+      h.act((a) => a.completeSetup({ currencies: ['AED', 'INR'], banks: ['HDFC'], openingCashMinor: 0 }));
+      const hdfc = h.get().accounts.find((a) => a.institution === 'HDFC')!;
+      expect(hdfc.currency).toBe('INR');
+      expect(hdfc.smsSenders).toEqual(expect.arrayContaining(['HDFCBK', 'HDFCBANK']));
+      let outcome!: InjectResult;
+      h.act((a) => {
+        outcome = a.injectSms('VM-HDFCBK-S', HDFC_SMS, '2026-11-27T14:05');
+      });
+      expect(outcome.outcome).toBe('candidate');
+    });
+  });
+
+  it('addEntry saves the entry and refreshes the lists, so a manual log shows up at once', () => {
+    const h = setup();
+    h.act((a) => a.reset(SEEDS.baseline!));
+    const before = h.get().version;
+    h.act((a) =>
+      a.addEntry({ id: 'ent_manual', accountId: 'cash', kind: 'expense', money: { minor: -2_500, currency: 'AED' }, occurredAt: '2026-11-27T14:05', source: 'manual', categoryId: 'dining', merchant: 'Lunch' }),
+    );
+    expect(h.get().version).toBeGreaterThan(before);
+    expect(h.get().store.entries().some((e) => e.id === 'ent_manual')).toBe(true);
   });
 });

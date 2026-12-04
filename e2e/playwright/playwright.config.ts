@@ -17,7 +17,7 @@ export default defineConfig({
   },
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: 'pnpm --filter mobile exec expo start --web --port 8081', port: 8081, reuseExistingServer: true, timeout: 120_000 },
+    : { command: 'EXPO_PUBLIC_TIJORI_TEST=1 pnpm --filter mobile exec expo start --web --port 8081', port: 8081, reuseExistingServer: true, timeout: 120_000 },
   projects: [
     { name: 'phone-light', use: { ...devices['iPhone 15'], colorScheme: 'light' } },
     { name: 'phone-dark', use: { ...devices['iPhone 15'], colorScheme: 'dark' } },

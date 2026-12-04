@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tijori",
     "slug": "tijori",
-    "scheme": ["tijori", "tijori-test"],
+    "scheme": "tijori",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",

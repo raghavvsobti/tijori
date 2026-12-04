@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { colors, radii, spacing, typeScale } from '@tijori/ui';
 import type { CurrencyCode } from '@tijori/core';
 import { useAppState } from '../lib/app-state';
+import { tryParseAmount } from '../lib/amount';
 
 const CURRENCIES: CurrencyCode[] = ['AED', 'USD', 'INR'];
 const BANKS = ['Emirates NBD', 'Chase', 'HDFC'];
@@ -25,7 +26,7 @@ export default function Setup() {
   const next = () => setStep((s) => s + 1);
 
   const finish = () => {
-    const minor = Math.round((Number(cashAmount) || 0) * 100);
+    const minor = tryParseAmount(cashAmount, currencies[0] ?? 'AED')?.minor ?? 0;
     completeSetup({ currencies, banks, openingCashMinor: minor });
     router.replace('/(tabs)');
   };
