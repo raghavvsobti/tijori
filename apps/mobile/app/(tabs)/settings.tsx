@@ -1,102 +1,89 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, spacing, typeScale } from '@tijori/ui';
+import { Card, GroupLabel, Screen, Segmented, SettingRow } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
+import { useTheme, type Appearance } from '../../lib/theme';
 import { getPermissionStatus, requestPermission, type SmsPermissionStatus } from '../../modules/sms-reader';
 
-/** Android only: current READ_SMS/RECEIVE_SMS grant, and a button to (re)request it. See
- *  apps/mobile/lib/native-sms-inbox.tsx — granting here is what starts the backlog scan and the
- *  live listener. UNVERIFIED on a real device: modules/sms-reader/README.md. */
+/** Android only: current READ_SMS/RECEIVE_SMS grant, tap to request it. After a denial, the only
+ *  way back is the app's page in system settings. */
 function SmsPermissionRow() {
   const [status, setStatus] = useState<SmsPermissionStatus>('undetermined');
-
-  const refresh = useCallback(() => {
+  useEffect(() => {
     void getPermissionStatus().then(setStatus);
   }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
   const onRequest = useCallback(() => {
-    // Android shows the system dialog only until the user denies twice. After a denial, the only
-    // way back is the app's page in system settings.
     if (status === 'denied') {
       void Linking.openSettings();
       return;
     }
     void requestPermission().then(setStatus);
   }, [status]);
-
-  const label = status === 'granted' ? 'Granted' : status === 'denied' ? 'Denied — tap to open settings' : 'Not granted';
-
-  return (
-    <Pressable testID="settings.sms-permission" onPress={onRequest} style={styles.row}>
-      <Text style={styles.rowLabel}>Read SMS automatically</Text>
-      <Text style={styles.action}>{label}</Text>
-    </Pressable>
-  );
-}
-
-/** iOS does not let third-party apps read SMS at all (an Apple platform restriction, not something
- *  this app can work around) — explain that plainly and point at the manual-entry alternative
- *  instead of showing a permission control that could never do anything. */
-function SmsUnavailableRow() {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>
-        SMS auto-capture isn&apos;t available on iOS. Use Add log to enter transactions manually instead.
-      </Text>
-    </View>
-  );
+  const value = status === 'granted' ? 'Allowed' : status === 'denied' ? 'Open settings' : 'Allow';
+  return <SettingRow testID="settings.sms-permission" icon="sms" iconTone="green" label="SMS access" value={value} onPress={onRequest} />;
 }
 
 export default function Settings() {
   const router = useRouter();
-  const { trackingOn, setTracking, catchup, catchupTotal } = useAppState();
+  const { p, appearance, setAppearance } = useTheme();
+  const { trackingOn, setTracking, catchup, catchupTotal, accounts } = useAppState();
+  const banks = accounts.filter((a) => a.kind === 'bank').length;
+  const currencies = [...new Set(accounts.map((a) => a.currency))].join(' · ');
 
   return (
-    <View style={styles.screen}>
-      <Text style={styles.title}>Settings</Text>
-
-      <View style={styles.row}>
-        <Text style={styles.rowLabel}>Track new SMS automatically</Text>
-        <Switch testID="settings.tracking" value={trackingOn} onValueChange={setTracking} />
+    <Screen title="Settings">
+      <View style={{ gap: 6 }}>
+        <Card>
+          <SettingRow label="Track bank messages" switchValue={trackingOn} onSwitch={setTracking} testID="settings.tracking" last />
+        </Card>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, marginHorizontal: 16 }}>
+          {trackingOn ? 'Reads bank SMS only. Bank apps work as normal.' : 'Paused. Bank apps work as normal. Messages wait until you turn this back on.'}
+        </Text>
       </View>
 
-      {Platform.OS === 'android' ? <SmsPermissionRow /> : Platform.OS === 'ios' ? <SmsUnavailableRow /> : null}
-
       {catchup && catchup.length > 0 ? (
-        <View style={styles.row}>
-          <Text style={styles.rowLabel}>
-            <Text testID="catchup.count">{catchupTotal}</Text> transactions came in while tracking was off
+        <Card>
+          <SettingRow
+            testID="catchup.review"
+            icon="pause"
+            iconTone="orange"
+            label="Catch up"
+            hint={`${catchupTotal} came in while tracking was off`}
+            value="Review"
+            onPress={() => router.push('/prompt')}
+            last
+          />
+          <Text testID="catchup.count" style={{ position: 'absolute', opacity: 0 }}>
+            {catchupTotal}
           </Text>
-          <Pressable testID="catchup.review" onPress={() => router.push('/prompt')}>
-            <Text style={styles.action}>Review</Text>
-          </Pressable>
-        </View>
+        </Card>
       ) : null}
 
-      <Pressable testID="settings.activity-log" onPress={() => router.push('/activity-log')} style={styles.row}>
-        <Text style={styles.rowLabel}>Activity log</Text>
-        <Text style={styles.action}>{'>'}</Text>
-      </Pressable>
-    </View>
+      <GroupLabel>Capture & setup</GroupLabel>
+      <Card>
+        {Platform.OS === 'android' ? <SmsPermissionRow /> : null}
+        {Platform.OS === 'ios' ? <SettingRow icon="sms" iconTone="green" label="SMS access" hint="iPhone does not allow SMS reading. Use Add expense." /> : null}
+        <SettingRow icon="bank" iconTone="teal" label="Currencies & banks" value={`${currencies}${banks ? ` · ${banks} bank${banks === 1 ? '' : 's'}` : ''}`} last />
+      </Card>
+
+      <GroupLabel>Data & privacy</GroupLabel>
+      <Card>
+        <SettingRow testID="settings.activity-log" icon="log" iconTone="gray" label="Activity log" onPress={() => router.push('/activity-log')} />
+        <SettingRow icon="lock" iconTone="green" label="Storage" value="On this phone" last />
+      </Card>
+
+      <GroupLabel>Appearance</GroupLabel>
+      <Segmented<Appearance>
+        testID="settings.appearance"
+        options={[
+          { key: 'light', label: 'Light' },
+          { key: 'dark', label: 'Dark' },
+          { key: 'system', label: 'Auto' },
+        ]}
+        value={appearance}
+        onChange={setAppearance}
+      />
+    </Screen>
   );
 }
-
-const styles = {
-  screen: { flex: 1, backgroundColor: colors.light.background, padding: spacing.lg, gap: spacing.sm },
-  title: { ...typeScale.title2, color: colors.light.textPrimary, marginBottom: spacing.sm },
-  row: {
-    flexDirection: 'row' as const,
-    justifyContent: 'space-between' as const,
-    alignItems: 'center' as const,
-    backgroundColor: colors.light.surface,
-    borderRadius: 12,
-    padding: spacing.md,
-  },
-  rowLabel: { ...typeScale.body, color: colors.light.textPrimary, flex: 1 },
-  action: { ...typeScale.body, color: colors.light.accent, fontWeight: '600' as const },
-};

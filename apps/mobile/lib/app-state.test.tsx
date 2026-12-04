@@ -194,4 +194,15 @@ describe('app-state', () => {
     expect(h.get().version).toBeGreaterThan(before);
     expect(h.get().store.entries().some((e) => e.id === 'ent_manual')).toBe(true);
   });
+
+  it('ignoreCandidate drops a detected message without saving an entry', () => {
+    const h = setup();
+    h.act((a) => a.reset(SEEDS.baseline!));
+    h.act((a) => a.injectSms('ENBD', ENOC_SMS, '2026-11-27T14:05'));
+    const before = h.get().store.entries().length;
+    const id = h.get().candidates[0]!.id;
+    h.act((a) => a.ignoreCandidate(id));
+    expect(h.get().candidates).toHaveLength(0);
+    expect(h.get().store.entries()).toHaveLength(before);
+  });
 });

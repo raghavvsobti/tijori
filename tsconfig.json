@@ -12,13 +12,29 @@
     "isolatedModules": true,
     "baseUrl": ".",
     "paths": {
-      "@tijori/core": ["packages/core/src/index.ts"],
-      "@tijori/capture": ["packages/capture/src/index.ts"],
-      "@tijori/test-kit": ["packages/test-kit/src/index.ts"],
-      "@tijori/db": ["packages/db/src/index.ts"],
-      "@tijori/db/node": ["packages/db/src/node.ts"],
-      "@tijori/ui": ["packages/ui/src/index.ts"]
+      "@tijori/core": [
+        "packages/core/src/index.ts"
+      ],
+      "@tijori/capture": [
+        "packages/capture/src/index.ts"
+      ],
+      "@tijori/test-kit": [
+        "packages/test-kit/src/index.ts"
+      ],
+      "@tijori/db": [
+        "packages/db/src/index.ts"
+      ],
+      "@tijori/db/node": [
+        "packages/db/src/node.ts"
+      ],
+      "@tijori/ui": [
+        "packages/ui/src/index.ts"
+      ]
     }
   },
-  "include": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"]
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/*/src/**/*.tsx"
+  ],
+  "extends": "expo/tsconfig.base"
 }

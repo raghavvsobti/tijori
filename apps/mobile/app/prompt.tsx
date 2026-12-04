@@ -1,32 +1,44 @@
 import { useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, radii, spacing, typeScale } from '@tijori/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Candidate } from '@tijori/capture';
+import type { Account, Category } from '@tijori/core';
+import { Icon, PrimaryButton } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { formatAbs } from '../lib/format';
+import { accountLabel, whenLabel } from '../lib/present';
+import { categoryLook, tone, useTheme } from '../lib/theme';
 
-/** The categorize sheet. Also doubles as the catch-up review screen (#18, E2E-05): reached either
- *  from Home's "N need a category" banner or from Settings' catch-up review link, it always shows
- *  whatever is first in the relevant queue and reports "All caught up" once that queue is empty. */
+/** The categorize sheet. Also the catch-up review: it always shows whatever is first in the queue
+ *  and says "All caught up" once that queue is empty. */
 export default function Prompt() {
   const router = useRouter();
-  const { catchup, catchupTotal, candidates, confirmCandidate, categories } = useAppState();
+  const { p } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { catchup, catchupTotal, candidates, confirmCandidate, ignoreCandidate, categories, accounts, store } = useAppState();
   const list = catchup ?? candidates;
   const current = list[0];
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 
   if (!current) {
+    const ok = tone(p, 'green');
     return (
-      <View style={styles.screen}>
-        <Text style={styles.allCaughtUp}>All caught up</Text>
-        <Pressable testID="prompt.done" onPress={() => router.back()} style={styles.button}>
-          <Text style={styles.buttonLabel}>Done</Text>
-        </Pressable>
+      <View style={{ flex: 1, backgroundColor: p.bg, paddingTop: insets.top + 120, paddingBottom: insets.bottom + 24, paddingHorizontal: 16, alignItems: 'center', gap: 8 }}>
+        <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: ok.tint, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="check" size={40} color={ok.fg} width={2.6} />
+        </View>
+        <Text style={{ marginTop: 6, fontSize: 26, fontWeight: '700', color: p.text }}>All caught up</Text>
+        <Text style={{ fontSize: 17, color: p.sub }}>Nothing waiting for a category.</Text>
+        <View style={{ marginTop: 'auto', width: '100%' }}>
+          <PrimaryButton testID="prompt.done" label="Done" onPress={close} />
+        </View>
       </View>
     );
   }
 
   const position = catchup ? catchupTotal - catchup.length + 1 : null;
+  const raw = store.recentMessages().find((m) => m.id === current.rawMessageId);
 
   return (
     <CandidatePrompt
@@ -34,7 +46,13 @@ export default function Prompt() {
       candidate={current}
       position={position}
       total={catchupTotal}
-      categories={categories}
+      queued={list.length}
+      categories={categories.filter((c) => (current.money.minor < 0 ? c.kind === 'expense' : c.kind === 'income'))}
+      account={accounts.find((a) => a.id === current.accountId)}
+      sms={raw?.body}
+      sender={raw?.sender}
+      onLater={close}
+      onIgnore={() => ignoreCandidate(current.id)}
       onSave={(categoryId, alwaysUse) => confirmCandidate(current.id, categoryId, alwaysUse)}
     />
   );
@@ -44,73 +62,118 @@ function CandidatePrompt({
   candidate,
   position,
   total,
+  queued,
   categories,
+  account,
+  sms,
+  sender,
+  onLater,
+  onIgnore,
   onSave,
 }: {
   candidate: Candidate;
   position: number | null;
   total: number;
-  categories: { id: string; name: string }[];
+  queued: number;
+  categories: Category[];
+  account: Account | undefined;
+  sms: string | undefined;
+  sender: string | undefined;
+  onLater: () => void;
+  onIgnore: () => void;
   onSave: (categoryId: string, alwaysUse: boolean) => void;
 }) {
+  const { p } = useTheme();
+  const insets = useSafeAreaInsets();
   const [categoryId, setCategoryId] = useState(candidate.suggestedCategoryId ?? categories[0]?.id ?? '');
   const [alwaysUse, setAlwaysUse] = useState(false);
+  const picked = categories.find((c) => c.id === categoryId)?.name ?? 'Other';
+  const short = candidate.merchant?.split(' ')[0] ?? 'this merchant';
+  const spending = candidate.money.minor < 0;
 
   return (
-    <View style={styles.screen}>
-      {position !== null ? (
-        <Text testID="prompt.position" style={styles.position}>
-          {position} of {total}
-        </Text>
-      ) : null}
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
+        <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: p.chev }} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
+          <Pressable testID="prompt.later" onPress={onLater} hitSlop={10}>
+            <Text style={{ fontSize: 17, color: p.accent }}>Later</Text>
+          </Pressable>
+          {position !== null ? (
+            <Text testID="prompt.position" style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
+              {position} of {total}
+            </Text>
+          ) : queued > 1 ? (
+            <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>{queued} waiting</Text>
+          ) : (
+            <View />
+          )}
+          <Pressable testID="prompt.ignore" onPress={onIgnore} hitSlop={10}>
+            <Text style={{ fontSize: 17, color: p.neg }}>Ignore</Text>
+          </Pressable>
+        </View>
 
-      <Text testID="prompt.amount" style={styles.amount}>
-        {formatAbs(candidate.money)}
-      </Text>
-      {candidate.merchant ? <Text style={styles.merchant}>{candidate.merchant}</Text> : null}
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub, textTransform: 'uppercase' }}>{spending ? 'New expense detected' : 'Money received'}</Text>
+          <Text testID="prompt.amount" style={{ fontSize: 40, fontWeight: '700', letterSpacing: -0.6, color: p.text }}>
+            {formatAbs(candidate.money)}
+          </Text>
+          <Text style={{ fontSize: 15, color: p.sub2 }}>
+            {candidate.merchant ? `${candidate.merchant} · ` : ''}
+            {whenLabel(candidate.occurredAt, new Date())}
+          </Text>
+        </View>
 
-      <View style={styles.chipRow}>
-        {categories.map((c) => {
-          const suggested = c.id === candidate.suggestedCategoryId;
-          const selected = c.id === categoryId;
-          return (
-            <Pressable
-              key={c.id}
-              testID={suggested ? `prompt.category.${c.name}.suggested` : `prompt.category.${c.name}`}
-              onPress={() => setCategoryId(c.id)}
-              style={[styles.chip, selected && styles.chipSelected]}
-            >
-              <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>{c.name}</Text>
-            </Pressable>
-          );
-        })}
+        {sms ? (
+          <View style={{ backgroundColor: p.card, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, gap: 4 }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: p.sub }}>SMS FROM {(account?.institution ?? sender ?? '').toUpperCase()}</Text>
+            <Text style={{ fontSize: 14, lineHeight: 19, color: p.sub2 }}>{sms}</Text>
+          </View>
+        ) : null}
+
+        <View style={{ backgroundColor: p.card, borderRadius: 14, height: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ fontSize: 15, color: p.text }}>Account</Text>
+          <Text style={{ fontSize: 15, color: p.sub }}>{accountLabel(account)}</Text>
+        </View>
+
+        <Text style={{ marginHorizontal: 4, marginBottom: -4, fontSize: 13, fontWeight: '600', color: p.sub, textTransform: 'uppercase' }}>Category</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {categories.map((c) => {
+            const suggested = c.id === candidate.suggestedCategoryId;
+            const on = c.id === categoryId;
+            const look = categoryLook(c.id);
+            const t = tone(p, look.tone);
+            return (
+              <Pressable
+                key={c.id}
+                testID={suggested ? `prompt.category.${c.name}.suggested` : `prompt.category.${c.name}`}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                onPress={() => setCategoryId(c.id)}
+                style={{ width: '18.4%', height: 66, borderRadius: 12, borderWidth: 2, borderColor: on ? '#0A66D6' : p.card, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 5 }}
+              >
+                <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={look.icon} size={16} color={t.fg} />
+                </View>
+                <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '500', color: p.text, paddingHorizontal: 2 }}>
+                  {c.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={{ backgroundColor: p.card, borderRadius: 14, minHeight: 50, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 15, color: p.text }}>Always use for {short}</Text>
+            <Text style={{ fontSize: 12, color: p.sub }}>Skip this prompt next time</Text>
+          </View>
+          <Switch testID="prompt.always-use" value={alwaysUse} onValueChange={setAlwaysUse} trackColor={{ false: p.off, true: p.on }} thumbColor="#FFFFFF" ios_backgroundColor={p.off} />
+        </View>
+      </ScrollView>
+      <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 16, paddingTop: 8 }}>
+        <PrimaryButton testID="prompt.save" label={`Save as ${picked}`} onPress={() => onSave(categoryId, alwaysUse)} />
       </View>
-
-      <View style={styles.row}>
-        <Text style={styles.rowLabel}>Always use this category for {candidate.merchant ?? 'this merchant'}</Text>
-        <Switch testID="prompt.always-use" value={alwaysUse} onValueChange={setAlwaysUse} />
-      </View>
-
-      <Pressable testID="prompt.save" onPress={() => onSave(categoryId, alwaysUse)} style={styles.button}>
-        <Text style={styles.buttonLabel}>Save</Text>
-      </Pressable>
     </View>
   );
 }
-
-const styles = {
-  screen: { flex: 1, backgroundColor: colors.light.background, padding: spacing.lg, gap: spacing.lg },
-  position: { ...typeScale.footnote, color: colors.light.textSecondary },
-  amount: { ...typeScale.largeTitle, color: colors.light.textPrimary },
-  merchant: { ...typeScale.body, color: colors.light.textSecondary },
-  chipRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.sm },
-  chip: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.light.border, backgroundColor: colors.light.surface },
-  chipSelected: { backgroundColor: colors.light.accent, borderColor: colors.light.accent },
-  chipLabel: { ...typeScale.body, color: colors.light.textPrimary },
-  chipLabelSelected: { color: '#FFFFFF', fontWeight: '600' as const },
-  row: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, gap: spacing.md },
-  rowLabel: { ...typeScale.footnote, color: colors.light.textSecondary, flex: 1 },
-  button: { backgroundColor: colors.light.accent, borderRadius: radii.md, padding: spacing.md, alignItems: 'center' as const },
-  buttonLabel: { color: '#FFFFFF', fontSize: typeScale.body.fontSize, fontWeight: '600' as const },
-  allCaughtUp: { ...typeScale.title2, color: colors.light.textPrimary, textAlign: 'center' as const, marginTop: spacing.xxl },
-};

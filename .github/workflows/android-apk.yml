@@ -28,7 +28,30 @@ jobs:
       - name: Generate the Android project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install
+      - name: Use the release key when it exists
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        working-directory: apps/mobile/android
+        run: |
+          if [ -z "$KS" ]; then echo "No release key yet, using the debug key."; exit 0; fi
+          echo "$KS" | base64 -d > app/tijori-release.jks
+          cat >> app/build.gradle <<GRADLE
+          android {
+            signingConfigs {
+              tijoriRelease {
+                storeFile file('tijori-release.jks')
+                storePassword System.getenv('PW')
+                keyAlias 'tijori'
+                keyPassword System.getenv('PW')
+              }
+            }
+            buildTypes { release { signingConfig signingConfigs.tijoriRelease } }
+          }
+          GRADLE
       - name: Build the APK
+        env:
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
       - name: Name the APK
@@ -44,4 +67,4 @@ jobs:
           tag="apk-${GITHUB_RUN_NUMBER}"
           gh release create "$tag" tijori.apk --prerelease --target "$GITHUB_SHA" \
             --title "Tijori APK #${GITHUB_RUN_NUMBER}" \
-            --notes "Sideload build from ${GITHUB_SHA::7}. Signed with the debug key."
+            --notes "Sideload build from ${GITHUB_SHA::7}."

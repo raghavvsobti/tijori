@@ -1,55 +1,57 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, radii, spacing, typeScale } from '@tijori/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+import { Icon, PrimaryButton } from '../components/ui';
 import { useAppState } from '../lib/app-state';
+import { useTheme } from '../lib/theme';
 
 export default function SignIn() {
   const router = useRouter();
+  const { p } = useTheme();
+  const insets = useSafeAreaInsets();
   const { completeSignIn } = useAppState();
   const [email, setEmail] = useState('');
 
   return (
-    <View style={styles.screen}>
-      <Text style={styles.title}>Tijori</Text>
-      <Text style={styles.subtitle}>Your money, in one place.</Text>
-      <TextInput
-        testID="signin.email"
-        value={email}
-        onChangeText={setEmail}
-        placeholder="Email"
-        autoCapitalize="none"
-        keyboardType="email-address"
-        style={styles.input}
-      />
-      <Pressable
-        testID="signin.continue"
-        disabled={!email.trim()}
-        onPress={() => {
-          completeSignIn();
-          router.replace('/setup');
-        }}
-        style={[styles.button, !email.trim() && styles.buttonDisabled]}
-      >
-        <Text style={styles.buttonLabel}>Continue</Text>
-      </Pressable>
-    </View>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: p.bg }}>
+      <View style={{ flex: 1, paddingTop: insets.top + 110, paddingBottom: insets.bottom + 32, paddingHorizontal: 24, alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 88, height: 88, borderRadius: 22, backgroundColor: '#0A66D6', alignItems: 'center', justifyContent: 'center' }}>
+          <Svg width={44} height={44} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <Path d="M4 19h16M6 19V11M10 19V7M14 19v-9M18 19V5" />
+          </Svg>
+        </View>
+        <Text style={{ marginTop: 8, fontSize: 30, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>Tijori</Text>
+        <Text style={{ fontSize: 17, color: p.sub, textAlign: 'center' }}>Every account, card and deposit in one place.</Text>
+
+        <View style={{ marginTop: 'auto', width: '100%', gap: 10 }}>
+          <TextInput
+            testID="signin.email"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="Email"
+            placeholderTextColor={p.sub}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            style={{ height: 52, borderRadius: 14, backgroundColor: p.card, borderWidth: 0.5, borderColor: p.line, paddingHorizontal: 16, fontSize: 17, color: p.text }}
+          />
+          <PrimaryButton
+            testID="signin.continue"
+            label="Continue"
+            disabled={!email.trim()}
+            onPress={() => {
+              completeSignIn();
+              router.replace('/setup');
+            }}
+          />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Icon name="lock" size={14} color={p.sub} />
+          <Text style={{ fontSize: 13, color: p.sub }}>Stays on this phone. Nothing leaves it.</Text>
+        </View>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
-
-const styles = {
-  screen: { flex: 1, backgroundColor: colors.light.background, padding: spacing.lg, justifyContent: 'center' as const, gap: spacing.md },
-  title: { ...typeScale.largeTitle, color: colors.light.textPrimary, textAlign: 'center' as const },
-  subtitle: { ...typeScale.body, color: colors.light.textSecondary, textAlign: 'center' as const, marginBottom: spacing.lg },
-  input: {
-    backgroundColor: colors.light.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    padding: spacing.md,
-    fontSize: typeScale.body.fontSize,
-  },
-  button: { backgroundColor: colors.light.accent, borderRadius: radii.md, padding: spacing.md, alignItems: 'center' as const },
-  buttonDisabled: { opacity: 0.4 },
-  buttonLabel: { color: '#FFFFFF', fontSize: typeScale.body.fontSize, fontWeight: '600' as const },
-};

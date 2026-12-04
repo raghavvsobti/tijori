@@ -1,47 +1,58 @@
-import { ScrollView, Text, View } from 'react-native';
-import { balanceOf, formatMoney } from '@tijori/core';
-import { colors, spacing, typeScale } from '@tijori/ui';
+import { Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { balanceOf, formatMoney, money, type CurrencyCode } from '@tijori/core';
+import { Card, Row, Screen } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
+import { CURRENCY_NAME } from '../../lib/present';
+import { useTheme } from '../../lib/theme';
 
 export default function Wealth() {
+  const router = useRouter();
+  const { p } = useTheme();
   const { accounts, store, version } = useAppState();
   void version;
   const now = new Date().toISOString();
+  const entries = store.entries();
+  const byCurrency = new Map<CurrencyCode, typeof accounts>();
+  for (const a of accounts) byCurrency.set(a.currency, [...(byCurrency.get(a.currency) ?? []), a]);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Accounts</Text>
-      {accounts.map((a) => {
-        const balance = balanceOf(a.id, a.currency, store.entries(), now);
+    <Screen title="Wealth">
+      <Card>
+        <Row icon="cash" iconTone="green" title="Cash wallet" meta="Withdrawals and cash spends" chevron onPress={() => router.push('/cash')} />
+        <Row icon="givetake" iconTone="orange" title="Give & Take" meta="Money you lent or owe" chevron onPress={() => router.push('/give-take')} last />
+      </Card>
+
+      {[...byCurrency.entries()].map(([code, list]) => {
+        const balances = list.map((a) => ({ a, bal: balanceOf(a.id, a.currency, entries, now) }));
+        const total = balances.reduce((s, b) => s + b.bal.minor, 0);
         return (
-          <View key={a.id} testID={`wealth.account.${a.id}`} style={styles.row}>
-            <View>
-              <Text style={styles.rowTitle}>{a.institution}</Text>
-              <Text style={styles.rowSubtitle}>{a.kind === 'cash' ? 'Cash' : `•••• ${a.last4 ?? ''}`}</Text>
+          <View key={code} style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 4, marginTop: 4 }}>
+              <Text style={{ fontSize: 20, fontWeight: '700', color: p.text }}>{CURRENCY_NAME[code] ?? code}</Text>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: p.sub }}>{formatMoney(money(total, code))}</Text>
             </View>
-            <Text testID={`wealth.account.${a.id}.balance`} style={styles.rowBalance}>
-              {formatMoney(balance)}
-            </Text>
+            <Card>
+              {balances.map(({ a, bal }, i) => (
+                <Row
+                  key={a.id}
+                  testID={`wealth.account.${a.id}`}
+                  icon={a.kind === 'cash' ? 'cash' : a.kind === 'card' ? 'card' : 'bank'}
+                  iconTone={a.kind === 'cash' ? 'green' : 'blue'}
+                  title={a.kind === 'cash' ? 'Cash wallet' : a.institution}
+                  meta={a.kind === 'cash' ? 'Cash' : a.last4 ? `Bank ••${a.last4}` : 'Bank'}
+                  trailing={
+                    <Text testID={`wealth.account.${a.id}.balance`} style={{ fontSize: 15, fontWeight: '600', color: bal.minor < 0 ? p.neg : p.text }}>
+                      {formatMoney(bal)}
+                    </Text>
+                  }
+                  last={i === balances.length - 1}
+                />
+              ))}
+            </Card>
           </View>
         );
       })}
-    </ScrollView>
+    </Screen>
   );
 }
-
-const styles = {
-  screen: { flex: 1, backgroundColor: colors.light.background },
-  content: { padding: spacing.lg, gap: spacing.sm },
-  title: { ...typeScale.title2, color: colors.light.textPrimary, marginBottom: spacing.sm },
-  row: {
-    flexDirection: 'row' as const,
-    justifyContent: 'space-between' as const,
-    alignItems: 'center' as const,
-    backgroundColor: colors.light.surface,
-    borderRadius: 12,
-    padding: spacing.md,
-  },
-  rowTitle: { ...typeScale.body, color: colors.light.textPrimary },
-  rowSubtitle: { ...typeScale.footnote, color: colors.light.textSecondary },
-  rowBalance: { ...typeScale.headline, color: colors.light.textPrimary },
-};

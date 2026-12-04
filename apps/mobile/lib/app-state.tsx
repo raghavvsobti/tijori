@@ -59,6 +59,8 @@ interface AppStateValue {
   injectSms: (sender: string, body: string, at: string) => InjectResult;
   confirmCandidate: (candidateId: string, categoryId: string, alwaysUse: boolean) => void;
   /** Saves a manually entered entry and refreshes every screen that lists entries. */
+  /** Drops a detected message without saving it (not spending, or not mine). */
+  ignoreCandidate: (candidateId: string) => void;
   addEntry: (entry: Entry) => void;
   deleteEntry: (entryId: string) => void;
   undoDelete: () => void;
@@ -194,6 +196,15 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     [bump, storage],
   );
 
+  const ignoreCandidate = useCallback(
+    (candidateId: string) => {
+      storage.store.removeCandidate(candidateId);
+      setCatchup((prev) => (prev ? prev.filter((c) => c.id !== candidateId) : prev));
+      bump();
+    },
+    [bump, storage],
+  );
+
   const addEntry = useCallback(
     (entry: Entry) => {
       storage.store.saveEntry(entry);
@@ -258,6 +269,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     setTracking,
     injectSms,
     confirmCandidate,
+    ignoreCandidate,
     addEntry,
     deleteEntry,
     undoDelete,

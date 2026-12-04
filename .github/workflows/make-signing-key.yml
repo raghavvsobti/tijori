@@ -1,0 +1,31 @@
+name: Make signing key
+
+# Run once. Creates the release key and hands it back as a private download.
+# Then paste the two files into repo secrets (see the setup guide) and delete the artifact.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/15-native-sms-inbox]
+    paths: [.github/workflows/make-signing-key.yml]
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Create the key
+        run: |
+          mkdir key && cd key
+          PW=$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-24)
+          keytool -genkeypair -keystore tijori-release.jks -alias tijori -keyalg RSA -keysize 2048 \
+            -validity 10000 -storepass "$PW" -keypass "$PW" -dname "CN=Tijori, O=Tijori, C=AE"
+          base64 -w0 tijori-release.jks > ANDROID_KEYSTORE_BASE64.txt
+          printf '%s' "$PW" > ANDROID_KEYSTORE_PASSWORD.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tijori-signing-key
+          path: key/
+          retention-days: 3

@@ -1,146 +1,184 @@
-import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, radii, spacing, typeScale } from '@tijori/ui';
-import type { CurrencyCode } from '@tijori/core';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BANK_PROFILES, type CurrencyCode } from '@tijori/core';
+import { Card, GroupLabel, Icon, IconTile, PrimaryButton } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
+import { CURRENCY_NAME } from '../lib/present';
+import { useTheme, type IconName, type Tone } from '../lib/theme';
 
 const CURRENCIES: CurrencyCode[] = ['AED', 'USD', 'INR'];
-const BANKS = ['Emirates NBD', 'Chase', 'HDFC'];
+const STEPS = 6;
 
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
-/** First-run onboarding: currencies you hold money in, the banks you want read from SMS, an
- *  opening cash balance, and (for now, always skipped) importing older statements. */
+/** First-run onboarding: currencies, banks to read SMS from, two short explainers, opening cash,
+ *  then the history import (skipped for now). */
 export default function Setup() {
   const router = useRouter();
+  const { p } = useTheme();
+  const insets = useSafeAreaInsets();
   const { completeSetup } = useAppState();
   const [step, setStep] = useState(0);
   const [currencies, setCurrencies] = useState<CurrencyCode[]>([]);
   const [banks, setBanks] = useState<string[]>([]);
   const [cashAmount, setCashAmount] = useState('');
+  const primary = currencies[0] ?? 'AED';
 
   const next = () => setStep((s) => s + 1);
-
   const finish = () => {
-    const minor = tryParseAmount(cashAmount, currencies[0] ?? 'AED')?.minor ?? 0;
+    const minor = tryParseAmount(cashAmount, primary)?.minor ?? 0;
     completeSetup({ currencies, banks, openingCashMinor: minor });
     router.replace('/(tabs)');
   };
 
+  const head: Record<number, [string, string]> = {
+    0: ['Your currencies', 'Pick every currency you hold money in. They stay separate.'],
+    1: ['Your banks', 'Tijori reads SMS only from the banks you pick.'],
+    2: ['Private by design', 'Every message is read on your phone.'],
+    3: ['You stay in charge', 'Tijori asks before it saves anything new.'],
+    4: ['Cash on hand', `How much cash do you have right now, in ${primary}?`],
+    5: ['Old messages', 'Tijori can read past bank SMS to fill in your history.'],
+  };
+  const [title, sub] = head[step]!;
+
   return (
-    <View style={styles.screen}>
-      {step === 0 ? (
-        <Step title="Which currencies do you hold money in?">
-          <View style={styles.chipRow}>
-            {CURRENCIES.map((code) => (
-              <Chip key={code} testID={`setup.currency.${code}`} label={code} selected={currencies.includes(code)} onPress={() => setCurrencies((c) => toggle(c, code))} />
-            ))}
-          </View>
-          <NextButton disabled={currencies.length === 0} onPress={next} />
-        </Step>
-      ) : null}
-
-      {step === 1 ? (
-        <Step title="Which banks should Tijori read SMS from?">
-          <View style={styles.chipRow}>
-            {BANKS.map((bank) => (
-              <Chip key={bank} testID={`setup.bank.${bank}`} label={bank} selected={banks.includes(bank)} onPress={() => setBanks((b) => toggle(b, bank))} />
-            ))}
-          </View>
-          <NextButton onPress={next} />
-        </Step>
-      ) : null}
-
-      {step === 2 ? (
-        <Step title="Tijori reads your bank SMS on-device">
-          <Text style={styles.body}>
-            Every message is parsed on your phone. Nothing leaves the device unless you turn on sync for a shared profile.
-          </Text>
-          <NextButton onPress={next} />
-        </Step>
-      ) : null}
-
-      {step === 3 ? (
-        <Step title="Stay on top of your spending">
-          <Text style={styles.body}>Turn on notifications to get a nudge whenever a new expense needs a category.</Text>
-          <NextButton onPress={next} />
-        </Step>
-      ) : null}
-
-      {step === 4 ? (
-        <Step title="How much cash do you have on hand?">
-          <TextInput
-            testID="setup.opening.cash.amount"
-            value={cashAmount}
-            onChangeText={setCashAmount}
-            placeholder="0.00"
-            keyboardType="decimal-pad"
-            style={styles.input}
-          />
-          <NextButton onPress={next} />
-        </Step>
-      ) : null}
-
-      {step === 5 ? (
-        <Step title="Bring in your history?">
-          <Text style={styles.body}>Tijori can scan a few months of old SMS to build your category history. You can always do this later from Settings.</Text>
-          <Pressable testID="setup.skip-history" onPress={finish} style={styles.button}>
-            <Text style={styles.buttonLabel}>Skip for now</Text>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: p.bg }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: insets.bottom + 24, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
+          <Pressable onPress={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} hitSlop={10} style={{ width: 60 }}>
+            <Text style={{ fontSize: 17, color: step === 0 ? 'transparent' : p.accent }}>Back</Text>
           </Pressable>
-        </Step>
-      ) : null}
+          <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`Step ${step + 1} of ${STEPS}`}>
+            {Array.from({ length: STEPS }, (_, i) => (
+              <View key={i} style={{ width: i === step ? 22 : 6, height: 6, borderRadius: 3, backgroundColor: i <= step ? p.accent : p.chev }} />
+            ))}
+          </View>
+          <View style={{ width: 60 }} />
+        </View>
+
+        <View style={{ gap: 4 }}>
+          <Text style={{ fontSize: 30, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>{title}</Text>
+          <Text style={{ fontSize: 15, color: p.sub }}>{sub}</Text>
+        </View>
+
+        {step === 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {CURRENCIES.map((code) => {
+              const on = currencies.includes(code);
+              return (
+                <Pressable
+                  key={code}
+                  testID={`setup.currency.${code}`}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setCurrencies((c) => toggle(c, code))}
+                  style={{ width: '48.5%', height: 72, borderRadius: 14, borderWidth: 2, borderColor: on ? '#0A66D6' : p.card, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 2 }}
+                >
+                  <Text style={{ fontSize: 20, fontWeight: '700', color: p.text }}>{code}</Text>
+                  <Text style={{ fontSize: 13, color: p.sub }}>{CURRENCY_NAME[code]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {step === 1
+          ? currencies.map((code) => {
+              const list = BANK_PROFILES.filter((b) => b.currency === code);
+              if (list.length === 0) return null;
+              return (
+                <View key={code} style={{ gap: 6 }}>
+                  <GroupLabel>{CURRENCY_NAME[code] ?? code}</GroupLabel>
+                  <Card>
+                    {list.map((b, i) => {
+                      const on = banks.includes(b.bank);
+                      return (
+                        <Pressable
+                          key={b.bank}
+                          testID={`setup.bank.${b.bank}`}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: on }}
+                          onPress={() => setBanks((x) => toggle(x, b.bank))}
+                          style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: i === list.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}
+                        >
+                          <Text style={{ fontSize: 17, color: p.text }}>{b.bank}</Text>
+                          <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? '#0A66D6' : p.chev, backgroundColor: on ? '#0A66D6' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                            {on ? <Icon name="check" size={12} color="#FFFFFF" width={3} /> : null}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </Card>
+                </View>
+              );
+            })
+          : null}
+
+        {step === 2 ? (
+          <Card>
+            <Point icon="sms" tone="green" title="Bank SMS only" body="OTPs, promos and personal chats are skipped." />
+            <Point icon="lock" tone="blue" title="Stays on this phone" body="No account, no server, no upload." />
+            <Point icon="pause" tone="orange" title="Pause any time" body="Bank apps keep working when tracking is off." last />
+          </Card>
+        ) : null}
+
+        {step === 3 ? (
+          <Card>
+            <Point icon="message" tone="orange" title="You pick the category" body="New spends wait for one tap from you." />
+            <Point icon="check" tone="green" title="Teach it once" body="Turn on Always use and it saves the rest." />
+            <Point icon="trash" tone="red" title="Undo anything" body="Delete a log and undo within seconds." last />
+          </Card>
+        ) : null}
+
+        {step === 4 ? (
+          <View style={{ alignItems: 'center', paddingVertical: 24, gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Text style={{ fontSize: 24, fontWeight: '600', color: p.sub }}>{primary}</Text>
+              <TextInput
+                testID="setup.opening.cash.amount"
+                value={cashAmount}
+                onChangeText={setCashAmount}
+                placeholder="0.00"
+                placeholderTextColor={p.chev}
+                keyboardType="decimal-pad"
+                style={{ outlineWidth: 0, minWidth: 160, fontSize: 48, fontWeight: '700', color: p.text, textAlign: 'center', padding: 0 }}
+              />
+            </View>
+            <Text style={{ fontSize: 13, color: p.sub }}>Leave empty if you have none.</Text>
+          </View>
+        ) : null}
+
+        {step === 5 ? (
+          <Card>
+            <Point icon="sms" tone="blue" title="Read past messages" body="Coming soon. For now Tijori starts from today." last />
+          </Card>
+        ) : null}
+
+        <View style={{ marginTop: 'auto', gap: 10 }}>
+          {step < 5 ? (
+            <PrimaryButton testID="setup.next" label="Continue" disabled={step === 0 && currencies.length === 0} onPress={next} />
+          ) : (
+            <PrimaryButton testID="setup.skip-history" label="Start using Tijori" onPress={finish} />
+          )}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function Point({ icon, tone, title, body, last }: { icon: IconName; tone: Tone; title: string; body: string; last?: boolean }): ReactNode {
+  const { p } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center', borderBottomWidth: last ? 0 : 0.5, borderBottomColor: p.sep }}>
+      <IconTile name={icon} tint={tone} size={36} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>{title}</Text>
+        <Text style={{ fontSize: 13, color: p.sub }}>{body}</Text>
+      </View>
     </View>
   );
 }
-
-function Step({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.step}>
-      <Text style={styles.title}>{title}</Text>
-      {children}
-    </View>
-  );
-}
-
-function Chip({ testID, label, selected, onPress }: { testID: string; label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable testID={testID} onPress={onPress} style={[styles.chip, selected && styles.chipSelected]}>
-      <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function NextButton({ onPress, disabled }: { onPress: () => void; disabled?: boolean }) {
-  return (
-    <Pressable testID="setup.next" disabled={disabled} onPress={onPress} style={[styles.button, disabled && styles.buttonDisabled]}>
-      <Text style={styles.buttonLabel}>Next</Text>
-    </Pressable>
-  );
-}
-
-const styles = {
-  screen: { flex: 1, backgroundColor: colors.light.background, padding: spacing.lg, justifyContent: 'center' as const },
-  step: { gap: spacing.lg },
-  title: { ...typeScale.title2, color: colors.light.textPrimary },
-  body: { ...typeScale.body, color: colors.light.textSecondary },
-  chipRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.sm },
-  chip: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.light.border, backgroundColor: colors.light.surface },
-  chipSelected: { backgroundColor: colors.light.accent, borderColor: colors.light.accent },
-  chipLabel: { ...typeScale.body, color: colors.light.textPrimary },
-  chipLabelSelected: { color: '#FFFFFF', fontWeight: '600' as const },
-  input: {
-    backgroundColor: colors.light.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-    padding: spacing.md,
-    fontSize: typeScale.body.fontSize,
-  },
-  button: { backgroundColor: colors.light.accent, borderRadius: radii.md, padding: spacing.md, alignItems: 'center' as const },
-  buttonDisabled: { opacity: 0.4 },
-  buttonLabel: { color: '#FFFFFF', fontSize: typeScale.body.fontSize, fontWeight: '600' as const },
-};
