@@ -36,6 +36,7 @@
   "devDependencies": {
     "@babel/core": "*",
     "@types/react": "^19.3.3",
+    "babel-preset-expo": "^58.0.28",
     "typescript": "^5.9.3"
   }
 }
