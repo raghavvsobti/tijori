@@ -1,0 +1,46 @@
+name: Android APK
+
+on:
+  push:
+    branches: [feat/15-native-sms-inbox]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Name the APK
+        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk tijori.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tijori-apk
+          path: tijori.apk
+      - name: Publish to a pre-release for phone download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="apk-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" tijori.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Tijori APK #${GITHUB_RUN_NUMBER}" \
+            --notes "Sideload build from ${GITHUB_SHA::7}. Signed with the debug key."
