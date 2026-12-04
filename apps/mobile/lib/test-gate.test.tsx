@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, waitFor } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SEEDS } from '@tijori/test-kit';
 
@@ -17,6 +17,11 @@ vi.mock('expo-router', () => ({
   useRouter: () => ({ replace }),
   useLocalSearchParams: () => params,
 }));
+vi.mock('./test-seeds', async () => {
+  const { SEEDS: seeds } = await import('@tijori/test-kit');
+  const { isTestMode: on } = await import('./test-mode');
+  return { findTestSeed: (n: string) => (on() ? seeds[n] : undefined) };
+});
 vi.mock('./app-state', () => ({ useAppState: () => ({ reset, injectSms }) }));
 
 import TestReset from '../app/__test/reset';
@@ -48,10 +53,10 @@ describe('test hooks are off in a release build', () => {
     expect(injectSms).not.toHaveBeenCalled();
   });
 
-  it('in a test build, /__test/reset loads the named seed', async () => {
+  it('in a test build, /__test/reset loads the named seed', () => {
     vi.stubEnv('EXPO_PUBLIC_TIJORI_TEST', '1');
     render(<TestReset />);
-    await waitFor(() => expect(reset).toHaveBeenCalledWith(SEEDS.baseline));
+    expect(reset).toHaveBeenCalledWith(SEEDS.baseline);
   });
 
   it('in a test build, /__test/inject-sms sends the message', () => {

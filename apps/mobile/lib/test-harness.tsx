@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useAppState } from './app-state';
-import { SEEDS } from '@tijori/test-kit';
+import { findTestSeed } from './test-seeds';
 
 /** The native half of the tijori-test:// contract (e2e/README.md): `tijori-test://reset?seed=` and
  *  `tijori-test://inject-sms?sender=&body=&at=`, delivered as a real OS deep link on iOS/Android
@@ -42,7 +42,7 @@ export function TestHarness() {
       handledUrls.current.add(url);
       const { hostname, queryParams } = Linking.parse(url);
       if (hostname === 'reset' && queryParams?.['seed']) {
-        const seed = SEEDS[String(queryParams['seed'])];
+        const seed = findTestSeed(String(queryParams['seed']));
         if (seed) app.reset(seed);
       } else if (hostname === 'inject-sms' && queryParams?.['sender'] && queryParams?.['body'] && queryParams?.['at']) {
         app.injectSms(String(queryParams['sender']), String(queryParams['body']), String(queryParams['at']));
