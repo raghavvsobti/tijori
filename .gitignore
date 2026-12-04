@@ -4,3 +4,4 @@ playwright-report/
 .expo/
 dist/
 node_modules
+test-results/
