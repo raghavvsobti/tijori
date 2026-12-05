@@ -1,18 +1,16 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
-import { Bar, Card, Empty, Icon, IconTile, NavLink, Segmented, SheetScreen, noOutline } from '../components/ui';
-import { useAppState } from '../lib/app-state';
-import { tryParseAmount } from '../lib/amount';
-import { BUDGETS_KEY, usePersisted, type Budget } from '../lib/persisted';
-import { budgetRows, budgetTotal, daysLeftInMonth } from '../lib/plans';
-import { monthName } from '../lib/present';
-import { categoryLook, tone, useTheme } from '../lib/theme';
+import { Bar, Card, Empty, Icon, IconTile, NavLink, Screen, Segmented, noOutline } from '../../components/ui';
+import { useAppState } from '../../lib/app-state';
+import { tryParseAmount } from '../../lib/amount';
+import { BUDGETS_KEY, usePersisted, type Budget } from '../../lib/persisted';
+import { budgetRows, budgetTotal, daysLeftInMonth } from '../../lib/plans';
+import { monthName } from '../../lib/present';
+import { categoryLook, tone, useTheme } from '../../lib/theme';
 
-/** Monthly limit per category, one currency at a time. Edit sets the limits. */
+/** Budgets tab: monthly limit per category, one currency at a time. Edit sets the limits. */
 export default function Budgets() {
-  const router = useRouter();
   const { p } = useTheme();
   const { accounts, categories, store, settings, version } = useAppState();
   void version;
@@ -21,7 +19,6 @@ export default function Budgets() {
   const [budgets, setBudgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
   const [editing, setEditing] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/insights'));
   const rows = budgetRows(budgets, store.entries(), cur);
   const total = budgetTotal(rows);
   const now = new Date();
@@ -45,11 +42,15 @@ export default function Budgets() {
   };
 
   return (
-    <SheetScreen
+    <Screen
       testID="budgets.screen"
       title="Budgets"
-      left={<NavLink label={editing ? 'Cancel' : 'Close'} onPress={editing ? () => setEditing(false) : close} />}
-      right={<NavLink testID="budgets.edit" label={editing ? 'Done' : 'Edit'} bold={editing} onPress={editing ? saveEdit : startEdit} />}
+      actions={
+        <>
+          {editing ? <NavLink label="Cancel" onPress={() => setEditing(false)} /> : null}
+          <NavLink testID="budgets.edit" label={editing ? 'Done' : 'Edit'} bold={editing} onPress={editing ? saveEdit : startEdit} />
+        </>
+      }
     >
       {currencies.length > 1 && !editing ? (
         <Segmented<CurrencyCode> options={currencies.map((c) => ({ key: c, label: c }))} value={cur} onChange={setCur} />
@@ -130,6 +131,6 @@ export default function Budgets() {
           <Text style={{ fontSize: 15, color: p.accent }}>Set budgets</Text>
         </Pressable>
       ) : null}
-    </SheetScreen>
+    </Screen>
   );
 }

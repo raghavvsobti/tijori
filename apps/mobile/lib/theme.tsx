@@ -148,6 +148,7 @@ export const ICONS = {
   transfer: 'M7 7h13l-4-4M17 17H4l4 4',
   refund: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   other: 'M6 12h.01M12 12h.01M18 12h.01',
+  budget: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5',
   unknown: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 18h.01',
 } as const;

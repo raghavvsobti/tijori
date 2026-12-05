@@ -167,7 +167,7 @@ export default function Home() {
         <Row icon="plus" iconTone="blue" title="Add expense" meta="Log something by hand" chevron onPress={() => router.push('/add-log')} />
         <Row testID="home.cash" icon="cash" iconTone="green" title="Cash wallet" meta="Withdrawals and cash spends" chevron onPress={() => router.push('/cash')} />
         <Row testID="home.give-take" icon="givetake" iconTone="orange" title="Give & Take" meta="Money you lent or owe" chevron onPress={() => router.push('/give-take')} />
-        <Row testID="home.budgets" icon="insights" iconTone="purple" title="Budgets" meta="Monthly limit per category" chevron onPress={() => router.push('/budgets')} last />
+        <Row testID="home.budgets" icon="insights" iconTone="purple" title="Budgets" meta="Monthly limit per category" chevron onPress={() => router.replace('/budgets')} last />
       </Card>
     </Screen>
   );
