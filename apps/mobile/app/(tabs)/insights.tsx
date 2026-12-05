@@ -19,7 +19,7 @@ export default function Insights() {
   return (
     <Screen title="Insights">
       <Card>
-        <Row testID="insights.budgets" icon="insights" iconTone="purple" title="Budgets" meta="Monthly limit per category" chevron onPress={() => router.push('/budgets')} last />
+        <Row testID="insights.budgets" icon="insights" iconTone="purple" title="Budgets" meta="Monthly limit per category" chevron onPress={() => router.replace('/budgets')} last />
       </Card>
       {groups.length === 0 ? (
         <Empty title="No spending yet" body="Save a few expenses and your categories show up here." />
