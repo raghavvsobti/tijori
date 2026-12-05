@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
-import { Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile } from '../../components/ui';
+import { Bar, Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile } from '../../components/ui';
+import { BUDGETS_KEY, PEOPLE_KEY, usePersisted, type Budget, type Person } from '../../lib/persisted';
+import { budgetRows, budgetTotal, todayIso, upcoming } from '../../lib/plans';
+import { outstanding } from '@tijori/core';
 import { useAppState } from '../../lib/app-state';
 import { formatSigned } from '../../lib/format';
 import { CURRENCY_NAME, accountLabel, categoryName, longDate, spentThisMonth, whenLabel } from '../../lib/present';
@@ -12,7 +15,9 @@ export default function Home() {
   const router = useRouter();
   const { p, setAppearance } = useTheme();
   const { width } = useWindowDimensions();
-  const { netWorthByCurrency, candidates, trackingOn, accounts, store, categories, version } = useAppState();
+  const { netWorthByCurrency, candidates, trackingOn, accounts, store, categories, settings, version } = useAppState();
+  const [budgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
+  const [people] = usePersisted<Person[]>(settings, PEOPLE_KEY, []);
   void version;
   const [index, setIndex] = useState(0);
   const now = new Date();
@@ -24,6 +29,8 @@ export default function Home() {
     .filter((e) => e.kind !== 'opening')
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
     .slice(0, 4);
+  const todayKey = todayIso(now);
+  const soon = upcoming(people, todayKey);
   const cardWidth = Math.min(width, 520) - 32;
   const warn = tone(p, 'orange');
 
@@ -56,6 +63,7 @@ export default function Home() {
           >
             {currencies.map((code) => {
               const held = accounts.filter((a) => a.currency === code);
+              const budget = budgetTotal(budgetRows(budgets, entries, code, now));
               return (
                 <Pressable key={code} testID={`home.networth.${code}`} onPress={() => router.replace('/wealth')} style={{ width: cardWidth, backgroundColor: p.card, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 18, gap: 6 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -70,8 +78,12 @@ export default function Home() {
                   </Text>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                     <Text style={{ fontSize: 13, color: p.sub }}>Spent this month</Text>
-                    <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>{formatMoney(money(spent[code] ?? 0, code))}</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>
+                      {formatMoney(money(spent[code] ?? 0, code))}
+                      {budget.limit ? <Text style={{ fontSize: 13, fontWeight: '400', color: p.sub }}> of {formatMoney(money(budget.limit, code))}</Text> : null}
+                    </Text>
                   </View>
+                  {budget.limit ? <Bar pct={budget.pct} color={budget.pct >= 100 ? p.neg : budget.pct >= 80 ? warn.fg : p.on} /> : null}
                 </Pressable>
               );
             })}
@@ -129,11 +141,33 @@ export default function Home() {
         )}
       </Card>
 
+      {soon.length > 0 ? (
+        <>
+          <SectionHeader title="Upcoming" />
+          <Card>
+            {soon.map((x, i) => (
+              <Row
+                key={x.id}
+                icon="givetake"
+                iconTone={x.direction === 'give' ? 'green' : 'orange'}
+                title={x.direction === 'give' ? `${x.name} pays you back` : `Pay ${x.name} back`}
+                meta={`${x.dueOn! < todayKey ? 'Overdue since' : 'Due'} ${x.dueOn}`}
+                metaColor={x.dueOn! < todayKey ? p.neg : p.sub}
+                value={formatMoney(outstanding(x))}
+                onPress={() => router.push('/give-take')}
+                last={i === soon.length - 1}
+              />
+            ))}
+          </Card>
+        </>
+      ) : null}
+
       <SectionHeader title="Quick actions" />
       <Card>
         <Row icon="plus" iconTone="blue" title="Add expense" meta="Log something by hand" chevron onPress={() => router.push('/add-log')} />
         <Row testID="home.cash" icon="cash" iconTone="green" title="Cash wallet" meta="Withdrawals and cash spends" chevron onPress={() => router.push('/cash')} />
-        <Row testID="home.give-take" icon="givetake" iconTone="orange" title="Give & Take" meta="Money you lent or owe" chevron onPress={() => router.push('/give-take')} last />
+        <Row testID="home.give-take" icon="givetake" iconTone="orange" title="Give & Take" meta="Money you lent or owe" chevron onPress={() => router.push('/give-take')} />
+        <Row testID="home.budgets" icon="insights" iconTone="purple" title="Budgets" meta="Monthly limit per category" chevron onPress={() => router.push('/budgets')} last />
       </Card>
     </Screen>
   );

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Card, GroupLabel, Icon, NavLink, Segmented, SheetScreen } from '../components/ui';
+import { Card, GroupLabel, Icon, NavLink, Segmented, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
 import { newId } from '../lib/ids';
@@ -86,7 +86,7 @@ export default function AddLog() {
             placeholderTextColor={p.chev}
             keyboardType="decimal-pad"
             autoFocus
-            style={{ outlineWidth: 0, minWidth: 160, fontSize: 56, fontWeight: '700', letterSpacing: -1, color: p.text, textAlign: 'center', padding: 0 }}
+            style={{ ...noOutline, minWidth: 160, fontSize: 56, fontWeight: '700', letterSpacing: -1, color: p.text, textAlign: 'center', padding: 0 }}
           />
         </View>
         {error ? (
@@ -105,7 +105,7 @@ export default function AddLog() {
             onChangeText={setMerchant}
             placeholder="Shop or person"
             placeholderTextColor={p.chev}
-            style={{ outlineWidth: 0, flex: 1, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
+            style={{ ...noOutline, flex: 1, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
           />
         </View>
       </Card>

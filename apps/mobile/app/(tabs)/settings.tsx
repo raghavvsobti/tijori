@@ -69,6 +69,7 @@ export default function Settings() {
 
       <GroupLabel>Data & privacy</GroupLabel>
       <Card>
+        <SettingRow testID="settings.statements" icon="bills" iconTone="blue" label="Statements & audit" hint="Check a month against your bank" onPress={() => router.push('/statements')} />
         <SettingRow testID="settings.activity-log" icon="log" iconTone="gray" label="Activity log" onPress={() => router.push('/activity-log')} />
         <SettingRow icon="lock" iconTone="green" label="Storage" value="On this phone" last />
       </Card>

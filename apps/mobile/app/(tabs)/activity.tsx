@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { CurrencyCode } from '@tijori/core';
-import { Card, CircleButton, Empty, GroupLabel, Icon, Row, Screen, Segmented, Toast } from '../../components/ui';
+import { Card, CircleButton, Empty, GroupLabel, Icon, Row, Screen, Segmented, Toast, noOutline } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
 import { formatSigned } from '../../lib/format';
 import { accountLabel, categoryName, entryMeta, groupByDay, timeOf } from '../../lib/present';
@@ -19,13 +19,16 @@ export default function Activity() {
   void version;
   const [revealed, setRevealed] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('All');
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const matches = (...texts: (string | undefined)[]) => !q || texts.some((t) => t?.toLowerCase().includes(q));
   const now = new Date();
   const keep = (c: CurrencyCode) => filter === 'All' || c === filter;
   const entries = store
     .entries()
-    .filter((e) => e.kind !== 'opening' && keep(e.money.currency))
+    .filter((e) => e.kind !== 'opening' && keep(e.money.currency) && matches(e.merchant, categoryName(categories, e.categoryId), e.kind))
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
-  const pending = trackingOn ? candidates.filter((c) => keep(c.money.currency)) : [];
+  const pending = trackingOn ? candidates.filter((c) => keep(c.money.currency) && matches(c.merchant)) : [];
   const currencies = [...new Set(accounts.map((a) => a.currency))];
   const warn = tone(p, 'orange');
 
@@ -35,6 +38,19 @@ export default function Activity() {
       actions={<CircleButton icon="plus" label="Add log" onPress={() => router.push('/add-log')} />}
       footer={canUndo ? <Toast label={`${lastDeletedLabel} deleted`} action="Undo" onAction={undoDelete} actionTestID="toast.undo" /> : null}
     >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 10, backgroundColor: p.fill }}>
+        <Icon name="search" size={16} color={p.sub} width={2.2} />
+        <TextInput
+          testID="activity.search"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search"
+          placeholderTextColor={p.sub}
+          clearButtonMode="while-editing"
+          style={{ ...noOutline, flex: 1, fontSize: 17, color: p.text, paddingVertical: 0 }}
+        />
+      </View>
+
       {currencies.length > 1 ? (
         <Segmented<Filter>
           testID="activity.filter"
@@ -65,7 +81,11 @@ export default function Activity() {
       ) : null}
 
       {entries.length === 0 && pending.length === 0 ? (
-        <Empty testID="activity.empty" title="No activity yet" body="Bank SMS and your own logs show up here." />
+        q ? (
+          <Empty title="No results" body={`Nothing matches "${query.trim()}".`} />
+        ) : (
+          <Empty testID="activity.empty" title="No activity yet" body="Bank SMS and your own logs show up here." />
+        )
       ) : (
         groupByDay(entries, now).map((g) => (
           <View key={g.day} style={{ gap: 6 }}>
