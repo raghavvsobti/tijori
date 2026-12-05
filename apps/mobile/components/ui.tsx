@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, Switch, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { ICONS, tone, useTheme, type IconName, type Tone } from '../lib/theme';
@@ -386,3 +386,16 @@ export function Empty({ title, body, testID }: { title: string; body?: string; t
     </View>
   );
 }
+
+/** Thin progress bar, capped at 100%. */
+export function Bar({ pct, color }: { pct: number; color: string }) {
+  const { p } = useTheme();
+  return (
+    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(pct, 100) }} style={{ height: 6, borderRadius: 3, backgroundColor: p.track, overflow: 'hidden' }}>
+      <View style={{ width: `${Math.max(2, Math.min(pct, 100))}%`, height: '100%', borderRadius: 3, backgroundColor: color }} />
+    </View>
+  );
+}
+
+/** Hides the browser's focus box on text fields in the web build; native has none. */
+export const noOutline: TextStyle = Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle) : {};

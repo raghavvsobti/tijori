@@ -150,7 +150,7 @@ function CandidatePrompt({
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
                 onPress={() => setCategoryId(c.id)}
-                style={{ width: '18.4%', height: 66, borderRadius: 12, borderWidth: 2, borderColor: on ? '#0A66D6' : p.card, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 5 }}
+                style={{ width: '23.6%', height: 66, borderRadius: 12, borderWidth: 2, borderColor: on ? '#0A66D6' : p.card, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 5 }}
               >
                 <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name={look.icon} size={16} color={t.fg} />

@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 import { formatMoney } from '@tijori/core';
-import { Card, Empty, Screen } from '../../components/ui';
+import { Card, Empty, Row, Screen } from '../../components/ui';
+import { useRouter } from 'expo-router';
 import { useAppState } from '../../lib/app-state';
 import { CURRENCY_NAME } from '../../lib/present';
 import { spendByCurrency } from '../../lib/spend';
@@ -10,12 +11,16 @@ import { IconTile } from '../../components/ui';
 /** Spend by category, one card per currency. Currencies never mix. */
 export default function Insights() {
   const { p } = useTheme();
+  const router = useRouter();
   const { store, categories, version } = useAppState();
   void version;
   const groups = spendByCurrency(store.entries());
 
   return (
     <Screen title="Insights">
+      <Card>
+        <Row testID="insights.budgets" icon="insights" iconTone="purple" title="Budgets" meta="Monthly limit per category" chevron onPress={() => router.push('/budgets')} last />
+      </Card>
       {groups.length === 0 ? (
         <Empty title="No spending yet" body="Save a few expenses and your categories show up here." />
       ) : (

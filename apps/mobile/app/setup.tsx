@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BANK_PROFILES, type CurrencyCode } from '@tijori/core';
-import { Card, GroupLabel, Icon, IconTile, PrimaryButton } from '../components/ui';
+import { Card, GroupLabel, Icon, IconTile, PrimaryButton, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
 import { CURRENCY_NAME } from '../lib/present';
@@ -145,7 +145,7 @@ export default function Setup() {
                 placeholder="0.00"
                 placeholderTextColor={p.chev}
                 keyboardType="decimal-pad"
-                style={{ outlineWidth: 0, minWidth: 160, fontSize: 48, fontWeight: '700', color: p.text, textAlign: 'center', padding: 0 }}
+                style={{ ...noOutline, minWidth: 160, fontSize: 48, fontWeight: '700', color: p.text, textAlign: 'center', padding: 0 }}
               />
             </View>
             <Text style={{ fontSize: 13, color: p.sub }}>Leave empty if you have none.</Text>
