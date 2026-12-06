@@ -16,6 +16,7 @@ import { processMessage, type AppStorage, type CaptureStore, type Candidate, typ
 import { openStorage } from './store-factory';
 import { newId } from './ids';
 import { balanceAsOf, nowLocal } from './clock';
+import { anchorAfter, keepBalance } from './backdate';
 
 const SIGNED_IN = 'signedIn';
 const ONBOARDED = 'onboarded';
@@ -74,6 +75,9 @@ interface AppStateValue {
   /** Drops a detected message without saving it (not spending, or not mine). */
   ignoreCandidate: (candidateId: string) => void;
   addEntry: (entry: Entry) => void;
+  /** Adds an entry from the past. With keepBalance, the balance update after it absorbs the amount,
+   *  so today's balance stays as the user set it. */
+  addPastEntry: (entry: Entry, keepBalance: boolean) => void;
   /** Creates a spending category (for a budget like "Vacation") and returns it. Reuses one with the same name. */
   addCategory: (name: string) => Category;
   /** Renames a category everywhere it shows. */
@@ -276,6 +280,19 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     [bump, storage],
   );
 
+  const addPastEntry = useCallback(
+    (entry: Entry, keep: boolean) => {
+      const anchor = keep ? anchorAfter(storage.store.entries(), entry.accountId, entry.occurredAt) : undefined;
+      if (anchor) {
+        storage.store.deleteEntry(anchor.id);
+        storage.store.saveEntry(keepBalance(anchor, entry));
+      }
+      storage.store.saveEntry(entry);
+      bump();
+    },
+    [bump, storage],
+  );
+
   const deleteEntry = useCallback(
     (entryId: string) => {
       const store = storage.store;
@@ -338,6 +355,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     saveAccount,
     removeAccount,
     addEntry,
+    addPastEntry,
     deleteEntry,
     undoDelete,
     canUndo: lastDeleted.current !== null,
