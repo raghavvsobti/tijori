@@ -15,6 +15,7 @@ import {
 import { processMessage, type AppStorage, type CaptureStore, type Candidate, type Settings, type StoreSeed } from '@tijori/capture';
 import { openStorage } from './store-factory';
 import { newId } from './ids';
+import { balanceAsOf, nowLocal } from './clock';
 
 const SIGNED_IN = 'signedIn';
 const ONBOARDED = 'onboarded';
@@ -71,6 +72,8 @@ interface AppStateValue {
   /** Drops a detected message without saving it (not spending, or not mine). */
   ignoreCandidate: (candidateId: string) => void;
   addEntry: (entry: Entry) => void;
+  /** Creates a spending category (for a budget like "Vacation") and returns it. Reuses one with the same name. */
+  addCategory: (name: string) => Category;
   /** Adds a bank, card or wallet, or saves edits to one. */
   saveAccount: (account: Account) => void;
   /** Removes an account; its past entries stay in history. */
@@ -140,7 +143,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       const custom: Account[] = customBanks.map((b) => ({ id: newId('acc'), profileId: 'me', currency: b.currency, kind: 'bank', institution: b.name, smsSenders: b.senders }));
       const accounts = [cash, ...bankAccounts, ...custom];
       const entries: Entry[] = openingCashMinor
-        ? [{ id: newId('ent'), accountId: cash.id, kind: 'opening', money: { minor: openingCashMinor, currency: cash.currency }, occurredAt: new Date().toISOString().slice(0, 16), source: 'manual' }]
+        ? [{ id: newId('ent'), accountId: cash.id, kind: 'opening', money: { minor: openingCashMinor, currency: cash.currency }, occurredAt: nowLocal(), source: 'manual' }]
         : [];
       storage.replace({ accounts, categories: DEFAULT_CATEGORIES, rules: [], entries });
       storage.settings.set(ONBOARDED, '1');
@@ -211,6 +214,19 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     [bump, storage],
   );
 
+  const addCategory = useCallback(
+    (name: string): Category => {
+      const clean = name.trim();
+      const same = storage.store.categories().find((c) => c.kind === 'expense' && c.name.toLowerCase() === clean.toLowerCase());
+      if (same) return same;
+      const category: Category = { id: newId('cat'), name: clean, kind: 'expense' };
+      storage.store.saveCategory(category);
+      bump();
+      return category;
+    },
+    [bump, storage],
+  );
+
   const saveAccount = useCallback(
     (account: Account) => {
       storage.store.saveAccount(account);
@@ -274,7 +290,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     const entries = storage.store.entries();
     const totals: Partial<Record<CurrencyCode, number>> = {};
     for (const acc of accounts) {
-      const bal = balanceOf(acc.id, acc.currency, entries, new Date().toISOString());
+      const bal = balanceOf(acc.id, acc.currency, entries, balanceAsOf());
       totals[acc.currency] = (totals[acc.currency] ?? 0) + bal.minor;
     }
     return totals;
@@ -301,6 +317,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     injectSms,
     confirmCandidate,
     ignoreCandidate,
+    addCategory,
     saveAccount,
     removeAccount,
     addEntry,
@@ -324,7 +341,7 @@ export function useBalanceGap(accountId: string, currency: CurrencyCode, smsBala
   const { store, version } = useAppState();
   return useMemo(() => {
     void version;
-    const app = balanceOf(accountId, currency, store.entries(), new Date().toISOString());
+    const app = balanceOf(accountId, currency, store.entries(), balanceAsOf());
     return checkBalance(app, money(smsBalanceMinor, currency));
   }, [accountId, currency, smsBalanceMinor, store, version]);
 }

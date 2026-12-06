@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { balanceOf, formatMoney } from '@tijori/core';
 import { Card, Empty, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
+import { balanceAsOf } from '../lib/clock';
 import { formatSigned } from '../lib/format';
 import { categoryName, whenLabel } from '../lib/present';
 import { categoryLook, useTheme } from '../lib/theme';
@@ -16,7 +17,7 @@ export default function Cash() {
   const cash = accounts.find((a) => a.kind === 'cash');
   const now = new Date();
   const entries = cash ? store.entries().filter((e) => e.accountId === cash.id).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)) : [];
-  const balance = cash ? balanceOf(cash.id, cash.currency, store.entries(), now.toISOString()) : null;
+  const balance = cash ? balanceOf(cash.id, cash.currency, store.entries(), balanceAsOf(now)) : null;
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 
   return (
