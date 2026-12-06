@@ -3,6 +3,7 @@ import {
   balanceOf,
   checkBalance,
   isDuplicate,
+  isEchoFromOtherSource,
   makeTransfer,
   pairRefund,
   parseBankSms,
@@ -97,6 +98,14 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   }
 
   const signed: Money = { ...parsed.amount, minor: parsed.direction === 'debit' ? -parsed.amount.minor : parsed.amount.minor };
+
+  // A GPay or PhonePe notification and the bank's SMS for one payment are the same money.
+  const byId = new Map(store.recentMessages().map((m) => [m.id, m]));
+  const earlier = [
+    ...store.candidates().map((c) => ({ accountId: c.accountId, amountMinor: c.money.minor, raw: byId.get(c.rawMessageId) })),
+    ...store.entries().filter((e) => e.rawMessageId).map((e) => ({ accountId: e.accountId, amountMinor: e.money.minor, raw: byId.get(e.rawMessageId!) })),
+  ];
+  if (isEchoFromOtherSource(raw, account.id, signed.minor, earlier)) return skip(ctx, raw, 'duplicate');
 
   if (parsed.isAtm) {
     const cash = accounts.find((a) => a.kind === 'cash' && a.currency === account.currency);

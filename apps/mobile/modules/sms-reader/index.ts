@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
-import type { NativeSmsMessage, SmsMessage, SmsPermissionStatus } from './src/SmsReader.types';
+import type { NativeSmsMessage, NativeUpiNotification, SmsMessage, SmsPermissionStatus } from './src/SmsReader.types';
 import { localIsoFromMillis } from './src/time';
 
 export type { SmsMessage, SmsPermissionStatus };
@@ -14,6 +14,10 @@ interface SmsReaderNativeModule {
   requestPermission(): Promise<'granted' | 'denied'>;
   scanInbox(sinceMillis: number): Promise<NativeSmsMessage[]>;
   addListener(eventName: 'onSmsReceived', listener: (message: NativeSmsMessage) => void): EventSubscription;
+  addListener(eventName: 'onUpiNotification', listener: (n: NativeUpiNotification) => void): EventSubscription;
+  isNotificationAccessGranted(): boolean;
+  openNotificationAccessSettings(): void;
+  drainUpiNotifications(): NativeUpiNotification[];
 }
 
 // requireOptionalNativeModule (unlike requireNativeModule) returns null instead of throwing when
@@ -51,4 +55,41 @@ export async function scanInbox(sinceMillis = 0): Promise<SmsMessage[]> {
  *  anywhere the native module isn't available. */
 export function addSmsReceivedListener(listener: (message: SmsMessage) => void): EventSubscription | null {
   return native ? native.addListener('onSmsReceived', (m) => listener(toSmsMessage(m))) : null;
+}
+
+/** A UPI app's payment notification, shaped like an SMS so the same pipeline reads it: the sender
+ *  is the app's fixed ID (GPAY, PHONEPE, ...) from @tijori/core's UPI_APPS. */
+export interface UpiNotification extends SmsMessage {
+  packageName: string;
+}
+
+const toUpi = (n: NativeUpiNotification, senderFor: (pkg: string) => string | undefined): UpiNotification | null => {
+  const sender = senderFor(n.packageName);
+  return sender ? { packageName: n.packageName, sender, body: n.body, receivedAtMillis: n.receivedAtMillis, receivedAt: localIsoFromMillis(n.receivedAtMillis) } : null;
+};
+
+/** Notification access is a system setting, not a runtime permission: false until the user turns
+ *  Tijori on in that list. Always false where the native module is missing. */
+export function isNotificationAccessGranted(): boolean {
+  return native ? native.isNotificationAccessGranted() : false;
+}
+
+/** Opens Android's Notification access page so the user can turn Tijori on. */
+export function openNotificationAccessSettings(): void {
+  native?.openNotificationAccessSettings();
+}
+
+/** UPI notifications that arrived while the app was closed, oldest first. */
+export function drainUpiNotifications(senderFor: (pkg: string) => string | undefined): UpiNotification[] {
+  if (!native) return [];
+  return native.drainUpiNotifications().map((n) => toUpi(n, senderFor)).filter((n): n is UpiNotification => n !== null);
+}
+
+export function addUpiNotificationListener(senderFor: (pkg: string) => string | undefined, listener: (n: UpiNotification) => void): EventSubscription | null {
+  return native
+    ? native.addListener('onUpiNotification', (n) => {
+        const u = toUpi(n, senderFor);
+        if (u) listener(u);
+      })
+    : null;
 }
