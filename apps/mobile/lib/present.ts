@@ -35,7 +35,7 @@ export const categoryName = (categories: Category[], id: string | undefined): st
 export function entryMeta(e: Entry, categories: Category[]): string {
   const label =
     categoryName(categories, e.categoryId) ??
-    (e.kind === 'transfer' ? 'Transfer' : e.kind === 'refund' ? 'Refund' : e.kind === 'income' ? 'Income' : 'Uncategorized');
+    (e.kind === 'transfer' ? 'Transfer' : e.kind === 'refund' ? 'Refund' : e.kind === 'income' ? 'Income' : e.kind === 'adjustment' ? 'Balance update' : 'Uncategorized');
   return `${label} · ${SOURCE[e.source] ?? e.source}`;
 }
 

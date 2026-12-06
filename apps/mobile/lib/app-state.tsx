@@ -74,6 +74,8 @@ interface AppStateValue {
   addEntry: (entry: Entry) => void;
   /** Creates a spending category (for a budget like "Vacation") and returns it. Reuses one with the same name. */
   addCategory: (name: string) => Category;
+  /** Renames a category everywhere it shows. */
+  renameCategory: (categoryId: string, name: string) => void;
   /** Adds a bank, card or wallet, or saves edits to one. */
   saveAccount: (account: Account) => void;
   /** Removes an account; its past entries stay in history. */
@@ -227,6 +229,16 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     [bump, storage],
   );
 
+  const renameCategory = useCallback(
+    (categoryId: string, name: string) => {
+      const c = storage.store.categories().find((x) => x.id === categoryId);
+      if (!c || !name.trim()) return;
+      storage.store.saveCategory({ ...c, name: name.trim() });
+      bump();
+    },
+    [bump, storage],
+  );
+
   const saveAccount = useCallback(
     (account: Account) => {
       storage.store.saveAccount(account);
@@ -318,6 +330,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     confirmCandidate,
     ignoreCandidate,
     addCategory,
+    renameCategory,
     saveAccount,
     removeAccount,
     addEntry,

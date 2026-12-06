@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 import type { Settings } from '@tijori/capture';
+import { usePersisted } from './persisted';
 
 /** The approved Tijori design's palette, copied from the design canvas (pam/theme.js). Light and
  *  dark variants share role names, so a screen never branches on the mode itself. */
@@ -150,6 +151,14 @@ export const ICONS = {
   other: 'M6 12h.01M12 12h.01M18 12h.01',
   budget: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5',
+  plane: 'M10 14l-7-3 1-2 8 1 4-6a1.5 1.5 0 0 1 2.5 1.6L15 11l3 7-2 1-4-5-3 3v3l-1.5 1-1-4-4-1L4 15z',
+  gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7s-1.5-4-4-4a2 2 0 0 0 0 4zM12 7s1.5-4 4-4a2 2 0 0 1 0 4z',
+  book: 'M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10',
+  gym: 'M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12',
+  phone: 'M8 3h8v18H8zM11 18h2',
+  home2: 'M4 11l8-6 8 6v9H4zM10 20v-5h4v5',
+  pet: 'M8 13c-2 2-3 4-1 5s3-1 5-1 3 2 5 1 1-3-1-5-2-3-4-3-2 1-4 3zM6 9a1.5 2 0 1 0 0-.1M10 6a1.5 2 0 1 0 0-.1M14 6a1.5 2 0 1 0 0-.1M18 9a1.5 2 0 1 0 0-.1',
+  car: 'M5 16l1.5-5h11l1.5 5M4 16h16v3H4zM7 19v2M17 19v2',
   unknown: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 18h.01',
 } as const;
 
@@ -168,9 +177,20 @@ const CATEGORY_LOOK: Record<string, { icon: IconName; tone: Tone }> = {
   'other-income': { icon: 'income', tone: 'teal' },
 };
 
+/** Icons and tones a user can pick for a category or budget. */
+export const PICKABLE_ICONS: IconName[] = ['fuel', 'groceries', 'dining', 'shopping', 'transport', 'car', 'bills', 'home2', 'health', 'gym', 'entertainment', 'plane', 'gift', 'book', 'phone', 'family', 'pet', 'subs', 'cash', 'card', 'other'];
+export const PICKABLE_TONES: Tone[] = ['blue', 'green', 'orange', 'red', 'purple', 'pink', 'teal', 'gray'];
+
+export type LookMap = Record<string, { icon: IconName; tone: Tone }>;
+export const LOOKS_KEY = 'categoryLooks';
+/** The user's own icon picks, kept in sync by ThemeProvider so plain function calls see them. */
+let userLooks: LookMap = {};
+
 /** Icon and tone for a category id, or for an entry with no category yet. */
 export function categoryLook(categoryId: string | undefined, kind?: string): { icon: IconName; tone: Tone } {
+  if (categoryId && userLooks[categoryId]) return userLooks[categoryId];
   if (categoryId && CATEGORY_LOOK[categoryId]) return CATEGORY_LOOK[categoryId];
+  if (kind === 'adjustment') return { icon: 'tag', tone: 'gray' };
   if (kind === 'transfer') return { icon: 'transfer', tone: 'gray' };
   if (kind === 'refund') return { icon: 'refund', tone: 'pink' };
   if (kind === 'income') return { icon: 'income', tone: 'green' };
@@ -185,14 +205,18 @@ interface ThemeValue {
   p: Palette;
   appearance: Appearance;
   setAppearance: (a: Appearance) => void;
+  /** Sets the icon and colour for one category; every screen redraws with it. */
+  setLook: (categoryId: string, look: { icon: IconName; tone: Tone }) => void;
 }
 
-const ThemeContext = createContext<ThemeValue>({ p: LIGHT, appearance: 'system', setAppearance: () => undefined });
+const ThemeContext = createContext<ThemeValue>({ p: LIGHT, appearance: 'system', setAppearance: () => undefined, setLook: () => undefined });
 
 /** Follows the phone's light/dark setting unless the user picked one; the choice persists. */
 export function ThemeProvider({ settings, children }: { settings: Settings; children: ReactNode }) {
   const scheme = useColorScheme();
   const [appearance, setState] = useState<Appearance>(() => (settings.get(APPEARANCE_KEY) as Appearance | null) ?? 'system');
+  const [looks, setLooks] = usePersisted<LookMap>(settings, LOOKS_KEY, {});
+  userLooks = looks;
   const value = useMemo<ThemeValue>(() => {
     const dark = appearance === 'dark' || (appearance === 'system' && scheme === 'dark');
     return {
@@ -202,8 +226,9 @@ export function ThemeProvider({ settings, children }: { settings: Settings; chil
         settings.set(APPEARANCE_KEY, a);
         setState(a);
       },
+      setLook: (categoryId, look) => setLooks({ ...looks, [categoryId]: look }),
     };
-  }, [appearance, scheme, settings]);
+  }, [appearance, scheme, settings, looks, setLooks]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

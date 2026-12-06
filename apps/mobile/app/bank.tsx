@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { BANK_PROFILES, findProfile, type Account, type AccountKind, type CurrencyCode } from '@tijori/core';
+import { BANK_PROFILES, balanceOf, findProfile, formatMoney, type Account, type AccountKind, type CurrencyCode } from '@tijori/core';
 import { Card, GroupLabel, NavLink, PrimaryButton, Segmented, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { newId } from '../lib/ids';
+import { tryParseAmount } from '../lib/amount';
+import { balanceAsOf, nowLocal } from '../lib/clock';
 import { useTheme } from '../lib/theme';
 
 const CURRENCIES: CurrencyCode[] = ['AED', 'USD', 'INR'];
@@ -16,13 +18,15 @@ export default function BankSheet() {
   const router = useRouter();
   const { p } = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { accounts, saveAccount, removeAccount, store } = useAppState();
+  const { accounts, saveAccount, removeAccount, addEntry, store } = useAppState();
   const existing = accounts.find((a) => a.id === id);
   const [name, setName] = useState(existing?.institution ?? '');
   const [kind, setKind] = useState<AccountKind>(existing?.kind ?? 'bank');
   const [currency, setCurrency] = useState<CurrencyCode>(existing?.currency ?? accounts[0]?.currency ?? 'AED');
   const [last4, setLast4] = useState(existing?.last4 ?? '');
   const [senders, setSenders] = useState(existing?.smsSenders.join(', ') ?? '');
+  const current = existing ? balanceOf(existing.id, existing.currency, store.entries(), balanceAsOf()).minor : 0;
+  const [balanceText, setBalanceText] = useState(existing ? (current / 100).toFixed(2) : '');
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/banks'));
@@ -52,14 +56,34 @@ export default function BankSheet() {
       smsSenders: list,
       ...(last4 ? { last4 } : {}),
     };
+    // A typed balance different from the ledger's becomes one "Balance update" entry for the
+    // difference, so the history still explains every change.
+    let target: number | null = null;
+    if (balanceText.trim()) {
+      const neg = balanceText.trim().startsWith('-');
+      const parsed = tryParseAmount(balanceText.replace('-', ''), currency);
+      if (!parsed) return setError('Balance should be a number, like 12,480.50');
+      target = neg ? -parsed.minor : parsed.minor;
+    }
     saveAccount(account);
+    if (target !== null && target !== current) {
+      addEntry({
+        id: newId('ent'),
+        accountId: account.id,
+        kind: existing ? 'adjustment' : 'opening',
+        money: { minor: target - current, currency },
+        occurredAt: nowLocal(),
+        source: 'manual',
+        merchant: existing ? 'Balance update' : 'Opening balance',
+      });
+    }
     close();
   };
 
-  const input = { ...noOutline, flex: 1, fontSize: 17, color: p.text, textAlign: 'right' as const, paddingVertical: 10 };
+  const input = { ...noOutline, flex: 1, minWidth: 0, fontSize: 17, color: p.text, textAlign: 'right' as const, paddingVertical: 10 };
   const field = (label: string, el: React.ReactNode, last?: boolean) => (
     <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: p.sep }}>
-      <Text numberOfLines={1} style={{ fontSize: 17, color: p.text, width: 118 }}>{label}</Text>
+      <Text numberOfLines={1} style={{ fontSize: 17, color: p.text, width: 118, flexShrink: 0 }}>{label}</Text>
       {el}
     </View>
   );
@@ -98,10 +122,18 @@ export default function BankSheet() {
       ) : null}
 
       <Card>
-        {field('Name', <TextInput testID="bank.name" value={name} onChangeText={setName} placeholder={isCash ? 'Cash wallet' : 'SBI, ADCB, Citi…'} placeholderTextColor={p.chev} style={input} />, isCash)}
+        {field('Name', <TextInput testID="bank.name" value={name} onChangeText={setName} placeholder={isCash ? 'Cash wallet' : 'SBI, ADCB, Citi…'} placeholderTextColor={p.chev} style={input} />)}
+        {field(
+          'Balance now',
+          <TextInput testID="bank.balance" value={balanceText} onChangeText={setBalanceText} placeholder="0.00" placeholderTextColor={p.chev} keyboardType="numbers-and-punctuation" style={input} />,
+          isCash,
+        )}
         {!isCash ? field('Last 4 digits', <TextInput testID="bank.last4" value={last4} onChangeText={setLast4} placeholder="Optional" placeholderTextColor={p.chev} keyboardType="number-pad" maxLength={4} style={input} />) : null}
         {!isCash ? field('SMS from', <TextInput testID="bank.senders" value={senders} onChangeText={setSenders} placeholder="e.g. SBIINB" placeholderTextColor={p.chev} autoCapitalize="characters" style={input} />, true) : null}
       </Card>
+      <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
+        {existing ? `Tijori has ${formatMoney({ minor: current, currency })}. Type what your bank shows and Tijori logs the difference as a balance update.` : 'What this account holds today. Leave empty for zero.'}
+      </Text>
       {!isCash ? (
         <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
           Open your SMS app and look at who sends this bank’s alerts, like “AD-SBIINB” or “ADCBAlert”. Type that name. Separate more than one with a comma.

@@ -9,4 +9,8 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     id: "0002_app_settings",
     sql: "create table app_settings (\n  key text primary key,\n  value text not null\n);\n",
   },
+  {
+    id: "0003_account_archive",
+    sql: "alter table accounts add column archived integer not null default 0;\n",
+  },
 ];

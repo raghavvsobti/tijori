@@ -67,16 +67,17 @@ const rowToEntry = (r: typeof entries.$inferSelect): Entry =>
 export class SqliteStore implements CaptureStore {
   constructor(readonly db: Db) {}
 
-  accounts = (): Account[] => this.db.select().from(accounts).all().map(rowToAccount);
+  accounts = (): Account[] => this.db.select().from(accounts).where(eq(accounts.archived, 0)).all().map(rowToAccount);
+  /** Upsert, never delete-and-insert: entries reference the account, so deleting it would fail. */
   saveAccount = (a: Account): void => {
-    this.db.delete(accounts).where(eq(accounts.id, a.id)).run();
-    insertAccount(this.db, a);
+    const values = { profileId: a.profileId, currency: a.currency, kind: a.kind, institution: a.institution, last4: a.last4 ?? null, smsSenders: JSON.stringify(a.smsSenders), archived: 0 };
+    this.db.insert(accounts).values({ id: a.id, ...values }).onConflictDoUpdate({ target: accounts.id, set: values }).run();
   };
   saveCategory = (c: Category): void => {
-    this.db.delete(categories).where(eq(categories.id, c.id)).run();
-    insertCategory(this.db, c);
+    this.db.insert(categories).values({ id: c.id, name: c.name, kind: c.kind }).onConflictDoUpdate({ target: categories.id, set: { name: c.name, kind: c.kind } }).run();
   };
-  removeAccount = (id: string): void => void this.db.delete(accounts).where(eq(accounts.id, id)).run();
+  /** Archives rather than deletes: its past entries keep pointing at it and stay in history. */
+  removeAccount = (id: string): void => void this.db.update(accounts).set({ archived: 1 }).where(eq(accounts.id, id)).run();
 
   categories = (): Category[] => this.db.select().from(categories).all().map(rowToCategory);
 
