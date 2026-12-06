@@ -8,6 +8,7 @@ import { useAppState } from '../lib/app-state';
 import { newId } from '../lib/ids';
 import { MARKET_CURRENCY, STOCKS_KEY, stockValue, type Market, type Stock } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
+import { syncPrices } from '../lib/price-sync';
 import { useTheme } from '../lib/theme';
 
 /** Add or edit a holding. Type the total paid or the buy price per share; Tijori works out the other. */
@@ -35,8 +36,12 @@ export default function StockSheet() {
   const save = () => {
     if (!symbol.trim()) return setError('Add the stock symbol, like HDFCBANK or AAPL');
     if (!draft) return setError('Fill shares, total paid and today’s price');
-    const s = { ...draft, id: ex?.id ?? newId('stk') };
+    // A price the user typed replaces a fetched one; an untouched fetched price keeps its time.
+    const samePrice = ex && ex.priceMinor === draft.priceMinor && ex.priceAt;
+    const s: Stock = { ...draft, id: ex?.id ?? newId('stk'), ...(samePrice ? { priceAt: ex.priceAt! } : {}) };
     setStocks(ex ? stocks.map((x) => (x.id === ex.id ? s : x)) : [...stocks, s]);
+    // A new holding gets today's price right away instead of waiting for tomorrow's run.
+    if (!ex) void syncPrices(settings, true);
     close();
   };
 
@@ -56,7 +61,7 @@ export default function StockSheet() {
         <FormRow label="Buy price / share">
           <FormInput value={Number.isFinite(buyPer) ? buyPer.toFixed(2) : ''} onChange={(t) => (u > 0 && num(t) > 0 ? setInvested((num(t) * u).toFixed(2)) : undefined)} placeholder="Or type this" keyboard="decimal-pad" />
         </FormRow>
-        <FormRow label="Price today" last>
+        <FormRow label="Price now" last>
           <FormInput testID="stock.price" value={price} onChange={setPrice} placeholder={`${c} per share`} keyboard="decimal-pad" />
         </FormRow>
       </Card>
