@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Switch, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS, tone, useTheme, type IconName, type Tone } from '../lib/theme';
 
 /** Building blocks that reproduce the approved design: grouped 16pt-radius cards on a gray
@@ -25,7 +25,32 @@ export function IconTile({ name, tint, size = 32 }: { name: IconName; tint: Tone
   );
 }
 
-/** A scrolling screen with the design's large title header and optional round header buttons. */
+/** Tijori's mark: a safe with a dial, on the app icon's blue. Same drawing as assets/icon.png. */
+export function BrandMark({ size = 34 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 1024 1024">
+      <Defs>
+        <LinearGradient id="tijoriBg" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#2E86F2" />
+          <Stop offset="1" stopColor="#0B4FB5" />
+        </LinearGradient>
+      </Defs>
+      <Rect width={1024} height={1024} rx={230} fill="url(#tijoriBg)" />
+      <Rect x={322} y={722} width={80} height={62} rx={18} fill="#fff" />
+      <Rect x={622} y={722} width={80} height={62} rx={18} fill="#fff" />
+      <Rect x={252} y={222} width={520} height={520} rx={76} fill="#fff" />
+      <Rect x={304} y={274} width={416} height={416} rx={44} fill="none" stroke="#1F6FDB" strokeWidth={18} />
+      <Path d="M606.0 482.0L628.0 482.0M589.4 544.0L608.4 555.0M544.0 589.4L555.0 608.4M482.0 606.0L482.0 628.0M420.0 589.4L409.0 608.4M374.6 544.0L355.6 555.0M358.0 482.0L336.0 482.0M374.6 420.0L355.6 409.0M420.0 374.6L409.0 355.6M482.0 358.0L482.0 336.0M544.0 374.6L555.0 355.6M589.4 420.0L608.4 409.0" stroke="#1F6FDB" strokeWidth={14} strokeLinecap="round" />
+      <Circle cx={482} cy={482} r={100} fill="#1F6FDB" />
+      <Circle cx={482} cy={482} r={26} fill="#fff" />
+      <Path d="M482 456V398" stroke="#fff" strokeWidth={20} strokeLinecap="round" />
+      <Rect x={654} y={412} width={30} height={140} rx={15} fill="#1F6FDB" />
+    </Svg>
+  );
+}
+
+/** A tab screen: a fixed header (Tijori mark, title, round action buttons) over scrolling content.
+ *  Content runs under the floating tab bar, so the bottom padding clears it. */
 export function Screen({
   title,
   eyebrow,
@@ -47,22 +72,27 @@ export function Screen({
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
+      {title ? (
+        <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.bg }}>
+          <BrandMark size={36} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {eyebrow ? (
+              <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.sub, textTransform: 'uppercase', letterSpacing: 0.3 }}>
+                {eyebrow}
+              </Text>
+            ) : null}
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5, color: p.text }}>
+              {title}
+            </Text>
+          </View>
+          {actions ? <View style={{ flexDirection: 'row', gap: 8 }}>{actions}</View> : null}
+        </View>
+      ) : null}
       <ScrollView
         testID={testID}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset, gap: 12 }}
+        contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset + insets.bottom, gap: 12 }}
       >
-        {title ? (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-            <View style={{ gap: 2, flex: 1 }}>
-              {eyebrow ? (
-                <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub, textTransform: 'uppercase', letterSpacing: 0.2 }}>{eyebrow}</Text>
-              ) : null}
-              <Text style={{ fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>{title}</Text>
-            </View>
-            {actions ? <View style={{ flexDirection: 'row', gap: 8 }}>{actions}</View> : null}
-          </View>
-        ) : null}
         {children}
       </ScrollView>
       {footer}
