@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Animated, PanResponder, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { isSideways, swipeGuard, swipeTarget } from '../../lib/swipe';
 import { Slot, useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,33 +43,42 @@ export default function TabsLayout() {
   const indexRef = useRef(index);
   indexRef.current = index;
   const shift = useRef(new Animated.Value(0)).current;
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        // Capture phase: tappable rows would otherwise keep the touch and swallow the swipe.
-        onMoveShouldSetPanResponderCapture: (_, g) => !swipeGuard.inside && isSideways(g.dx, g.dy),
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderMove: (_, g) => {
-          const i = indexRef.current;
-          const blocked = (g.dx > 0 && i === 0) || (g.dx < 0 && i === TABS.length - 1);
-          shift.setValue(g.dx * (blocked ? 0.08 : 0.25));
-        },
-        onPanResponderRelease: (_, g) => {
-          const next = swipeTarget(indexRef.current, TABS.length, g.dx, g.vx);
-          if (next !== indexRef.current) {
-            shift.setValue(g.dx < 0 ? 24 : -24);
-            router.replace(TABS[next]!.href as never);
-          }
-          Animated.spring(shift, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
-        },
-        onPanResponderTerminate: () => Animated.spring(shift, { toValue: 0, useNativeDriver: true }).start(),
-      }),
-    [router, shift],
-  );
+  const widthRef = useRef(width);
+  widthRef.current = width;
+  const pan = useMemo(() => {
+    // iOS's standard ease (no overshoot, no bounce).
+    const ease = Easing.bezier(0.25, 0.1, 0.25, 1);
+    const slide = (to: number, duration: number, done?: () => void) =>
+      Animated.timing(shift, { toValue: to, duration, easing: ease, useNativeDriver: true }).start(({ finished }) => finished && done?.());
+    return PanResponder.create({
+      // Capture phase: tappable rows would otherwise keep the touch and swallow the swipe.
+      onMoveShouldSetPanResponderCapture: (_, g) => !swipeGuard.inside && isSideways(g.dx, g.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => {
+        const i = indexRef.current;
+        const blocked = (g.dx > 0 && i === 0) || (g.dx < 0 && i === TABS.length - 1);
+        // The page follows the finger 1:1; past the first or last tab it only gives a little.
+        shift.setValue(blocked ? g.dx * 0.12 : g.dx);
+      },
+      onPanResponderRelease: (_, g) => {
+        const w = widthRef.current;
+        const next = swipeTarget(indexRef.current, TABS.length, g.dx, g.vx);
+        if (next === indexRef.current) return slide(0, 220);
+        const out = g.dx < 0 ? -w : w;
+        // Finish sliding this tab off, then bring the next one in from the opposite edge.
+        slide(out, Math.max(120, Math.round(200 * (1 - Math.abs(g.dx) / w))), () => {
+          shift.setValue(-out);
+          router.replace(TABS[next]!.href as never);
+          requestAnimationFrame(() => slide(0, 280));
+        });
+      },
+      onPanResponderTerminate: () => slide(0, 220),
+    });
+  }, [router, shift]);
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <Animated.View style={{ flex: 1, transform: [{ translateX: shift }] }} {...pan.panHandlers}>
+      <Animated.View style={{ flex: 1, overflow: 'hidden', transform: [{ translateX: shift }] }} {...pan.panHandlers}>
         <Slot />
       </Animated.View>
       <View
