@@ -25,6 +25,8 @@ interface SmsReaderNativeModule {
   scheduleReminder(id: string, atMillis: number, title: string, text: string): void;
   cancelReminder(id: string): void;
   setWatch(senders: string[], tracking: boolean): void;
+  readPdfText(uri: string, password: string): Promise<string>;
+  readImageText(uri: string): Promise<string>;
 }
 
 // requireOptionalNativeModule (unlike requireNativeModule) returns null instead of throwing when
@@ -134,4 +136,20 @@ export function scheduleReminder(id: string, at: string, title: string, text: st
 
 export function cancelReminder(id: string): void {
   native?.cancelReminder(id);
+}
+
+/** True when this build can read PDFs and photos on the phone. */
+export const canReadDocs = (): boolean => native !== null;
+
+/** All text in a PDF, opened with its password. Rejects with an error whose code is BAD_PASSWORD
+ *  when the password is wrong. */
+export async function readPdfText(uri: string, password: string): Promise<string> {
+  if (!native) throw new Error('Reading PDFs needs the Android app');
+  return native.readPdfText(uri, password);
+}
+
+/** The text in a photo, one row per line, read on the phone. */
+export async function readImageText(uri: string): Promise<string> {
+  if (!native) throw new Error('Scanning bills needs the Android app');
+  return native.readImageText(uri);
 }

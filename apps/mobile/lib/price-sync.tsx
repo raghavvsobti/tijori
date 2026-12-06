@@ -6,6 +6,7 @@ import { nowLocal } from './clock';
 import { STOCKS_KEY, type Stock } from './investments';
 import { readJson, writeJson } from './persisted';
 import { refreshPrices, type Fetcher } from './prices';
+import { dailyInvestSync } from './invest-sync';
 import { ASSETS_KEY, isMetal, type OtherAsset } from './assets';
 import { METAL_RATES_KEY, fetchMetalRates, metalValueMinor, type MetalRates } from './metals';
 import type { CurrencyCode } from '@tijori/core';
@@ -84,6 +85,7 @@ export function PriceSync() {
     const run = () => {
       void syncPrices(settings);
       void syncMetals(settings, list);
+      void dailyInvestSync(settings).then(() => syncPrices(settings, true));
     };
     run();
     const sub = AppState.addEventListener('change', (s) => {

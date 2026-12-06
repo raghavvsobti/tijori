@@ -49,3 +49,20 @@ export function removeAttachment(a: Attachment): void {
     // already gone
   }
 }
+
+/** One bill photo, from the camera or the gallery, copied into Tijori's folder. Null if cancelled. */
+export async function takeBillPhoto(from: 'camera' | 'gallery'): Promise<Attachment | null> {
+  if (Platform.OS === 'web') return null;
+  if (from === 'camera') {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) throw new Error('Camera access is off. Turn it on for Tijori in Android settings.');
+  }
+  const opts = { mediaTypes: ['images'] as ImagePicker.MediaType[], quality: 0.8 };
+  const r = from === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+  if (r.canceled || !r.assets[0]) return null;
+  return keep(r.assets[0].uri, r.assets[0].fileName ?? 'bill.jpg');
+}
+
+/** Bill photos by entry id. */
+export const RECEIPTS_KEY = 'receipts';
+export type Receipts = Record<string, Attachment>;

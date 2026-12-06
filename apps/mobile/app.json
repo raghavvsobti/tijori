@@ -30,7 +30,14 @@
     },
     "plugins": [
       "expo-router",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Tijori uses the camera to read the total on your bills.",
+          "photosPermission": "Tijori opens photos you pick, like bills and property pictures."
+        }
+      ]
     ]
   }
 }

@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, Text, TextInput, View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { readPdfText } from '../modules/sms-reader';
 import { useRouter } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
 import { auditStatement, formatMoney, type AuditResult, type StatementLine } from '@tijori/core';
@@ -25,6 +27,23 @@ export default function Statements() {
   const [added, setAdded] = useState<string[]>([]);
   const [history, setHistory] = usePersisted<AuditRecord[]>(settings, AUDITS_KEY, []);
   const account = accounts.find((a) => a.id === accountId);
+  const [pdfPassword, setPdfPassword] = useState('');
+  const [pdfNote, setPdfNote] = useState('');
+
+  const pickPdf = async () => {
+    setPdfNote('');
+    const r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    if (r.canceled || !r.assets?.[0]) return;
+    try {
+      setPdfNote('Reading…');
+      const t = await readPdfText(r.assets[0].uri, pdfPassword.trim());
+      setText(t);
+      setPdfNote('PDF read. Tap Check against Tijori.');
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      setPdfNote(code === 'BAD_PASSWORD' ? 'This PDF needs a password. Type it above and pick again.' : e instanceof Error ? e.message : String(e));
+    }
+  };
   const close = () => (router.canGoBack() ? router.back() : router.replace('/settings'));
 
   const run = () => {
@@ -53,6 +72,28 @@ export default function Statements() {
           <Row key={a.id} icon="bank" iconTone="blue" title={accountLabel(a)} meta={a.currency} trailing={a.id === accountId ? <Text style={{ color: p.accent, fontWeight: '600' }}>Selected</Text> : undefined} onPress={() => setAccountId(a.id)} last={i === banks.length - 1} />
         ))}
       </Card>
+
+      {Platform.OS !== 'web' ? (
+        <>
+          <GroupLabel>Statement PDF</GroupLabel>
+          <Card>
+            <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Text style={{ fontSize: 17, color: p.text, width: 100 }}>Password</Text>
+              <TextInput
+                value={pdfPassword}
+                onChangeText={setPdfPassword}
+                placeholder="If the PDF has one"
+                placeholderTextColor={p.chev}
+                secureTextEntry
+                autoCapitalize="none"
+                style={{ ...noOutline, flex: 1, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
+              />
+            </View>
+          </Card>
+          <PrimaryButton testID="statements.pdf" label="Pick statement PDF" tone="plain" onPress={() => void pickPdf()} />
+          {pdfNote ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>{pdfNote}</Text> : null}
+        </>
+      ) : null}
 
       <GroupLabel>Statement rows</GroupLabel>
       <Card style={{ padding: 12 }}>

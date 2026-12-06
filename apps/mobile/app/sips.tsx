@@ -68,7 +68,7 @@ export default function Sips() {
                       icon="insights"
                       iconTone="green"
                       title={s.name}
-                      meta={`${fmt(s.monthlyMinor, c)} on the ${s.day}${['th', 'st', 'nd', 'rd'][s.day % 10 > 3 || [11, 12, 13].includes(s.day) ? 0 : s.day % 10]}${s.platform ? ` · ${s.platform}` : ''}`}
+                      meta={s.monthlyMinor > 0 ? `${fmt(s.monthlyMinor, c)} on the ${s.day}${['th', 'st', 'nd', 'rd'][s.day % 10 > 3 || [11, 12, 13].includes(s.day) ? 0 : s.day % 10]}${s.platform ? ` · ${s.platform}` : ''}` : `${s.units ? `${s.units} units` : 'Lump sum'}${s.platform ? ` · ${s.platform}` : ''}`}
                       trailing={
                         <View style={{ alignItems: 'flex-end' }}>
                           <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>{fmt(v.value, c)}</Text>

@@ -34,7 +34,14 @@ export interface Sip {
   investedMinor: number;
   /** Latest value from the app or statement; empty until the user types it. */
   valueMinor?: number;
+  /** Funds from a CAS or a broker: the fund's ISIN and units, so the value follows the daily NAV. */
+  isin?: string;
+  units?: number;
+  source?: HoldingSource;
 }
+
+/** Where a holding came from. Manual ones the user typed; the rest each sync replaces. */
+export type HoldingSource = 'manual' | 'cas' | 'zerodha' | 'groww';
 
 export type Market = 'India' | 'US' | 'UAE';
 export const MARKET_CURRENCY: Record<Market, CurrencyCode> = { India: 'INR', US: 'USD', UAE: 'AED' };
@@ -49,6 +56,10 @@ export interface Stock {
   priceMinor: number;
   /** When priceMinor was last fetched (local YYYY-MM-DDTHH:mm); absent for a typed price. */
   priceAt?: string;
+  isin?: string;
+  /** Company name, when it came from a statement or a broker. */
+  name?: string;
+  source?: HoldingSource;
 }
 
 export function depositMaturity(d: Deposit): Maturity {
@@ -127,6 +138,7 @@ export function remindersFor(deposits: readonly Deposit[], sips: readonly Sip[],
     out.push({ id: `dep-${d.id}-day`, at: `${m.maturesOn}T09:00`, title: `${d.kind} ${verb} today`, text: `${what}: ${fmt(m.maturityValue.minor, d.currency)}. ${d.autoRenew ? 'Check the new rate.' : 'Decide where the money goes.'}` });
   }
   for (const s of sips) {
+    if (!(s.monthlyMinor > 0)) continue;
     const next = nextSipDate(s, today);
     out.push({ id: `sip-${s.id}`, at: `${addDays(next, -1)}T19:00`, title: `SIP tomorrow: ${s.name}`, text: `${fmt(s.monthlyMinor, s.currency)} goes out on ${next}. Keep the balance ready.` });
   }
@@ -150,6 +162,7 @@ export function upcomingInvestments(deposits: readonly Deposit[], sips: readonly
       items.push({ id: d.id, on: p.maturesOn, kind: 'deposit', title: `${d.bank} ${d.kind} ${d.autoRenew ? 'renews' : 'matures'}`, meta: p.daysLeft === 0 ? 'Today' : `In ${p.daysLeft} day${p.daysLeft === 1 ? '' : 's'} · ${p.maturesOn}` });
   }
   for (const s of sips) {
+    if (!(s.monthlyMinor > 0)) continue;
     const next = nextSipDate(s, today);
     const n = daysBetween(today, next);
     if (n <= 7) items.push({ id: s.id, on: next, kind: 'sip', title: `SIP · ${s.name}`, meta: n === 0 ? 'Today' : `In ${n} day${n === 1 ? '' : 's'} · ${next}` });

@@ -1,7 +1,9 @@
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
-import { Bar, Card, CircleButton, Empty, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
+import { Bar, Card, CircleButton, Empty, GroupLabel, NavLink, PrimaryButton, Row, Segmented, SheetScreen } from '../components/ui';
+import { depositBanks, principalOf, viewDeposits, type DepositSort } from '../lib/deposit-view';
 import { useAppState } from '../lib/app-state';
 import { todayIso } from '../lib/plans';
 import { CURRENCY_NAME } from '../lib/present';
@@ -17,8 +19,26 @@ export default function Deposits() {
   const [deposits] = usePersisted<Deposit[]>(settings, DEPOSITS_KEY, []);
   const today = todayIso();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/invest'));
+  const [bank, setBank] = useState<string | null>(null);
+  const [sort, setSort] = useState<DepositSort>('date');
+  const [reverse, setReverse] = useState(false);
+  const banks = depositBanks(deposits);
+  const shown = viewDeposits(deposits, bank && banks.includes(bank) ? bank : null, sort, reverse);
   const byCur = new Map<CurrencyCode, Deposit[]>();
-  for (const d of deposits) byCur.set(d.currency, [...(byCur.get(d.currency) ?? []), d]);
+  for (const d of shown) byCur.set(d.currency, [...(byCur.get(d.currency) ?? []), d]);
+  const pickSort = (k: DepositSort) => {
+    if (k === sort) setReverse(!reverse);
+    else {
+      setSort(k);
+      setReverse(false);
+    }
+  };
+  const arrow = (k: DepositSort) => (k === sort ? ((k === 'date') !== reverse ? ' ↑' : ' ↓') : '');
+  const chip = (label: string, on: boolean, onPress: () => void, testID: string) => (
+    <Pressable key={testID} testID={testID} onPress={onPress} style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 16, backgroundColor: on ? p.accent : p.card }}>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: on ? '#fff' : p.text }}>{label}</Text>
+    </Pressable>
+  );
   const fmt = (minor: number, c: CurrencyCode) => formatMoney(money(minor, c));
 
   return (
@@ -31,8 +51,25 @@ export default function Deposits() {
           </View>
         </Card>
       ) : (
-        [...byCur.entries()].map(([c, list]) => {
-          const principal = list.reduce((s, d) => s + (d.kind === 'FD' ? d.amountMinor : d.amountMinor * d.termMonths), 0);
+        <>
+          {banks.length > 1 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 2 }}>
+              {chip('All banks', bank === null, () => setBank(null), 'deposits.bank.all')}
+              {banks.map((b) => chip(b, bank === b, () => setBank(bank === b ? null : b), `deposits.bank.${b}`))}
+            </ScrollView>
+          ) : null}
+          <Segmented<DepositSort>
+            testID="deposits.sort"
+            options={[
+              { key: 'date', label: `Renew date${arrow('date')}` },
+              { key: 'amount', label: `Amount${arrow('amount')}` },
+              { key: 'rate', label: `Interest${arrow('rate')}` },
+            ]}
+            value={sort}
+            onChange={pickSort}
+          />
+        {[...byCur.entries()].map(([c, list]) => {
+          const principal = list.reduce((s, d) => s + principalOf(d), 0);
           const atMaturity = list.reduce((s, d) => s + depositMaturity(d).maturityValue.minor, 0);
           return (
             <View key={c} style={{ gap: 6 }}>
@@ -78,7 +115,8 @@ export default function Deposits() {
               </Card>
             </View>
           );
-        })
+        })}
+        </>
       )}
     </SheetScreen>
   );

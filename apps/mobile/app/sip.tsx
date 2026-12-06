@@ -32,11 +32,14 @@ export default function SipSheet() {
 
   const save = () => {
     if (!name.trim()) return setError('Add the fund name');
-    if (!(num(monthly) > 0)) return setError('Add the monthly amount');
+    if (num(monthly) < 0) return setError('Monthly amount is 0 or more');
     const d = Math.round(num(day));
     if (!(d >= 1 && d <= 28)) return setError('SIP date is a day from 1 to 28');
     if (!isDate(start)) return setError('Start date as YYYY-MM-DD');
     const sip: Sip = {
+      ...(ex?.isin ? { isin: ex.isin } : {}),
+      ...(ex?.units !== undefined ? { units: ex.units } : {}),
+      ...(ex?.source ? { source: ex.source } : {}),
       id: ex?.id ?? newId('sip'),
       name: name.trim(),
       currency,
