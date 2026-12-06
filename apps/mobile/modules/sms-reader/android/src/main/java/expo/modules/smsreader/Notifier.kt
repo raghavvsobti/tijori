@@ -34,7 +34,8 @@ object Notifier {
     val open = Intent(Intent.ACTION_VIEW, Uri.parse("tijori://prompt")).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val tap = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val n = NotificationCompat.Builder(context, CHANNEL)
-      .setSmallIcon(context.applicationInfo.icon)
+      .setSmallIcon(R.drawable.ic_tijori_notification)
+      .setColor(0xFF0A66D6.toInt())
       .setContentTitle(title)
       .setContentText(text)
       .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -44,8 +45,9 @@ object Notifier {
       .build()
     try {
       NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n)
-    } catch (_: SecurityException) {
-      // permission withdrawn between the check and the post
+    } catch (e: Exception) {
+      // never let an alert crash a receiver or the listener service
+      android.util.Log.w("Tijori", "alert failed", e)
     }
   }
 

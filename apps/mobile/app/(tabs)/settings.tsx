@@ -5,7 +5,7 @@ import { Card, GroupLabel, Screen, Segmented, SettingRow } from '../../component
 import { useAppState } from '../../lib/app-state';
 import { useTheme, type Appearance } from '../../lib/theme';
 import { upiAccount } from '../../lib/upi-link';
-import { canNotify, getPermissionStatus, requestNotifyPermission, requestPermission, type SmsPermissionStatus } from '../../modules/sms-reader';
+import { canNotify, getPermissionStatus, notify, requestNotifyPermission, requestPermission, type SmsPermissionStatus } from '../../modules/sms-reader';
 
 /** Android only: current READ_SMS/RECEIVE_SMS grant, tap to request it. After a denial, the only
  *  way back is the app's page in system settings. */
@@ -42,7 +42,12 @@ function AlertsRow() {
     if (on) return void Linking.openSettings();
     void requestNotifyPermission().then((granted) => (granted ? setOn(true) : Linking.openSettings()));
   }, [on]);
-  return <SettingRow testID="settings.alerts" icon="bell" iconTone="red" label="Transaction alerts" hint="A notification for each detected payment" value={on ? 'On' : 'Turn on'} onPress={onPress} />;
+  return (
+    <>
+      <SettingRow testID="settings.alerts" icon="bell" iconTone="red" label="Transaction alerts" hint="A notification for each detected payment" value={on ? 'On' : 'Turn on'} onPress={onPress} />
+      {on ? <SettingRow testID="settings.alerts.test" icon="check" iconTone="green" label="Send test alert" hint="Checks that alerts reach your phone" onPress={() => notify('AED 95.00 at ENOC 1042', 'Test alert from Tijori. Tap to open.')} /> : null}
+    </>
+  );
 }
 
 export default function Settings() {
