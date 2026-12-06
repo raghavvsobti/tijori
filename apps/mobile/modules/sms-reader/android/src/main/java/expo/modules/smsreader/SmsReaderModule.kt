@@ -59,6 +59,12 @@ class SmsReaderModule : Module() {
       else Permissions.askForPermissionsWithPermissionsManager(appContext.permissions, promise, Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    Function("scheduleReminder") { id: String, atMillis: Double, title: String, text: String ->
+      ReminderReceiver.schedule(reactContext(), id, atMillis.toLong(), title, text)
+    }
+
+    Function("cancelReminder") { id: String -> ReminderReceiver.cancel(reactContext(), id) }
+
     Function("notify") { title: String, text: String -> Notifier.show(reactContext(), title, text) }
 
     // Which senders are the user's banks and UPI apps, and whether tracking is on: what the

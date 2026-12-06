@@ -22,6 +22,8 @@ interface SmsReaderNativeModule {
   canNotify(): boolean;
   requestNotifyPermission(): Promise<{ status: string; granted: boolean }>;
   notify(title: string, text: string): void;
+  scheduleReminder(id: string, atMillis: number, title: string, text: string): void;
+  cancelReminder(id: string): void;
   setWatch(senders: string[], tracking: boolean): void;
 }
 
@@ -120,4 +122,16 @@ export function notify(title: string, text: string): void {
 /** Tells the background receivers which senders are the user's and whether tracking is on. */
 export function setWatch(senders: string[], tracking: boolean): void {
   native?.setWatch(senders, tracking);
+}
+
+/** Schedules a reminder notification at a local time (YYYY-MM-DDTHH:mm). Same id replaces it. */
+export function scheduleReminder(id: string, at: string, title: string, text: string): void {
+  const [d, t] = at.split('T');
+  const [y, m, day] = d!.split('-').map(Number);
+  const [hh, mm] = t!.split(':').map(Number);
+  native?.scheduleReminder(id, new Date(y!, m! - 1, day!, hh!, mm!).getTime(), title, text);
+}
+
+export function cancelReminder(id: string): void {
+  native?.cancelReminder(id);
 }

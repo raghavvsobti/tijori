@@ -41,3 +41,24 @@ export function fdMaturity(fd: FixedDeposit): Maturity {
 }
 
 export const daysToMaturity = (fd: FixedDeposit, today: IsoDate): number => daysBetween(today, addMonths(fd.startOn, fd.termMonths));
+
+export interface RecurringDeposit {
+  monthly: Money;
+  ratePct: number;
+  startOn: IsoDate;
+  termMonths: number;
+  type: DepositType;
+}
+
+/** Indian banks' RD formula: each monthly instalment compounds quarterly for the months it stays
+ *  in. The first instalment stays the whole term, the last stays one month. */
+export function rdMaturity(rd: RecurringDeposit): Maturity {
+  const c = rd.monthly.currency;
+  let value = 0;
+  for (let k = rd.termMonths; k >= 1; k--) value += rd.monthly.minor * (1 + rd.ratePct / 400) ** ((4 * k) / 12);
+  const total = Math.round(value);
+  const paid = rd.monthly.minor * rd.termMonths;
+  const interest = total - paid;
+  const tds = Math.round((interest * TDS_PCT[rd.type]) / 100);
+  return { maturesOn: addMonths(rd.startOn, rd.termMonths), maturityValue: money(total, c), interest: money(interest, c), tds: money(tds, c), netReturn: money(interest - tds, c) };
+}

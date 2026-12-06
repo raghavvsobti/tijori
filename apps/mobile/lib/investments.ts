@@ -1,0 +1,154 @@
+import { addDays, addMonths, daysBetween, fdMaturity, holdingValue, money, rdMaturity, type CurrencyCode, type DepositType, type IsoDate, type Maturity, type Money } from '@tijori/core';
+
+export const DEPOSITS_KEY = 'deposits';
+export const SIPS_KEY = 'sips';
+export const STOCKS_KEY = 'stocks';
+
+export interface Deposit {
+  id: string;
+  bank: string;
+  kind: 'FD' | 'RD';
+  type: DepositType;
+  currency: CurrencyCode;
+  /** FD: the amount put in. RD: the monthly instalment. */
+  amountMinor: number;
+  ratePct: number;
+  startOn: IsoDate;
+  termMonths: number;
+  autoRenew: boolean;
+  /** Days before maturity to send a reminder. */
+  remindDays: number;
+}
+
+export interface Sip {
+  id: string;
+  name: string;
+  platform?: string;
+  currency: CurrencyCode;
+  monthlyMinor: number;
+  /** Day of the month the instalment goes out (1 to 28). */
+  day: number;
+  startOn: IsoDate;
+  investedMinor: number;
+  /** Latest value from the app or statement; empty until the user types it. */
+  valueMinor?: number;
+}
+
+export type Market = 'India' | 'US' | 'UAE';
+export const MARKET_CURRENCY: Record<Market, CurrencyCode> = { India: 'INR', US: 'USD', UAE: 'AED' };
+
+export interface Stock {
+  id: string;
+  symbol: string;
+  market: Market;
+  units: number;
+  investedMinor: number;
+  /** Last price the user entered, per share. */
+  priceMinor: number;
+}
+
+export function depositMaturity(d: Deposit): Maturity {
+  return d.kind === 'RD'
+    ? rdMaturity({ monthly: money(d.amountMinor, d.currency), ratePct: d.ratePct, startOn: d.startOn, termMonths: d.termMonths, type: d.type })
+    : fdMaturity({ principal: money(d.amountMinor, d.currency), ratePct: d.ratePct, compoundingPerYear: 4, startOn: d.startOn, termMonths: d.termMonths, type: d.type });
+}
+
+/** What the deposit holds today: FD principal, or RD instalments paid so far. */
+export function depositHeld(d: Deposit, today: IsoDate): number {
+  if (d.kind === 'FD') return d.amountMinor;
+  const months = Math.max(0, Math.min(d.termMonths, Math.floor(daysBetween(d.startOn, today) / 30.44) + 1));
+  return d.amountMinor * months;
+}
+
+export function depositProgress(d: Deposit, today: IsoDate): { pct: number; daysLeft: number; maturesOn: IsoDate } {
+  const maturesOn = addMonths(d.startOn, d.termMonths);
+  const total = Math.max(1, daysBetween(d.startOn, maturesOn));
+  const done = Math.min(total, Math.max(0, daysBetween(d.startOn, today)));
+  return { pct: Math.round((done / total) * 100), daysLeft: daysBetween(today, maturesOn), maturesOn };
+}
+
+export function sipValue(s: Sip): { value: number; gain: number; gainPct: number } {
+  const value = s.valueMinor ?? s.investedMinor;
+  const gain = value - s.investedMinor;
+  return { value, gain, gainPct: s.investedMinor ? (gain / s.investedMinor) * 100 : 0 };
+}
+
+/** Next instalment date on or after today. */
+export function nextSipDate(s: Sip, today: IsoDate): IsoDate {
+  const ym = today.slice(0, 8);
+  const day = String(Math.min(28, Math.max(1, s.day))).padStart(2, '0');
+  const thisMonth = `${ym}${day}`;
+  const first = thisMonth >= today ? thisMonth : addMonths(thisMonth, 1);
+  return first < s.startOn ? s.startOn : first;
+}
+
+export function stockValue(s: Stock): { value: Money; gain: Money; gainPct: number } {
+  return holdingValue({ units: s.units, invested: money(s.investedMinor, MARKET_CURRENCY[s.market]) }, money(s.priceMinor, MARKET_CURRENCY[s.market]));
+}
+
+/** Everything invested, per currency: deposits held today, SIP values, stock values. */
+export function investedByCurrency(deposits: readonly Deposit[], sips: readonly Sip[], stocks: readonly Stock[], today: IsoDate): Record<string, number> {
+  const out: Record<string, number> = {};
+  const add = (c: string, m: number) => void (out[c] = (out[c] ?? 0) + m);
+  deposits.filter((d) => depositProgress(d, today).daysLeft >= 0 || d.autoRenew).forEach((d) => add(d.currency, depositHeld(d, today)));
+  sips.forEach((s) => add(s.currency, sipValue(s).value));
+  stocks.forEach((s) => add(MARKET_CURRENCY[s.market], stockValue(s).value.minor));
+  return out;
+}
+
+export interface Reminder {
+  id: string;
+  /** Local date and time, YYYY-MM-DDTHH:mm. */
+  at: string;
+  title: string;
+  text: string;
+}
+
+const fmt = (minor: number, c: CurrencyCode) => {
+  const m = money(minor, c);
+  return `${c} ${(m.minor / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+};
+
+/** Reminders to schedule on the phone: each deposit some days before maturity and on the day,
+ *  each SIP the day before its next instalment. Only future ones. */
+export function remindersFor(deposits: readonly Deposit[], sips: readonly Sip[], now: string): Reminder[] {
+  const today = now.slice(0, 10);
+  const out: Reminder[] = [];
+  for (const d of deposits) {
+    const m = depositMaturity(d);
+    const what = `${d.bank} ${d.kind} of ${fmt(d.amountMinor, d.currency)}${d.kind === 'RD' ? '/month' : ''}`;
+    const verb = d.autoRenew ? 'renews' : 'matures';
+    if (d.remindDays > 0)
+      out.push({ id: `dep-${d.id}-early`, at: `${addDays(m.maturesOn, -d.remindDays)}T09:00`, title: `${d.kind} ${verb} in ${d.remindDays} day${d.remindDays === 1 ? '' : 's'}`, text: `${what} ${verb} on ${m.maturesOn}. ${fmt(m.maturityValue.minor, d.currency)} at maturity.` });
+    out.push({ id: `dep-${d.id}-day`, at: `${m.maturesOn}T09:00`, title: `${d.kind} ${verb} today`, text: `${what}: ${fmt(m.maturityValue.minor, d.currency)}. ${d.autoRenew ? 'Check the new rate.' : 'Decide where the money goes.'}` });
+  }
+  for (const s of sips) {
+    const next = nextSipDate(s, today);
+    out.push({ id: `sip-${s.id}`, at: `${addDays(next, -1)}T19:00`, title: `SIP tomorrow: ${s.name}`, text: `${fmt(s.monthlyMinor, s.currency)} goes out on ${next}. Keep the balance ready.` });
+  }
+  return out.filter((r) => r.at > now).sort((a, b) => a.at.localeCompare(b.at));
+}
+
+export interface UpcomingItem {
+  id: string;
+  on: IsoDate;
+  title: string;
+  meta: string;
+  kind: 'deposit' | 'sip';
+}
+
+/** For Home: deposits maturing within 30 days, SIPs going out within 7. */
+export function upcomingInvestments(deposits: readonly Deposit[], sips: readonly Sip[], today: IsoDate): UpcomingItem[] {
+  const items: UpcomingItem[] = [];
+  for (const d of deposits) {
+    const p = depositProgress(d, today);
+    if (p.daysLeft >= 0 && p.daysLeft <= 30)
+      items.push({ id: d.id, on: p.maturesOn, kind: 'deposit', title: `${d.bank} ${d.kind} ${d.autoRenew ? 'renews' : 'matures'}`, meta: p.daysLeft === 0 ? 'Today' : `In ${p.daysLeft} day${p.daysLeft === 1 ? '' : 's'} · ${p.maturesOn}` });
+  }
+  for (const s of sips) {
+    const next = nextSipDate(s, today);
+    const n = daysBetween(today, next);
+    if (n <= 7) items.push({ id: s.id, on: next, kind: 'sip', title: `SIP · ${s.name}`, meta: n === 0 ? 'Today' : `In ${n} day${n === 1 ? '' : 's'} · ${next}` });
+  }
+  return items.sort((a, b) => a.on.localeCompare(b.on));
+}
