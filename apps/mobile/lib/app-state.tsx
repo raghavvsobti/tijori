@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import {
   BANK_PROFILES,
   DEFAULT_CATEGORIES,
-  profilesFor,
   balanceOf,
   checkBalance,
   money,
@@ -17,6 +16,9 @@ import { openStorage } from './store-factory';
 import { newId } from './ids';
 import { balanceAsOf, nowLocal } from './clock';
 import { anchorAfter, keepBalance } from './backdate';
+import { BANK_CONFIG_KEY, accountForSender, applyFdMessage, configFor, fdMessageFor, profilesWithTemplates, type BankConfigs } from './bank-config';
+import { DEPOSITS_KEY, type Deposit } from './investments';
+import { readJson, writeJson } from './persisted';
 
 const SIGNED_IN = 'signedIn';
 const ONBOARDED = 'onboarded';
@@ -25,6 +27,8 @@ export interface InjectResult {
   outcome: ReturnType<typeof processMessage>;
   /** The new detected transaction, when the outcome is 'candidate'. */
   candidate?: Candidate;
+  /** Something else worth an alert, such as a deposit added from a bank message. */
+  notice?: { title: string; text: string };
 }
 
 export interface CustomBank {
@@ -161,11 +165,25 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     [storage],
   );
 
-  const runThroughPipeline = useCallback((sender: string, body: string, at: string) => {
-    const raw = { id: newId('raw'), sender, body, receivedAt: at };
-    // Built-in bank profiles plus a general one for every bank the user added themselves.
-    return processMessage(raw, { store: storage.store, trackingOn: true, newId, profiles: profilesFor(storage.store.accounts()) });
-  }, [storage]);
+  const runThroughPipeline = useCallback(
+    (sender: string, body: string, at: string): InjectResult => {
+      const accounts = storage.store.accounts();
+      const configs = readJson<BankConfigs>(storage.settings, BANK_CONFIG_KEY, {});
+      // FD messages (bookings, renewals, maturities) update Fixed deposits instead of becoming spends.
+      const account = accountForSender(accounts, sender);
+      const fd = account ? fdMessageFor(account, configFor(configs, account), body) : null;
+      if (account && fd) {
+        const r = applyFdMessage(readJson<Deposit[]>(storage.settings, DEPOSITS_KEY, []), fd, account, at, newId);
+        writeJson(storage.settings, DEPOSITS_KEY, r.deposits);
+        if (r.entry) storage.store.saveEntry(r.entry);
+        return { outcome: 'saved', notice: { title: r.title, text: r.text } };
+      }
+      const raw = { id: newId('raw'), sender, body, receivedAt: at };
+      // Built-in bank profiles, a general one for every bank the user added, and messages they taught Tijori.
+      return { outcome: processMessage(raw, { store: storage.store, trackingOn: true, newId, profiles: profilesWithTemplates(accounts, configs) }) };
+    },
+    [storage],
+  );
 
   const injectSms = useCallback(
     (sender: string, body: string, at: string): InjectResult => {
@@ -175,10 +193,10 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
         return { outcome: 'skipped' };
       }
       const before = new Set(storage.store.candidates().map((c) => c.id));
-      const outcome = runThroughPipeline(sender, body, at);
-      const candidate = outcome === 'candidate' ? storage.store.candidates().find((c) => !before.has(c.id)) : undefined;
+      const result = runThroughPipeline(sender, body, at);
+      const candidate = result.outcome === 'candidate' ? storage.store.candidates().find((c) => !before.has(c.id)) : undefined;
       bump();
-      return candidate ? { outcome, candidate } : { outcome };
+      return candidate ? { ...result, candidate } : result;
     },
     [trackingOn, bump, runThroughPipeline, storage],
   );

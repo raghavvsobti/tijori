@@ -18,6 +18,8 @@ export interface Deposit {
   autoRenew: boolean;
   /** Days before maturity to send a reminder. */
   remindDays: number;
+  /** Last 4 digits of the deposit number, when it came from a bank message. */
+  ref?: string;
 }
 
 export interface Sip {

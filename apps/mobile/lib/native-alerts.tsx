@@ -8,7 +8,9 @@ import { canNotify, notify, requestNotifyPermission, setWatch } from '../modules
 /** Alerts for every detected transaction the running app captures, foreground or background.
  *  (With the app closed, the native receivers alert on their own.) */
 export function alertIfAway(result: InjectResult): void {
-  if (Platform.OS !== 'android' || !result.candidate) return;
+  if (Platform.OS !== 'android') return;
+  if (result.notice) return notify(result.notice.title, result.notice.text);
+  if (!result.candidate) return;
   const { title, text } = alertFor(result.candidate);
   notify(title, text);
 }
