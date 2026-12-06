@@ -5,6 +5,7 @@ import { AppStateProvider, useAppState } from '../lib/app-state';
 import { ThemeProvider, useTheme } from '../lib/theme';
 import { isTestMode } from '../lib/test-mode';
 import { NativeSmsInbox } from '../lib/native-sms-inbox';
+import { NativeUpiInbox } from '../lib/native-upi-inbox';
 
 // Loaded only in test builds, so a release bundle never contains the harness or its seed data.
 const TestHarness: (() => null) | null = isTestMode() ? (require('../lib/test-harness') as { TestHarness: () => null }).TestHarness : null;
@@ -14,6 +15,7 @@ export default function RootLayout() {
     <AppStateProvider>
       {TestHarness ? <TestHarness /> : null}
       <NativeSmsInbox />
+      <NativeUpiInbox />
       <Themed>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />

@@ -18,3 +18,10 @@ export interface NativeSmsMessage {
   body: string;
   receivedAtMillis: number;
 }
+
+/** A payment notification from a UPI app, as the native listener reports it. */
+export interface NativeUpiNotification {
+  packageName: string;
+  body: string;
+  receivedAtMillis: number;
+}

@@ -4,6 +4,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { money } from '@tijori/core';
+import { profilesFor } from '@tijori/core';
 import { SMS, aRawMessage, anAccount, anEntry } from '@tijori/test-kit';
 import { MemoryStore } from './memory-store';
 import { processMessage, type CaptureContext } from './pipeline';
@@ -89,5 +90,16 @@ describe('capture pipeline', () => {
     const outcome = processMessage(aRawMessage({ sender: 'VM-HDFCBK-S', body }), { store: s, trackingOn: true, newId: (p) => `${p}_1` });
     expect(outcome).toBe('candidate');
     expect(s.candidates()[0]?.money).toEqual(money(-45000, 'INR'));
+  });
+
+  it('counts a UPI app notification and the bank SMS for the same payment once', () => {
+    const sbi = anAccount({ id: 'sbi', currency: 'INR', institution: 'SBI', smsSenders: ['SBIINB', 'GPAY'] });
+    const s = new MemoryStore([sbi], [], [], []);
+    const ctx = { store: s, trackingOn: true, newId: (p: string) => `${p}_${Math.random().toString(36).slice(2)}`, profiles: profilesFor([sbi]) };
+    expect(processMessage(aRawMessage({ id: 'n1', sender: 'GPAY', body: 'PUSHKAR SHARMA paid you ₹501.00', receivedAt: '2026-12-06T15:20' }), ctx)).toBe('candidate');
+    expect(processMessage(aRawMessage({ id: 's1', sender: 'VM-SBIINB-S', body: 'Your A/c XX1234 is credited with Rs 501.00 on 06-12-26 by UPI', receivedAt: '2026-12-06T15:21' }), ctx)).toBe('skipped');
+    expect(s.candidates()).toHaveLength(1);
+    // the same amount again, much later, is a new payment
+    expect(processMessage(aRawMessage({ id: 's2', sender: 'VM-SBIINB-S', body: 'Your A/c XX1234 is credited with Rs 501.00 on 06-12-26 by UPI ref 2', receivedAt: '2026-12-06T18:00' }), ctx)).toBe('candidate');
   });
 });

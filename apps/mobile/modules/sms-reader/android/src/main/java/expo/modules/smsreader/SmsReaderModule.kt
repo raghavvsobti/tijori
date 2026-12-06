@@ -2,6 +2,8 @@ package expo.modules.smsreader
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
@@ -32,7 +34,19 @@ class SmsReaderModule : Module() {
 
     // Fires once per native-reported SMS, backlog and live alike is NOT funneled through here —
     // only new, post-registration messages are; the backlog is read once via scanInbox() instead.
-    Events("onSmsReceived")
+    Events("onSmsReceived", "onUpiNotification")
+
+    // UPI app notifications (Google Pay, PhonePe, Paytm, BHIM). Needs Notification access, which
+    // only the user can turn on, in system settings.
+    Function("isNotificationAccessGranted") { UpiNotificationListener.isEnabled(reactContext()) }
+
+    Function("openNotificationAccessSettings") {
+      val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      reactContext().startActivity(intent)
+    }
+
+    // Notifications that came while the app was closed, oldest first. Clears the queue.
+    Function("drainUpiNotifications") { UpiNotificationListener.drain(reactContext()) }
 
     AsyncFunction("getPermissionStatus") { promise: expo.modules.kotlin.Promise ->
       promise.resolve(if (hasPermission()) "granted" else "undetermined")
@@ -57,9 +71,11 @@ class SmsReaderModule : Module() {
         }
         receiverRegistered = true
       }
+      UpiNotificationListener.onNotification = { n -> sendEvent("onUpiNotification", n) }
     }
 
     OnStopObserving {
+      UpiNotificationListener.onNotification = null
       if (receiverRegistered) {
         SmsReceiver.unregister(reactContext())
         receiverRegistered = false
@@ -67,6 +83,7 @@ class SmsReaderModule : Module() {
     }
 
     OnDestroy {
+      UpiNotificationListener.onNotification = null
       if (receiverRegistered) {
         SmsReceiver.unregister(reactContext())
         receiverRegistered = false

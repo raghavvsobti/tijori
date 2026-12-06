@@ -1,0 +1,71 @@
+import { useEffect, useState } from 'react';
+import { AppState, Platform, Text } from 'react-native';
+import { useRouter } from 'expo-router';
+import { UPI_APPS } from '@tijori/core';
+import { Card, GroupLabel, Icon, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
+import { useAppState } from '../lib/app-state';
+import { accountLabel } from '../lib/present';
+import { linkUpi, upiAccount } from '../lib/upi-link';
+import { useTheme } from '../lib/theme';
+import { isNotificationAccessGranted, openNotificationAccessSettings } from '../modules/sms-reader';
+
+/** Google Pay, PhonePe, Paytm and BHIM: turn on notification access, pick the account they pay from. */
+export default function Upi() {
+  const router = useRouter();
+  const { p } = useTheme();
+  const { accounts, saveAccount } = useAppState();
+  const [granted, setGranted] = useState(isNotificationAccessGranted());
+  const linked = upiAccount(accounts);
+  const banks = accounts.filter((a) => a.kind !== 'cash');
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/settings'));
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setGranted(isNotificationAccessGranted());
+    });
+    return () => sub.remove();
+  }, []);
+
+  const link = (id: string | null) => linkUpi(accounts, id).forEach(saveAccount);
+
+  return (
+    <SheetScreen testID="upi.screen" title="UPI apps" left={<NavLink label="Close" onPress={close} />}>
+      <Text style={{ marginHorizontal: 4, fontSize: 15, lineHeight: 21, color: p.sub2 }}>
+        Tijori reads payment notifications from {UPI_APPS.map((a) => a.app).join(', ')}. Only these apps. If your bank also sends an SMS for the same payment, Tijori counts it once.
+      </Text>
+
+      <GroupLabel>Step 1 · Notification access</GroupLabel>
+      <Card>
+        <Row
+          testID="upi.access"
+          icon={granted ? 'check' : 'bell'}
+          iconTone={granted ? 'green' : 'orange'}
+          title={granted ? 'Allowed' : 'Not allowed yet'}
+          meta={granted ? 'Tijori sees UPI payment notifications' : 'Tap, find Tijori in the list, turn it on'}
+          chevron={!granted}
+          {...(granted ? {} : { onPress: openNotificationAccessSettings })}
+          last
+        />
+      </Card>
+      {Platform.OS !== 'android' ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Only Android lets apps read notifications.</Text> : null}
+
+      <GroupLabel>Step 2 · UPI pays from</GroupLabel>
+      <Card>
+        {banks.map((a, i) => (
+          <Row
+            key={a.id}
+            testID={`upi.account.${a.institution}`}
+            icon="bank"
+            iconTone="blue"
+            title={accountLabel(a)}
+            meta={a.currency}
+            trailing={a.id === linked?.id ? <Icon name="check" size={18} color={p.accent} width={2.6} /> : undefined}
+            onPress={() => link(a.id)}
+            last={i === banks.length - 1}
+          />
+        ))}
+      </Card>
+      {linked ? <PrimaryButton tone="plain" label="Stop reading UPI apps" onPress={() => link(null)} /> : <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Pick the bank account linked to your UPI ID. Payments land there.</Text>}
+    </SheetScreen>
+  );
+}

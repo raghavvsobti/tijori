@@ -2,6 +2,7 @@ import type { CurrencyCode } from '../money/money';
 import type { Account } from '../ledger/types';
 import { BANK_PROFILES, type BankProfile, type SmsPattern } from './profiles';
 import { senderMatches } from './parse';
+import { UPI_PROFILES } from './upi';
 
 /** Reads the shapes most bank alerts share, for banks with no hand-written profile:
  *  "Rs 450.00 debited from A/c XX1234 ... to SWIGGY", "Purchase of AED 95.00 at ENOC with card
@@ -50,7 +51,8 @@ export function profilesFor(accounts: readonly Account[]): BankProfile[] {
   const known = BANK_PROFILES.map((p) => ({ ...p, patterns: [...p.patterns, ...GENERIC_PATTERNS] }));
   const extra = accounts
     .filter((a) => a.kind !== 'cash' && a.smsSenders.length > 0)
+    .filter((a) => !a.smsSenders.every((s) => UPI_PROFILES.some((u) => u.senders.includes(s))))
     .filter((a) => !known.some((p) => a.smsSenders.some((s) => p.senders.some((x) => senderMatches(x, s)))))
     .map((a) => genericProfile(a.institution, a.smsSenders, a.currency));
-  return [...known, ...extra];
+  return [...known, ...UPI_PROFILES, ...extra];
 }
