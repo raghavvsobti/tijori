@@ -12,6 +12,8 @@ import { todayIso } from '../../lib/plans';
 import { CURRENCY_NAME } from '../../lib/present';
 import { tone, useTheme } from '../../lib/theme';
 import { useNetWorth } from '../../lib/use-networth';
+import { DEFAULT_FX, FX_KEY, combine, rateFor, type FxConfig } from '../../lib/fx';
+import { METAL_RATES_KEY, type MetalRates } from '../../lib/metals';
 
 const HREF: Record<string, string> = {
   accounts: '/banks',
@@ -49,6 +51,9 @@ export default function NetWorth() {
   const { accounts, store, settings } = useAppState();
   const { currencies, byCurrency } = useNetWorth();
   const [history] = usePersisted<History>(settings, HISTORY_KEY, {});
+  const [fx] = usePersisted<FxConfig>(settings, FX_KEY, DEFAULT_FX);
+  const [live] = usePersisted<MetalRates | null>(settings, METAL_RATES_KEY, null);
+  const combined = combine(Object.fromEntries(currencies.map((x) => [x, byCurrency[x]?.total ?? 0])), fx, live);
   const [cur, setCur] = useState<CurrencyCode | null>(null);
   const c = cur && currencies.includes(cur) ? cur : (currencies[0] ?? 'INR');
   const b = byCurrency[c];
@@ -64,6 +69,28 @@ export default function NetWorth() {
 
   return (
     <Screen title="Net worth" actions={<CircleButton testID="wealth.add" icon="plus" label="Add investment" onPress={() => router.replace('/invest')} />}>
+      {currencies.length > 1 ? (
+        <Card testID="wealth.combined" style={{ padding: 16, gap: 4 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Total net worth · all currencies</Text>
+            <Text style={{ fontSize: 15, color: p.accent }} onPress={() => router.push('/fx')}>
+              Rates
+            </Text>
+          </View>
+          <Text testID="wealth.combined.value" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 34, fontWeight: '700', letterSpacing: -0.6, color: p.text, fontVariant: ['tabular-nums'] }}>
+            {formatMoney(money(combined.minor, fx.base))}
+          </Text>
+          <Text style={{ fontSize: 13, color: p.sub }}>
+            {currencies
+              .filter((x) => x !== fx.base)
+              .map((x) => {
+                const r = rateFor(fx, live, x);
+                return r ? `1 ${x} = ${r.rate.toFixed(r.rate < 1 ? 4 : 2)} ${fx.base}${r.typed ? '' : ' live'}` : `${x}: add a rate`;
+              })
+              .join(' · ')}
+          </Text>
+        </Card>
+      ) : null}
       {currencies.length > 1 ? <Segmented<CurrencyCode> options={currencies.map((x) => ({ key: x, label: x }))} value={c} onChange={setCur} /> : null}
 
       <Card style={{ padding: 16, gap: 4 }}>

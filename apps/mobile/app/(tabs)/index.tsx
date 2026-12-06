@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
-import { Bar, Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile } from '../../components/ui';
+import { Bar, Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile, Segmented } from '../../components/ui';
 import { BUDGETS_KEY, PEOPLE_KEY, usePersisted, type Budget, type Person } from '../../lib/persisted';
 import { budgetRows, budgetTotal, todayIso, upcoming } from '../../lib/plans';
 import { swipeGuard } from '../../lib/swipe';
@@ -26,6 +26,7 @@ export default function Home() {
   const [stocks] = usePersisted<Stock[]>(settings, STOCKS_KEY, []);
   void version;
   const [index, setIndex] = useState(0);
+  const [view, setView] = usePersisted<'networth' | 'balance'>(settings, 'homeView', 'networth');
   const now = new Date();
   const pending = trackingOn ? candidates : [];
   const { currencies, byCurrency } = useNetWorth();
@@ -59,6 +60,15 @@ export default function Home() {
 
       {currencies.length > 0 ? (
         <View style={{ gap: 8 }}>
+          <Segmented<'networth' | 'balance'>
+            testID="home.view"
+            options={[
+              { key: 'networth', label: 'Net worth' },
+              { key: 'balance', label: 'Total balance' },
+            ]}
+            value={view}
+            onChange={setView}
+          />
           <ScrollView
             horizontal
             pagingEnabled
@@ -75,18 +85,22 @@ export default function Home() {
               const held = accounts.filter((a) => a.currency === code);
               const budget = budgetTotal(budgetRows(budgets, entries, code, now));
               return (
-                <Pressable key={code} testID={`home.networth.${code}`} onPress={() => router.replace('/wealth')} style={{ width: cardWidth, backgroundColor: p.card, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 18, gap: 6 }}>
+                <Pressable key={code} testID={`home.networth.${code}`} onPress={() => (view === 'balance' ? router.push('/banks') : router.replace('/wealth'))} style={{ width: cardWidth, backgroundColor: p.card, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 18, gap: 6 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>{CURRENCY_NAME[code] ?? code} · Net worth</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
+                      {CURRENCY_NAME[code] ?? code} · {view === 'balance' ? 'Total balance' : 'Net worth'}
+                    </Text>
                     <Text style={{ fontSize: 13, fontWeight: '700', color: p.sub2 }}>{code}</Text>
                   </View>
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 36, fontWeight: '700', letterSpacing: -0.6, color: p.text, fontVariant: ['tabular-nums'] }}>
-                    {formatMoney(money(byCurrency[code]?.total ?? 0, code))}
+                  <Text testID={`home.${view}.${code}.value`} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 36, fontWeight: '700', letterSpacing: -0.6, color: p.text, fontVariant: ['tabular-nums'] }}>
+                    {formatMoney(money(view === 'balance' ? (netWorthByCurrency[code] ?? 0) : (byCurrency[code]?.total ?? 0), code))}
                   </Text>
                   <Text numberOfLines={1} style={{ fontSize: 13, color: p.sub }}>
-                    {(byCurrency[code]?.total ?? 0) !== (netWorthByCurrency[code] ?? 0)
-                      ? `Accounts ${formatMoney(money(netWorthByCurrency[code] ?? 0, code))} · Other ${formatMoney(money((byCurrency[code]?.total ?? 0) - (netWorthByCurrency[code] ?? 0), code))}`
-                      : `${held.length} account${held.length === 1 ? '' : 's'} · ${held.map((a) => (a.kind === 'cash' ? 'Cash' : a.institution)).join(' · ')}`}
+                    {view === 'balance'
+                      ? `${held.length} account${held.length === 1 ? '' : 's'} · Net worth ${formatMoney(money(byCurrency[code]?.total ?? 0, code))}`
+                      : (byCurrency[code]?.total ?? 0) !== (netWorthByCurrency[code] ?? 0)
+                        ? `Balance ${formatMoney(money(netWorthByCurrency[code] ?? 0, code))} · Other ${formatMoney(money((byCurrency[code]?.total ?? 0) - (netWorthByCurrency[code] ?? 0), code))}`
+                        : `${held.length} account${held.length === 1 ? '' : 's'} · ${held.map((a) => (a.kind === 'cash' ? 'Cash' : a.institution)).join(' · ')}`}
                   </Text>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                     <Text style={{ fontSize: 13, color: p.sub }}>Spent this month</Text>
