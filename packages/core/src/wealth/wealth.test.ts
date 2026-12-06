@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { money } from '../money/money';
-import { fdMaturity, daysToMaturity } from './fd';
+import { rdMaturity, fdMaturity, daysToMaturity } from './fd';
 import { holdingValue, buyPrice, xirr } from './invest';
 import { nextDue, reminderDate } from './bills';
 import { outstanding, isOverdue } from './iou';
@@ -117,5 +117,20 @@ describe('netWorth (per currency, never summed across)', () => {
 
   it('refuses a value in another currency', () => {
     expect(() => netWorth('AED', { bankAndCash: [money(1, 'USD')], deposits: [], holdings: [], cardDues: [] })).toThrow();
+  });
+});
+
+describe('rdMaturity', () => {
+  it('compounds each instalment quarterly for the months it stays in', () => {
+    // Rs 5,000 a month for 12 months at 7%: about Rs 62,330 at maturity (bank RD calculators agree within a rupee)
+    const m = rdMaturity({ monthly: money(500_000, 'INR'), ratePct: 7, startOn: '2026-01-05', termMonths: 12, type: 'Local' });
+    expect(Math.abs(m.maturityValue.minor - 6_233_000)).toBeLessThan(10_000);
+    expect(m.maturesOn).toBe('2027-01-05');
+    expect(m.interest.minor).toBe(m.maturityValue.minor - 6_000_000);
+    expect(m.tds.minor).toBe(Math.round(m.interest.minor * 0.1));
+  });
+
+  it('charges no TDS on NRE', () => {
+    expect(rdMaturity({ monthly: money(100_000, 'INR'), ratePct: 6, startOn: '2026-01-01', termMonths: 6, type: 'NRE' }).tds.minor).toBe(0);
   });
 });

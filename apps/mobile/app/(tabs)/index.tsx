@@ -6,6 +6,7 @@ import { Bar, Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTi
 import { BUDGETS_KEY, PEOPLE_KEY, usePersisted, type Budget, type Person } from '../../lib/persisted';
 import { budgetRows, budgetTotal, todayIso, upcoming } from '../../lib/plans';
 import { swipeGuard } from '../../lib/swipe';
+import { DEPOSITS_KEY, SIPS_KEY, STOCKS_KEY, investedByCurrency, upcomingInvestments, type Deposit, type Sip, type Stock } from '../../lib/investments';
 import { outstanding } from '@tijori/core';
 import { useAppState } from '../../lib/app-state';
 import { formatSigned } from '../../lib/format';
@@ -19,11 +20,15 @@ export default function Home() {
   const { netWorthByCurrency, candidates, trackingOn, accounts, store, categories, settings, version } = useAppState();
   const [budgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
   const [people] = usePersisted<Person[]>(settings, PEOPLE_KEY, []);
+  const [deposits] = usePersisted<Deposit[]>(settings, DEPOSITS_KEY, []);
+  const [sips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
+  const [stocks] = usePersisted<Stock[]>(settings, STOCKS_KEY, []);
   void version;
   const [index, setIndex] = useState(0);
   const now = new Date();
   const pending = trackingOn ? candidates : [];
-  const currencies = Object.keys(netWorthByCurrency) as CurrencyCode[];
+  const invested = investedByCurrency(deposits, sips, stocks, todayIso(now));
+  const currencies = [...new Set([...Object.keys(netWorthByCurrency), ...Object.keys(invested)])] as CurrencyCode[];
   const entries = store.entries();
   const spent = spentThisMonth(entries, now);
   const recent = entries
@@ -32,6 +37,7 @@ export default function Home() {
     .slice(0, 4);
   const todayKey = todayIso(now);
   const soon = upcoming(people, todayKey);
+  const soonInvest = upcomingInvestments(deposits, sips, todayKey);
   const cardWidth = Math.min(width, 520) - 32;
   const warn = tone(p, 'orange');
 
@@ -75,10 +81,12 @@ export default function Home() {
                     <Text style={{ fontSize: 13, fontWeight: '700', color: p.sub2 }}>{code}</Text>
                   </View>
                   <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 36, fontWeight: '700', letterSpacing: -0.6, color: p.text, fontVariant: ['tabular-nums'] }}>
-                    {formatMoney(money(netWorthByCurrency[code] ?? 0, code))}
+                    {formatMoney(money((netWorthByCurrency[code] ?? 0) + (invested[code] ?? 0), code))}
                   </Text>
                   <Text numberOfLines={1} style={{ fontSize: 13, color: p.sub }}>
-                    {held.length} account{held.length === 1 ? '' : 's'} · {held.map((a) => (a.kind === 'cash' ? 'Cash' : a.institution)).join(' · ')}
+                    {invested[code]
+                      ? `Accounts ${formatMoney(money(netWorthByCurrency[code] ?? 0, code))} · Invested ${formatMoney(money(invested[code]!, code))}`
+                      : `${held.length} account${held.length === 1 ? '' : 's'} · ${held.map((a) => (a.kind === 'cash' ? 'Cash' : a.institution)).join(' · ')}`}
                   </Text>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                     <Text style={{ fontSize: 13, color: p.sub }}>Spent this month</Text>
@@ -145,10 +153,22 @@ export default function Home() {
         )}
       </Card>
 
-      {soon.length > 0 ? (
+      {soon.length + soonInvest.length > 0 ? (
         <>
           <SectionHeader title="Upcoming" />
           <Card>
+            {soonInvest.map((u, i) => (
+              <Row
+                key={u.id}
+                icon={u.kind === 'deposit' ? 'bank' : 'insights'}
+                iconTone={u.kind === 'deposit' ? 'blue' : 'green'}
+                title={u.title}
+                meta={u.meta}
+                chevron
+                onPress={() => router.push(u.kind === 'deposit' ? '/deposits' : '/sips')}
+                last={i === soonInvest.length - 1 && soon.length === 0}
+              />
+            ))}
             {soon.map((x, i) => (
               <Row
                 key={x.id}
