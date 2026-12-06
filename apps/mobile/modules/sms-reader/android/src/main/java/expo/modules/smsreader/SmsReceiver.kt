@@ -21,6 +21,9 @@ import androidx.core.content.ContextCompat
 object SmsReceiver {
   private var receiver: BroadcastReceiver? = null
 
+  /** True while the running app listens; the manifest receiver then leaves the message to it. */
+  val isActive: Boolean get() = receiver != null
+
   fun register(context: Context, onMessage: (sender: String, body: String, receivedAtMillis: Long) -> Unit) {
     if (receiver != null) return
     val r = object : BroadcastReceiver() {

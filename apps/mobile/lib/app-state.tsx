@@ -22,6 +22,8 @@ const ONBOARDED = 'onboarded';
 
 export interface InjectResult {
   outcome: ReturnType<typeof processMessage>;
+  /** The new detected transaction, when the outcome is 'candidate'. */
+  candidate?: Candidate;
 }
 
 export interface CustomBank {
@@ -168,11 +170,13 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
         bump();
         return { outcome: 'skipped' };
       }
+      const before = new Set(storage.store.candidates().map((c) => c.id));
       const outcome = runThroughPipeline(sender, body, at);
+      const candidate = outcome === 'candidate' ? storage.store.candidates().find((c) => !before.has(c.id)) : undefined;
       bump();
-      return { outcome };
+      return candidate ? { outcome, candidate } : { outcome };
     },
-    [trackingOn, bump, runThroughPipeline],
+    [trackingOn, bump, runThroughPipeline, storage],
   );
 
   const setTracking = useCallback(

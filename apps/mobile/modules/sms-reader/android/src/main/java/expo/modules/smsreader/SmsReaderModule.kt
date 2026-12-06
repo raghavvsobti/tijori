@@ -6,6 +6,7 @@ import android.content.Intent
 import android.provider.Settings
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -44,6 +45,20 @@ class SmsReaderModule : Module() {
       val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       reactContext().startActivity(intent)
     }
+
+    // Transaction alerts.
+    Function("canNotify") { Notifier.canNotify(reactContext()) }
+
+    AsyncFunction("requestNotifyPermission") { promise: expo.modules.kotlin.Promise ->
+      if (Build.VERSION.SDK_INT < 33) promise.resolve(mapOf("status" to "granted", "granted" to true))
+      else Permissions.askForPermissionsWithPermissionsManager(appContext.permissions, promise, Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    Function("notify") { title: String, text: String -> Notifier.show(reactContext(), title, text) }
+
+    // Which senders are the user's banks and UPI apps, and whether tracking is on: what the
+    // background receivers check before alerting while the app is closed.
+    Function("setWatch") { senders: List<String>, tracking: Boolean -> Notifier.setWatch(reactContext(), senders, tracking) }
 
     // Notifications that came while the app was closed, oldest first. Clears the queue.
     Function("drainUpiNotifications") { UpiNotificationListener.drain(reactContext()) }

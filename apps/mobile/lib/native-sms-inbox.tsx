@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { addSmsReceivedListener, getPermissionStatus, scanInbox, type SmsMessage } from '../modules/sms-reader';
 import { useAppState } from './app-state';
 import { noteLiveMessage, scanBacklog } from './inbox-sync';
+import { alertIfAway } from './native-alerts';
 
 /**
  * Mounted once near the app root (app/_layout.tsx), Android only — iOS and web render nothing and
@@ -38,7 +39,7 @@ export function NativeSmsInbox() {
 
     const onMessage = (m: SmsMessage) => injectSms(m.sender, m.body, m.receivedAt);
     const onLive = (m: SmsMessage) => {
-      onMessage(m);
+      alertIfAway(onMessage(m));
       noteLiveMessage(settings, m, trackingRef.current);
     };
 

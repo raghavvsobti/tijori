@@ -20,7 +20,16 @@ class UpiNotificationListener : NotificationListenerService() {
     if (sbn.packageName !in UPI_PACKAGES) return
     val n = notificationText(sbn) ?: return
     val live = onNotification
-    if (live != null) live(n) else enqueue(applicationContext, n)
+    if (live != null) {
+      live(n)
+    } else {
+      enqueue(applicationContext, n)
+      val sender = SENDERS[sbn.packageName]
+      val body = n["body"] as String
+      if (sender != null && Notifier.isWatched(applicationContext, sender) && Notifier.looksLikePayment(body)) {
+        Notifier.show(applicationContext, "New UPI payment", Notifier.preview(body))
+      }
+    }
   }
 
   companion object {
@@ -29,6 +38,13 @@ class UpiNotificationListener : NotificationListenerService() {
       "com.phonepe.app",
       "net.one97.paytm",
       "in.org.npci.upiapp",
+    )
+    /** Same IDs as UPI_APPS in @tijori/core. */
+    private val SENDERS = mapOf(
+      "com.google.android.apps.nbu.paisa.user" to "GPAY",
+      "com.phonepe.app" to "PHONEPE",
+      "net.one97.paytm" to "PAYTM",
+      "in.org.npci.upiapp" to "BHIM",
     )
     private const val PREFS = "tijori_upi_queue"
     private const val KEY = "items"
