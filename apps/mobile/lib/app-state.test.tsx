@@ -205,4 +205,34 @@ describe('app-state', () => {
     expect(h.get().candidates).toHaveLength(0);
     expect(h.get().store.entries()).toHaveLength(before);
   });
+
+  describe('banks the user adds', () => {
+    const SBI_SMS = 'Rs.450.00 debited from A/c XX1234 on 27Nov26 to VPA swiggy@icici (UPI Ref 1234)';
+
+    it('setup accepts a custom bank and its SMS are read with the general profile', () => {
+      const h = setup();
+      h.act((a) => a.completeSetup({ currencies: ['INR'], banks: [], customBanks: [{ name: 'SBI', currency: 'INR', senders: ['SBIINB'] }], openingCashMinor: 0 }));
+      expect(h.get().accounts.map((a) => a.institution)).toEqual(['Cash wallet', 'SBI']);
+      let out!: InjectResult;
+      h.act((a) => {
+        out = a.injectSms('JD-SBIINB-S', SBI_SMS, '2026-11-27T14:05');
+      });
+      expect(out.outcome).toBe('candidate');
+      expect(h.get().candidates[0]?.money).toEqual({ minor: -45_000, currency: 'INR' });
+    });
+
+    it('adds, edits and removes an account after setup, and a persisted store keeps the change', () => {
+      const db = openNodeDb();
+      const h = setup(sqliteStorage(db));
+      h.act((a) => a.completeSetup({ currencies: ['AED'], banks: [], openingCashMinor: 0 }));
+      h.act((a) => a.saveAccount({ id: 'acc_adcb', profileId: 'me', currency: 'AED', kind: 'bank', institution: 'ADCB', smsSenders: ['ADCBAlert'] }));
+      h.act((a) => a.saveAccount({ id: 'acc_adcb', profileId: 'me', currency: 'AED', kind: 'card', institution: 'ADCB TouchPoints', last4: '4821', smsSenders: ['ADCBAlert'] }));
+      expect(h.get().accounts.find((a) => a.id === 'acc_adcb')).toMatchObject({ institution: 'ADCB TouchPoints', kind: 'card', last4: '4821' });
+      h.unmount();
+      const again = setup(sqliteStorage(db));
+      expect(again.get().accounts.map((a) => a.institution)).toContain('ADCB TouchPoints');
+      again.act((a) => a.removeAccount('acc_adcb'));
+      expect(again.get().accounts.map((a) => a.id)).not.toContain('acc_adcb');
+    });
+  });
 });

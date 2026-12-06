@@ -24,6 +24,15 @@ export class MemoryStore implements CaptureStore {
   recentMessages = () => this.messages;
   candidates = () => this.candidateList;
   events = () => this.eventList;
+  saveAccount = (a: Account) => {
+    const i = this.accts.findIndex((x) => x.id === a.id);
+    if (i >= 0) this.accts[i] = a;
+    else this.accts.push(a);
+  };
+  removeAccount = (id: string) => {
+    const i = this.accts.findIndex((x) => x.id === id);
+    if (i >= 0) this.accts.splice(i, 1);
+  };
   saveMessage = (m: RawMessage) => void this.messages.push(m);
   saveEntry = (e: Entry) => void this.saved.push(e);
   deleteEntry = (id: string) => {

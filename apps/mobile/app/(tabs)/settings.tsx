@@ -64,7 +64,7 @@ export default function Settings() {
       <Card>
         {Platform.OS === 'android' ? <SmsPermissionRow /> : null}
         {Platform.OS === 'ios' ? <SettingRow icon="sms" iconTone="green" label="SMS access" hint="iPhone does not allow SMS reading. Use Add expense." /> : null}
-        <SettingRow icon="bank" iconTone="teal" label="Currencies & banks" value={`${currencies}${banks ? ` · ${banks} bank${banks === 1 ? '' : 's'}` : ''}`} last />
+        <SettingRow testID="settings.banks" icon="bank" iconTone="teal" label="Banks & accounts" value={`${currencies}${banks ? ` · ${banks} bank${banks === 1 ? '' : 's'}` : ''}`} onPress={() => router.push('/banks')} last />
       </Card>
 
       <GroupLabel>Data & privacy</GroupLabel>

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import {
   BANK_PROFILES,
   DEFAULT_CATEGORIES,
+  profilesFor,
   balanceOf,
   checkBalance,
   money,
@@ -22,9 +23,17 @@ export interface InjectResult {
   outcome: ReturnType<typeof processMessage>;
 }
 
+export interface CustomBank {
+  name: string;
+  currency: CurrencyCode;
+  senders: string[];
+}
+
 export interface SetupInput {
   currencies: CurrencyCode[];
   banks: string[];
+  /** Banks Tijori has no built-in profile for, with the SMS sender names the user typed. */
+  customBanks?: CustomBank[];
   openingCashMinor: number;
 }
 
@@ -62,6 +71,10 @@ interface AppStateValue {
   /** Drops a detected message without saving it (not spending, or not mine). */
   ignoreCandidate: (candidateId: string) => void;
   addEntry: (entry: Entry) => void;
+  /** Adds a bank, card or wallet, or saves edits to one. */
+  saveAccount: (account: Account) => void;
+  /** Removes an account; its past entries stay in history. */
+  removeAccount: (accountId: string) => void;
   deleteEntry: (entryId: string) => void;
   undoDelete: () => void;
   canUndo: boolean;
@@ -109,7 +122,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
   }, [storage]);
 
   const completeSetup = useCallback(
-    ({ currencies, banks, openingCashMinor }: SetupInput) => {
+    ({ currencies, banks, customBanks = [], openingCashMinor }: SetupInput) => {
       const primary = currencies[0] ?? 'AED';
       const cash: Account = { id: newId('acc'), profileId: 'me', currency: primary, kind: 'cash', institution: 'Cash wallet', smsSenders: [] };
       const bankAccounts: Account[] = banks.map((institution) => {
@@ -124,7 +137,8 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
           smsSenders: profile ? [...profile.senders] : [institution],
         };
       });
-      const accounts = [cash, ...bankAccounts];
+      const custom: Account[] = customBanks.map((b) => ({ id: newId('acc'), profileId: 'me', currency: b.currency, kind: 'bank', institution: b.name, smsSenders: b.senders }));
+      const accounts = [cash, ...bankAccounts, ...custom];
       const entries: Entry[] = openingCashMinor
         ? [{ id: newId('ent'), accountId: cash.id, kind: 'opening', money: { minor: openingCashMinor, currency: cash.currency }, occurredAt: new Date().toISOString().slice(0, 16), source: 'manual' }]
         : [];
@@ -138,7 +152,8 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
 
   const runThroughPipeline = useCallback((sender: string, body: string, at: string) => {
     const raw = { id: newId('raw'), sender, body, receivedAt: at };
-    return processMessage(raw, { store: storage.store, trackingOn: true, newId });
+    // Built-in bank profiles plus a general one for every bank the user added themselves.
+    return processMessage(raw, { store: storage.store, trackingOn: true, newId, profiles: profilesFor(storage.store.accounts()) });
   }, [storage]);
 
   const injectSms = useCallback(
@@ -191,6 +206,22 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       if (alwaysUse && candidate.merchant) store.addRule(ruleFromChoice(candidate.merchant, categoryId, newId('rule')));
       store.removeCandidate(candidateId);
       setCatchup((prev) => (prev ? prev.filter((c) => c.id !== candidateId) : prev));
+      bump();
+    },
+    [bump, storage],
+  );
+
+  const saveAccount = useCallback(
+    (account: Account) => {
+      storage.store.saveAccount(account);
+      bump();
+    },
+    [bump, storage],
+  );
+
+  const removeAccount = useCallback(
+    (accountId: string) => {
+      storage.store.removeAccount(accountId);
       bump();
     },
     [bump, storage],
@@ -270,6 +301,8 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     injectSms,
     confirmCandidate,
     ignoreCandidate,
+    saveAccount,
+    removeAccount,
     addEntry,
     deleteEntry,
     undoDelete,

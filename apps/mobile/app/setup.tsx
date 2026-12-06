@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BANK_PROFILES, type CurrencyCode } from '@tijori/core';
 import { Card, GroupLabel, Icon, IconTile, PrimaryButton, noOutline } from '../components/ui';
-import { useAppState } from '../lib/app-state';
+import { useAppState, type CustomBank } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
 import { CURRENCY_NAME } from '../lib/present';
 import { useTheme, type IconName, type Tone } from '../lib/theme';
@@ -26,19 +26,20 @@ export default function Setup() {
   const [step, setStep] = useState(0);
   const [currencies, setCurrencies] = useState<CurrencyCode[]>([]);
   const [banks, setBanks] = useState<string[]>([]);
+  const [customBanks, setCustomBanks] = useState<CustomBank[]>([]);
   const [cashAmount, setCashAmount] = useState('');
   const primary = currencies[0] ?? 'AED';
 
   const next = () => setStep((s) => s + 1);
   const finish = () => {
     const minor = tryParseAmount(cashAmount, primary)?.minor ?? 0;
-    completeSetup({ currencies, banks, openingCashMinor: minor });
+    completeSetup({ currencies, banks, customBanks, openingCashMinor: minor });
     router.replace('/(tabs)');
   };
 
   const head: Record<number, [string, string]> = {
     0: ['Your currencies', 'Pick every currency you hold money in. They stay separate.'],
-    1: ['Your banks', 'Tijori reads SMS only from the banks you pick.'],
+    1: ['Your banks', 'Pick your banks, or add any other. Tijori reads SMS only from these.'],
     2: ['Private by design', 'Every message is read on your phone.'],
     3: ['You stay in charge', 'Tijori asks before it saves anything new.'],
     4: ['Cash on hand', `How much cash do you have right now, in ${primary}?`],
@@ -89,29 +90,28 @@ export default function Setup() {
         {step === 1
           ? currencies.map((code) => {
               const list = BANK_PROFILES.filter((b) => b.currency === code);
-              if (list.length === 0) return null;
+              const mine = customBanks.filter((b) => b.currency === code);
+              const rows = [...list.map((b) => ({ key: b.bank, label: b.bank, on: banks.includes(b.bank), toggle: () => setBanks((x) => toggle(x, b.bank)) })), ...mine.map((b) => ({ key: `custom-${b.name}`, label: b.name, on: true, toggle: () => setCustomBanks((x) => x.filter((y) => y !== b)) }))];
               return (
                 <View key={code} style={{ gap: 6 }}>
                   <GroupLabel>{CURRENCY_NAME[code] ?? code}</GroupLabel>
                   <Card>
-                    {list.map((b, i) => {
-                      const on = banks.includes(b.bank);
-                      return (
-                        <Pressable
-                          key={b.bank}
-                          testID={`setup.bank.${b.bank}`}
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: on }}
-                          onPress={() => setBanks((x) => toggle(x, b.bank))}
-                          style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: i === list.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}
-                        >
-                          <Text style={{ fontSize: 17, color: p.text }}>{b.bank}</Text>
-                          <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? '#0A66D6' : p.chev, backgroundColor: on ? '#0A66D6' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                            {on ? <Icon name="check" size={12} color="#FFFFFF" width={3} /> : null}
-                          </View>
-                        </Pressable>
-                      );
-                    })}
+                    {rows.map((r) => (
+                      <Pressable
+                        key={r.key}
+                        testID={`setup.bank.${r.label}`}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: r.on }}
+                        onPress={r.toggle}
+                        style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 0.5, borderBottomColor: p.sep }}
+                      >
+                        <Text style={{ fontSize: 17, color: p.text }}>{r.label}</Text>
+                        <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: r.on ? '#0A66D6' : p.chev, backgroundColor: r.on ? '#0A66D6' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                          {r.on ? <Icon name="check" size={12} color="#FFFFFF" width={3} /> : null}
+                        </View>
+                      </Pressable>
+                    ))}
+                    <AddBank currency={code} onAdd={(b) => setCustomBanks((x) => [...x, b])} />
                   </Card>
                 </View>
               );
@@ -167,6 +167,49 @@ export default function Setup() {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+/** "Add another bank" row that opens into a two-field form: bank name, and the SMS sender name. */
+function AddBank({ currency, onAdd }: { currency: CurrencyCode; onAdd: (b: CustomBank) => void }) {
+  const { p } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [sender, setSender] = useState('');
+  const input = { ...noOutline, flex: 1, fontSize: 17, color: p.text, paddingVertical: 10 };
+  if (!open)
+    return (
+      <Pressable testID={`setup.add-bank.${currency}`} onPress={() => setOpen(true)} style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Icon name="plus" size={16} color={p.accent} width={2.4} />
+        <Text style={{ fontSize: 17, color: p.accent }}>Add another bank</Text>
+      </Pressable>
+    );
+  const ok = name.trim() && sender.trim();
+  return (
+    <View style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 4 }}>
+      <TextInput testID="setup.custom.name" value={name} onChangeText={setName} placeholder="Bank name, like SBI or ADCB" placeholderTextColor={p.chev} style={input} />
+      <View style={{ height: 0.5, backgroundColor: p.sep }} />
+      <TextInput testID="setup.custom.sender" value={sender} onChangeText={setSender} placeholder="SMS sender, like SBIINB" placeholderTextColor={p.chev} autoCapitalize="characters" style={input} />
+      <Text style={{ fontSize: 12, color: p.sub }}>Find it in your SMS app: the name on this bank’s alerts.</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 18, paddingTop: 6 }}>
+        <Pressable onPress={() => setOpen(false)} hitSlop={8}>
+          <Text style={{ fontSize: 17, color: p.sub }}>Cancel</Text>
+        </Pressable>
+        <Pressable
+          testID="setup.custom.add"
+          disabled={!ok}
+          hitSlop={8}
+          onPress={() => {
+            onAdd({ name: name.trim(), currency, senders: sender.split(/[,\s]+/).filter(Boolean) });
+            setName('');
+            setSender('');
+            setOpen(false);
+          }}
+        >
+          <Text style={{ fontSize: 17, fontWeight: '600', color: ok ? p.accent : p.chev }}>Add</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 

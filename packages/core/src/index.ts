@@ -7,6 +7,7 @@ export * from './ledger/categories';
 export * from './ledger/audit';
 export * from './sms/profiles';
 export * from './sms/parse';
+export * from './sms/generic';
 export * from './sms/dedupe';
 export * from './rules/rules';
 export * from './insights/insights';
