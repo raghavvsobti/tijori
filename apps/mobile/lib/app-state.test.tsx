@@ -300,4 +300,18 @@ describe('app-state', () => {
     expect(out.outcome).toBe('candidate');
     expect(out.candidate?.money).toEqual(h.get().candidates[0]?.money);
   });
+
+  it('on the phone database, a past salary joins history and today’s set balance stays', () => {
+    const h = setup(sqliteStorage(openNodeDb()));
+    h.act((a) => a.completeSetup({ currencies: ['AED'], banks: ['Emirates NBD'], openingCashMinor: 0 }));
+    const enbd = h.get().accounts.find((a) => a.institution === 'Emirates NBD')!;
+    h.act((a) => a.addEntry({ id: 'upd', accountId: enbd.id, kind: 'adjustment', money: { minor: 2_000_000, currency: 'AED' }, occurredAt: '2026-12-01T12:00', source: 'manual', merchant: 'Balance update' }));
+    const before = h.get().netWorthByCurrency.AED;
+    h.act((a) => a.addPastEntry({ id: 'sal', accountId: enbd.id, kind: 'income', money: { minor: 1_600_000, currency: 'AED' }, occurredAt: '2026-11-25T09:00', source: 'manual', categoryId: 'salary', merchant: 'Salary' }, true));
+    expect(h.get().netWorthByCurrency.AED).toBe(before);
+    expect(h.get().store.entries().some((e) => e.id === 'sal')).toBe(true);
+    // without keeping, the past entry moves the balance
+    h.act((a) => a.addPastEntry({ id: 'bonus', accountId: enbd.id, kind: 'income', money: { minor: 100_000, currency: 'AED' }, occurredAt: '2026-11-26T09:00', source: 'manual' }, false));
+    expect(h.get().netWorthByCurrency.AED).toBe(before! + 100_000);
+  });
 });

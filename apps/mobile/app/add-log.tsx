@@ -6,6 +6,9 @@ import { useAppState } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
 import { newId } from '../lib/ids';
 import { nowLocal } from '../lib/clock';
+import { anchorAfter } from '../lib/backdate';
+import { FormSwitch, isDate } from '../components/form';
+import type { Entry } from '@tijori/core';
 import { accountLabel } from '../lib/present';
 import { categoryLook, tone, useTheme } from '../lib/theme';
 
@@ -17,15 +20,19 @@ export default function AddLog() {
   const router = useRouter();
   const { p } = useTheme();
   const params = useLocalSearchParams<{ account?: string; category?: string }>();
-  const { accounts, categories, addEntry } = useAppState();
+  const { accounts, categories, addEntry, addPastEntry, store } = useAppState();
   const [kind, setKind] = useState<Kind>('expense');
   const [accountId, setAccountId] = useState(params.account ?? accounts.find((a) => a.kind !== 'cash')?.id ?? accounts[0]?.id ?? '');
   const [amountText, setAmountText] = useState('');
   const [merchant, setMerchant] = useState('');
   const [categoryId, setCategoryId] = useState<string | undefined>(params.category);
   const [error, setError] = useState('');
+  const [date, setDate] = useState(nowLocal().slice(0, 10));
+  const [keep, setKeep] = useState(true);
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const cats = categories.filter((c) => c.kind === kind);
+  // Behind the account's last balance update? Then the bank balance the user typed likely includes it.
+  const past = !!account && isDate(date) && !!anchorAfter(store.entries(), account.id, `${date}T12:00`);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 
   const save = () => {
@@ -36,16 +43,23 @@ export default function AddLog() {
       return;
     }
     const minor = Math.abs(parsed.minor);
-    addEntry({
+    if (!isDate(date) || date > nowLocal().slice(0, 10)) {
+      setError('Date as YYYY-MM-DD, today or earlier');
+      return;
+    }
+    const today = date === nowLocal().slice(0, 10);
+    const entry: Entry = {
       id: newId('ent'),
       accountId: account.id,
       kind,
       money: { ...parsed, minor: kind === 'expense' ? -minor : minor },
-      occurredAt: nowLocal(),
+      occurredAt: today ? nowLocal() : `${date}T12:00`,
       source: 'manual',
       ...((categoryId ?? cats[0]?.id) ? { categoryId: (categoryId ?? cats[0]?.id)! } : {}),
       ...(merchant.trim() ? { merchant: merchant.trim() } : {}),
-    });
+    };
+    if (today) addEntry(entry);
+    else addPastEntry(entry, past && keep);
     close();
   };
 
@@ -104,6 +118,22 @@ export default function AddLog() {
             style={{ ...noOutline, flex: 1, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
           />
         </View>
+      </Card>
+
+      <Card>
+        <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text style={{ fontSize: 17, color: p.text, width: 70 }}>Date</Text>
+          <TextInput
+            testID="add-log.date"
+            value={date}
+            onChangeText={setDate}
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor={p.chev}
+            keyboardType="numbers-and-punctuation"
+            style={{ ...noOutline, flex: 1, minWidth: 0, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
+          />
+        </View>
+        {past ? <FormSwitch label="Already in my balance" hint="Adds it to history, keeps today’s balance" value={keep} onChange={setKeep} last /> : null}
       </Card>
 
       <GroupLabel>Account</GroupLabel>
