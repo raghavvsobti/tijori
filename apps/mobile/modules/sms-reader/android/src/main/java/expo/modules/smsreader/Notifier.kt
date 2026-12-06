@@ -62,6 +62,8 @@ object Notifier {
       .apply()
   }
 
+  fun isTracking(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("tracking", true)
+
   fun isWatched(context: Context, sender: String): Boolean {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     if (!prefs.getBoolean("tracking", true)) return false

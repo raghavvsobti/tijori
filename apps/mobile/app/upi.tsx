@@ -7,7 +7,8 @@ import { useAppState } from '../lib/app-state';
 import { accountLabel } from '../lib/present';
 import { linkUpi, upiAccount } from '../lib/upi-link';
 import { useTheme } from '../lib/theme';
-import { isNotificationAccessGranted, openNotificationAccessSettings } from '../modules/sms-reader';
+import { isNotificationAccessGranted, lastUpiNotification, openNotificationAccessSettings } from '../modules/sms-reader';
+import { whenLabel } from '../lib/present';
 
 /** Google Pay, PhonePe, Paytm and BHIM: turn on notification access, pick the account they pay from. */
 export default function Upi() {
@@ -15,13 +16,17 @@ export default function Upi() {
   const { p } = useTheme();
   const { accounts, saveAccount } = useAppState();
   const [granted, setGranted] = useState(isNotificationAccessGranted());
+  const [last, setLast] = useState(lastUpiNotification());
   const linked = upiAccount(accounts);
   const banks = accounts.filter((a) => a.kind !== 'cash');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/settings'));
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') setGranted(isNotificationAccessGranted());
+      if (s === 'active') {
+        setGranted(isNotificationAccessGranted());
+        setLast(lastUpiNotification());
+      }
     });
     return () => sub.remove();
   }, []);
@@ -47,6 +52,11 @@ export default function Upi() {
           last
         />
       </Card>
+      {granted ? (
+        <Text testID="upi.last" style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
+          {last ? `Last seen ${whenLabel(last.receivedAt, new Date())}: ${last.body}` : 'No UPI notification seen yet. Send yourself ₹1 to test.'}
+        </Text>
+      ) : null}
       {Platform.OS !== 'android' ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Only Android lets apps read notifications.</Text> : null}
 
       <GroupLabel>Step 2 · UPI pays from</GroupLabel>
@@ -65,7 +75,7 @@ export default function Upi() {
           />
         ))}
       </Card>
-      {linked ? <PrimaryButton tone="plain" label="Stop reading UPI apps" onPress={() => link(null)} /> : <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Pick the bank account linked to your UPI ID. Payments land there.</Text>}
+      {linked ? <PrimaryButton tone="plain" label="Stop reading UPI apps" onPress={() => link(null)} /> : <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Pick the bank account linked to your UPI ID. Until you do, Tijori uses your first INR bank.</Text>}
     </SheetScreen>
   );
 }

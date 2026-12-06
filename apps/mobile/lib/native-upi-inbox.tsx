@@ -1,33 +1,45 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
-import { upiSenderFor } from '@tijori/core';
-import { addUpiNotificationListener, drainUpiNotifications, type UpiNotification } from '../modules/sms-reader';
+import { upiSenderFor, type Account } from '@tijori/core';
+import { addUpiNudgeListener, drainUpiNotifications } from '../modules/sms-reader';
 import { useAppState } from './app-state';
 import { alertIfAway } from './native-alerts';
+import { firstUpiTarget, linkUpi, upiAccount } from './upi-link';
 
 /**
  * Android only. Feeds Google Pay, PhonePe, Paytm and BHIM payment notifications into the same
- * capture pipeline as bank SMS. Live ones arrive while the app runs; ones that came while it was
- * closed wait in the native queue and are read on launch and on every return to the app.
- * A payment that also arrives as a bank SMS is counted once (core's isEchoFromOtherSource).
+ * capture pipeline as bank SMS. The native listener queues every one; this drains the queue on
+ * launch, on each return to the app, and on each live nudge. A payment that also arrives as a bank
+ * SMS is counted once (core's isEchoFromOtherSource).
  */
 export function NativeUpiInbox() {
-  const { injectSms } = useAppState();
+  const { injectSms, accounts, saveAccount } = useAppState();
+  const accountsRef = useRef<Account[]>(accounts);
+  accountsRef.current = accounts;
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
-    const feed = (n: UpiNotification) => injectSms(n.sender, n.body, n.receivedAt);
-    const drain = () => drainUpiNotifications(upiSenderFor).forEach(feed);
+    const drain = () => {
+      const items = drainUpiNotifications(upiSenderFor);
+      if (items.length === 0) return;
+      // UPI money lands in a bank account. With none linked yet, use the first INR bank so the
+      // payment is not dropped; Settings > UPI apps can change it.
+      if (!upiAccount(accountsRef.current)) {
+        const target = firstUpiTarget(accountsRef.current);
+        if (target) linkUpi(accountsRef.current, target.id).forEach(saveAccount);
+      }
+      for (const n of items) alertIfAway(injectSms(n.sender, n.body, n.receivedAt));
+    };
     drain();
-    const live = addUpiNotificationListener(upiSenderFor, (n) => alertIfAway(feed(n)));
+    const nudge = addUpiNudgeListener(drain);
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') drain();
     });
     return () => {
-      live?.remove();
+      nudge?.remove();
       sub.remove();
     };
-  }, [injectSms]);
+  }, [injectSms, saveAccount]);
 
   return null;
 }

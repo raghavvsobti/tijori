@@ -12,3 +12,7 @@ export function linkUpi(accounts: readonly Account[], targetId: string | null): 
     return next.join('|') === a.smsSenders.join('|') ? [] : [{ ...a, smsSenders: next }];
   });
 }
+
+/** Where UPI payments go when the user hasn't picked: the first INR bank, else the first bank. */
+export const firstUpiTarget = (accounts: readonly Account[]): Account | undefined =>
+  accounts.find((a) => a.kind !== 'cash' && a.currency === 'INR') ?? undefined;
