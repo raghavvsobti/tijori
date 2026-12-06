@@ -19,8 +19,8 @@ const TABS: { key: TabKey; label: string; href: string; icon: IconName }[] = [
   { key: 'settings', label: 'Settings', href: '/settings', icon: 'settings' },
 ];
 
-/** The design's translucent tab bar: 26pt stroke icons over 10pt labels, accent when active.
- *  Seven tabs don't fit a phone, so the bar scrolls sideways; the last tab peeks in as the cue.
+/** A floating pill tab bar that hovers over the content. The active tab sits in its own rounded
+ *  highlight. Seven tabs don't fit a phone, so the pill scrolls sideways; the next tab peeks in.
  *  Hand-rolled (not expo-router's Tabs) to keep the tab.<key> testIDs the e2e suite expects. */
 export default function TabsLayout() {
   const router = useRouter();
@@ -30,14 +30,15 @@ export default function TabsLayout() {
   const active = TABS.find((t) => t.href === pathname)?.key ?? 'home';
   const { width } = useWindowDimensions();
   const bar = useRef<ScrollViewInstance>(null);
-  // 5.6 tabs per screen width: the sixth icon shows half-cut at the edge, which says "scroll".
-  const TAB_W = Math.max(64, Math.min(90, Math.floor(width / 5.6)));
-  const fits = TAB_W * TABS.length <= width;
+  // The pill is the screen less 16pt each side. 4.6 tabs fit in it: the fifth shows half, which says "scroll".
+  const PILL_W = Math.min(width - 32, 520);
+  const TAB_W = Math.max(68, Math.min(96, Math.floor((PILL_W - 12) / 4.6)));
+  const fits = TAB_W * TABS.length <= PILL_W - 12;
   useEffect(() => {
     // keep the active tab in view when it is reached from a link rather than the bar
     const i = TABS.findIndex((t) => t.key === active);
-    bar.current?.scrollTo({ x: Math.max(0, i * TAB_W - (width - TAB_W) / 2), animated: true });
-  }, [active, width]);
+    bar.current?.scrollTo({ x: Math.max(0, i * TAB_W - (PILL_W - TAB_W) / 2), animated: true });
+  }, [active, PILL_W, TAB_W]);
 
   // Swipe left or right anywhere on a tab to move to the next or previous one. Horizontal
   // scrollers inside a tab (Home's currency cards) claim their own drags first, so they keep working.
@@ -89,14 +90,20 @@ export default function TabsLayout() {
         accessibilityRole="tablist"
         style={{
           position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          paddingTop: 6,
-          paddingBottom: Math.max(insets.bottom, 8),
+          alignSelf: 'center',
+          width: PILL_W,
+          bottom: Math.max(insets.bottom, 10) + 6,
+          height: 66,
+          borderRadius: 33,
           backgroundColor: p.bar,
-          borderTopWidth: 0.5,
-          borderTopColor: p.line,
+          borderWidth: 0.5,
+          borderColor: p.line,
+          overflow: 'hidden',
+          shadowColor: '#000',
+          shadowOpacity: 0.18,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 8 },
+          elevation: 12,
         }}
       >
         <ScrollView
@@ -104,24 +111,27 @@ export default function TabsLayout() {
           horizontal
           showsHorizontalScrollIndicator={false}
           scrollEnabled={!fits}
-          contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-around', paddingHorizontal: fits ? 0 : 4 }}
+          contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: fits ? 'space-around' : 'flex-start', paddingHorizontal: 6 }}
         >
-        {TABS.map((t) => {
-          const color = t.key === active ? p.accent : p.sub;
-          return (
-            <Pressable
-              key={t.key}
-              testID={`tab.${t.key}`}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: t.key === active }}
-              onPress={() => router.replace(t.href as never)}
-              style={{ alignItems: 'center', gap: 2, width: TAB_W, minHeight: 44 }}
-            >
-              <Icon name={t.icon} size={26} color={color} width={1.8} />
-              <Text style={{ fontSize: 10, fontWeight: '500', color }}>{t.label}</Text>
-            </Pressable>
-          );
-        })}
+          {TABS.map((t) => {
+            const on = t.key === active;
+            const color = on ? p.text : p.sub;
+            return (
+              <Pressable
+                key={t.key}
+                testID={`tab.${t.key}`}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => router.replace(t.href as never)}
+                style={{ width: TAB_W, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? p.fill : 'transparent' }}
+              >
+                <Icon name={t.icon} size={24} color={on ? p.accent : color} width={on ? 2.1 : 1.8} />
+                <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: on ? '700' : '500', color }}>
+                  {t.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
       </View>
     </View>
