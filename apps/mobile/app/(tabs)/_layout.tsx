@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { useEffect, useMemo, useRef } from 'react';
+import { Animated, PanResponder, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { isSideways, swipeGuard, swipeTarget } from '../../lib/swipe';
 import { Slot, useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/ui';
@@ -36,11 +37,41 @@ export default function TabsLayout() {
     bar.current?.scrollTo({ x: Math.max(0, i * TAB_W - (width - TAB_W) / 2), animated: true });
   }, [active, width]);
 
+  // Swipe left or right anywhere on a tab to move to the next or previous one. Horizontal
+  // scrollers inside a tab (Home's currency cards) claim their own drags first, so they keep working.
+  const index = TABS.findIndex((t) => t.key === active);
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  const shift = useRef(new Animated.Value(0)).current;
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        // Capture phase: tappable rows would otherwise keep the touch and swallow the swipe.
+        onMoveShouldSetPanResponderCapture: (_, g) => !swipeGuard.inside && isSideways(g.dx, g.dy),
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderMove: (_, g) => {
+          const i = indexRef.current;
+          const blocked = (g.dx > 0 && i === 0) || (g.dx < 0 && i === TABS.length - 1);
+          shift.setValue(g.dx * (blocked ? 0.08 : 0.25));
+        },
+        onPanResponderRelease: (_, g) => {
+          const next = swipeTarget(indexRef.current, TABS.length, g.dx, g.vx);
+          if (next !== indexRef.current) {
+            shift.setValue(g.dx < 0 ? 24 : -24);
+            router.replace(TABS[next]!.href as never);
+          }
+          Animated.spring(shift, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+        },
+        onPanResponderTerminate: () => Animated.spring(shift, { toValue: 0, useNativeDriver: true }).start(),
+      }),
+    [router, shift],
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <View style={{ flex: 1 }}>
+      <Animated.View style={{ flex: 1, transform: [{ translateX: shift }] }} {...pan.panHandlers}>
         <Slot />
-      </View>
+      </Animated.View>
       <View
         testID="tab"
         accessibilityRole="tablist"
