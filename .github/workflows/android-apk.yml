@@ -44,12 +44,15 @@ jobs:
         working-directory: apps/mobile
         run: |
           npx expo prebuild --platform android --no-install
+          # The generated file has no newline at the end: add one so the first line below stays separate.
+          echo >> android/gradle.properties
           cat >> android/gradle.properties <<'PROPS'
           org.gradle.caching=true
           org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8
           kotlin.daemon.jvmargs=-Xmx3g
           PROPS
           # Lint on release builds takes minutes and finds nothing new for a sideloaded APK.
+          echo >> android/app/build.gradle
           cat >> android/app/build.gradle <<'GRADLE'
           android { lint { checkReleaseBuilds = false; abortOnError = false } }
           GRADLE
