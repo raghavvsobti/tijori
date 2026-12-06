@@ -18,6 +18,10 @@ interface SmsReaderNativeModule {
   isNotificationAccessGranted(): boolean;
   openNotificationAccessSettings(): void;
   drainUpiNotifications(): NativeUpiNotification[];
+  canNotify(): boolean;
+  requestNotifyPermission(): Promise<{ status: string; granted: boolean }>;
+  notify(title: string, text: string): void;
+  setWatch(senders: string[], tracking: boolean): void;
 }
 
 // requireOptionalNativeModule (unlike requireNativeModule) returns null instead of throwing when
@@ -92,4 +96,24 @@ export function addUpiNotificationListener(senderFor: (pkg: string) => string | 
         if (u) listener(u);
       })
     : null;
+}
+
+/** Can Tijori post transaction alerts? (Android 13+ asks; older Android always allows.) */
+export function canNotify(): boolean {
+  return native ? native.canNotify() : false;
+}
+
+export async function requestNotifyPermission(): Promise<boolean> {
+  if (!native) return false;
+  return (await native.requestNotifyPermission()).granted;
+}
+
+/** Posts a transaction alert; tapping it opens the categorize sheet. */
+export function notify(title: string, text: string): void {
+  native?.notify(title, text);
+}
+
+/** Tells the background receivers which senders are the user's and whether tracking is on. */
+export function setWatch(senders: string[], tracking: boolean): void {
+  native?.setWatch(senders, tracking);
 }

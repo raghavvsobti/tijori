@@ -289,4 +289,15 @@ describe('app-state', () => {
     expect(h.get().accounts.map((a) => a.id)).not.toContain(enbd.id);
     expect(h.get().store.entries().some((e) => e.id === 'sal')).toBe(true);
   });
+
+  it('injectSms hands back the new detected transaction, for the alert', () => {
+    const h = setup();
+    h.act((a) => a.reset(SEEDS.baseline!));
+    let out!: InjectResult;
+    h.act((a) => {
+      out = a.injectSms('ENBD', ENOC_SMS, '2026-11-27T14:05');
+    });
+    expect(out.outcome).toBe('candidate');
+    expect(out.candidate?.money).toEqual(h.get().candidates[0]?.money);
+  });
 });

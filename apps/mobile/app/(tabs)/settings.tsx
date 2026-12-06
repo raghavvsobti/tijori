@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform, Text, View } from 'react-native';
+import { AppState, Linking, Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Card, GroupLabel, Screen, Segmented, SettingRow } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
 import { useTheme, type Appearance } from '../../lib/theme';
 import { upiAccount } from '../../lib/upi-link';
-import { getPermissionStatus, requestPermission, type SmsPermissionStatus } from '../../modules/sms-reader';
+import { canNotify, getPermissionStatus, requestNotifyPermission, requestPermission, type SmsPermissionStatus } from '../../modules/sms-reader';
 
 /** Android only: current READ_SMS/RECEIVE_SMS grant, tap to request it. After a denial, the only
  *  way back is the app's page in system settings. */
@@ -19,10 +19,30 @@ function SmsPermissionRow() {
       void Linking.openSettings();
       return;
     }
-    void requestPermission().then(setStatus);
+    void requestPermission().then((s) => {
+      setStatus(s);
+      // Ask for alerts right after SMS access: the two only make sense together.
+      if (s === 'granted' && !canNotify()) void requestNotifyPermission();
+    });
   }, [status]);
   const value = status === 'granted' ? 'Allowed' : status === 'denied' ? 'Open settings' : 'Allow';
   return <SettingRow testID="settings.sms-permission" icon="sms" iconTone="green" label="SMS access" value={value} onPress={onRequest} />;
+}
+
+/** Android only: transaction alerts. On Android 13+ this needs the notification permission. */
+function AlertsRow() {
+  const [on, setOn] = useState(canNotify());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setOn(canNotify());
+    });
+    return () => sub.remove();
+  }, []);
+  const onPress = useCallback(() => {
+    if (on) return void Linking.openSettings();
+    void requestNotifyPermission().then((granted) => (granted ? setOn(true) : Linking.openSettings()));
+  }, [on]);
+  return <SettingRow testID="settings.alerts" icon="bell" iconTone="red" label="Transaction alerts" hint="A notification for each detected payment" value={on ? 'On' : 'Turn on'} onPress={onPress} />;
 }
 
 export default function Settings() {
@@ -64,6 +84,7 @@ export default function Settings() {
       <GroupLabel>Capture & setup</GroupLabel>
       <Card>
         {Platform.OS === 'android' ? <SmsPermissionRow /> : null}
+        {Platform.OS === 'android' ? <AlertsRow /> : null}
         {Platform.OS === 'ios' ? <SettingRow icon="sms" iconTone="green" label="SMS access" hint="iPhone does not allow SMS reading. Use Add expense." /> : null}
         <SettingRow testID="settings.upi" icon="bell" iconTone="purple" label="UPI apps" hint="Google Pay, PhonePe, Paytm" value={upiAccount(accounts) ? 'On' : 'Off'} onPress={() => router.push('/upi')} />
         <SettingRow testID="settings.banks" icon="bank" iconTone="teal" label="Banks & accounts" value={`${currencies}${banks ? ` · ${banks} bank${banks === 1 ? '' : 's'}` : ''}`} onPress={() => router.push('/banks')} last />

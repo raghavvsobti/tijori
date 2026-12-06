@@ -1,0 +1,79 @@
+package expo.modules.smsreader
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+
+/**
+ * Transaction alerts. Tapping one opens Tijori on the categorize sheet (tijori://prompt).
+ * Also holds what the background receivers need to decide whether to alert: which senders are
+ * the user's banks or UPI apps, and whether tracking is on. JS keeps both up to date.
+ */
+object Notifier {
+  private const val CHANNEL = "transactions"
+  private const val PREFS = "tijori_watch"
+
+  fun canNotify(context: Context): Boolean =
+    Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+  fun show(context: Context, title: String, text: String) {
+    if (!canNotify(context)) return
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL) == null) {
+      manager.createNotificationChannel(NotificationChannel(CHANNEL, "Detected transactions", NotificationManager.IMPORTANCE_HIGH))
+    }
+    val open = Intent(Intent.ACTION_VIEW, Uri.parse("tijori://prompt")).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val tap = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val n = NotificationCompat.Builder(context, CHANNEL)
+      .setSmallIcon(context.applicationInfo.icon)
+      .setContentTitle(title)
+      .setContentText(text)
+      .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+      .setContentIntent(tap)
+      .setAutoCancel(true)
+      .setPriority(NotificationCompat.PRIORITY_HIGH)
+      .build()
+    try {
+      NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n)
+    } catch (_: SecurityException) {
+      // permission withdrawn between the check and the post
+    }
+  }
+
+  /** Upper case, carrier prefix ("VM-") and category suffix ("-S") removed, as core's normalizeSender. */
+  fun normalize(sender: String): String {
+    val s = sender.trim().uppercase()
+    return Regex("^(?:[A-Z]{2}-)?(.+?)(?:-[A-Z])?$").find(s)?.groupValues?.get(1) ?: s
+  }
+
+  fun setWatch(context: Context, senders: List<String>, tracking: Boolean) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+      .putStringSet("senders", senders.map { normalize(it) }.toSet())
+      .putBoolean("tracking", tracking)
+      .apply()
+  }
+
+  fun isWatched(context: Context, sender: String): Boolean {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (!prefs.getBoolean("tracking", true)) return false
+    return prefs.getStringSet("senders", emptySet())!!.contains(normalize(sender))
+  }
+
+  private val MONEY = Regex("(?i)(₹|\\brs\\.?|\\binr|\\baed|\\busd|\\$)\\s?\\d")
+  private val OTP = Regex("(?i)\\b(otp|one[- ]time password|verification code)\\b")
+
+  /** Cheap check before alerting from the background: mentions money and is not an OTP. The real
+   *  reading happens in the app's capture pipeline when it opens. */
+  fun looksLikePayment(body: String): Boolean = MONEY.containsMatchIn(body) && !OTP.containsMatchIn(body)
+
+  fun preview(body: String): String = if (body.length <= 120) body else body.take(117) + "…"
+}
