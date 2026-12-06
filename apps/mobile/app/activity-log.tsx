@@ -29,12 +29,15 @@ function describe(e: LogEvent): string {
       return 'Cash withdrawal recorded';
     case 'balance-check':
       return e.check.status === 'match' ? 'Balance matched the SMS' : 'Balance drifted from the SMS';
+    case 'echo':
+      return 'Same payment as an earlier message, counted once';
   }
 }
 
 const LOOK: Record<LogEvent['type'], { icon: IconName; tone: Tone }> = {
   skipped: { icon: 'other', tone: 'gray' },
   captured: { icon: 'message', tone: 'orange' },
+  echo: { icon: 'transfer', tone: 'gray' },
   'auto-saved': { icon: 'check', tone: 'green' },
   'refund-paired': { icon: 'refund', tone: 'pink' },
   'cash-withdrawal': { icon: 'cash', tone: 'green' },

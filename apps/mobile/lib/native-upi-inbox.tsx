@@ -10,7 +10,7 @@ import { firstUpiTarget, linkUpi, upiAccount } from './upi-link';
  * Android only. Feeds Google Pay, PhonePe, Paytm and BHIM payment notifications into the same
  * capture pipeline as bank SMS. The native listener queues every one; this drains the queue on
  * launch, on each return to the app, and on each live nudge. A payment that also arrives as a bank
- * SMS is counted once (core's isEchoFromOtherSource).
+ * SMS is counted once (core's findEchoSource).
  */
 export function NativeUpiInbox() {
   const { injectSms, accounts, saveAccount } = useAppState();
