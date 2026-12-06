@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { tone, useTheme, type Tone } from '../lib/theme';
 
 /** Ring chart: one arc per part, in the part's tone, with a small gap between arcs. */
@@ -59,6 +59,34 @@ export function TrendLine({ values, width, height = 90, color }: { values: numbe
       </Defs>
       <Path d={`${line} L${width},${height} L0,${height} Z`} fill="url(#fill)" />
       <Path d={line} fill="none" stroke={color} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/** Simple bar chart with rounded tops. Labels show under every `every`-th bar. */
+export function Bars({ values, labels, width, height = 140, color, every = 1 }: { values: number[]; labels: string[]; width: number; height?: number; color: string; every?: number }) {
+  const { p } = useTheme();
+  const n = Math.max(1, values.length);
+  const max = Math.max(1, ...values);
+  const slot = width / n;
+  const bw = Math.max(2, Math.min(28, slot * 0.62));
+  const chartH = height - 18;
+  return (
+    <Svg width={width} height={height}>
+      <Path d={`M0 ${chartH + 0.5}H${width}`} stroke={p.sep} strokeWidth={1} />
+      {values.map((v, i) => {
+        const h = v > 0 ? Math.max(3, (v / max) * (chartH - 4)) : 0;
+        const x = i * slot + (slot - bw) / 2;
+        const r = Math.min(bw / 2, 4);
+        return h > 0 ? <Path key={i} d={`M${x} ${chartH}V${chartH - h + r}Q${x} ${chartH - h} ${x + r} ${chartH - h}H${x + bw - r}Q${x + bw} ${chartH - h} ${x + bw} ${chartH - h + r}V${chartH}Z`} fill={color} /> : null;
+      })}
+      {labels.map((l, i) =>
+        i % every === 0 || i === labels.length - 1 ? (
+          <SvgText key={`t${i}`} x={i * slot + slot / 2} y={height - 3} fontSize={10} fill={p.sub} textAnchor="middle">
+            {l}
+          </SvgText>
+        ) : null,
+      )}
     </Svg>
   );
 }

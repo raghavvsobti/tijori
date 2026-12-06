@@ -7,11 +7,12 @@ import { Icon } from '../../components/ui';
 import { NetWorthSnapshot } from './wealth';
 import { useTheme, type IconName } from '../../lib/theme';
 
-type TabKey = 'home' | 'activity' | 'budgets' | 'invest' | 'wealth' | 'insights' | 'settings';
+type TabKey = 'home' | 'activity' | 'flow' | 'budgets' | 'invest' | 'wealth' | 'insights' | 'settings';
 
 const TABS: { key: TabKey; label: string; href: string; icon: IconName }[] = [
   { key: 'home', label: 'Home', href: '/', icon: 'home' },
   { key: 'activity', label: 'Activity', href: '/activity', icon: 'activity' },
+  { key: 'flow', label: 'Cash flow', href: '/flow', icon: 'transfer' },
   { key: 'budgets', label: 'Budgets', href: '/budgets', icon: 'budget' },
   { key: 'invest', label: 'Invest', href: '/invest', icon: 'income' },
   { key: 'wealth', label: 'Net worth', href: '/wealth', icon: 'wealth' },
@@ -20,7 +21,7 @@ const TABS: { key: TabKey; label: string; href: string; icon: IconName }[] = [
 ];
 
 /** A floating pill tab bar that hovers over the content. The active tab sits in its own rounded
- *  highlight. Seven tabs don't fit a phone, so the pill scrolls sideways; the next tab peeks in.
+ *  highlight. Eight tabs don't fit a phone, so the pill scrolls sideways; the next tab peeks in.
  *  Hand-rolled (not expo-router's Tabs) to keep the tab.<key> testIDs the e2e suite expects. */
 export default function TabsLayout() {
   const router = useRouter();

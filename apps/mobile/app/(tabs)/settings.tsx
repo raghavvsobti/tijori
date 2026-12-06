@@ -5,6 +5,8 @@ import { Card, GroupLabel, Screen, Segmented, SettingRow } from '../../component
 import { useAppState } from '../../lib/app-state';
 import { useTheme, type Appearance } from '../../lib/theme';
 import { upiAccount } from '../../lib/upi-link';
+import { APP_LOCK_KEY, canLock, unlock } from '../../lib/app-lock';
+import { usePersisted } from '../../lib/persisted';
 import { canNotify, getPermissionStatus, notify, requestNotifyPermission, requestPermission, type SmsPermissionStatus } from '../../modules/sms-reader';
 
 /** Android only: current READ_SMS/RECEIVE_SMS grant, tap to request it. After a denial, the only
@@ -53,7 +55,12 @@ function AlertsRow() {
 export default function Settings() {
   const router = useRouter();
   const { p, appearance, setAppearance } = useTheme();
-  const { trackingOn, setTracking, catchup, catchupTotal, accounts } = useAppState();
+  const { trackingOn, setTracking, catchup, catchupTotal, accounts, settings } = useAppState();
+  const [lockOn, setLockOn] = usePersisted<boolean>(settings, APP_LOCK_KEY, true);
+  const [lockable, setLockable] = useState(false);
+  useEffect(() => {
+    void canLock().then(setLockable);
+  }, []);
   const banks = accounts.filter((a) => a.kind === 'bank').length;
   const currencies = [...new Set(accounts.map((a) => a.currency))].join(' · ');
 
@@ -94,6 +101,7 @@ export default function Settings() {
         <SettingRow testID="settings.upi" icon="bell" iconTone="purple" label="UPI apps" hint="Google Pay, PhonePe, Paytm" value={upiAccount(accounts) ? 'On' : 'Off'} onPress={() => router.push('/upi')} />
         <SettingRow testID="settings.connect" icon="link" iconTone="green" label="Investments" hint="Zerodha, Groww, CAS statement" onPress={() => router.push('/connect')} />
         <SettingRow testID="settings.bank-messages" icon="message" iconTone="orange" label="Bank messages" hint="FD names and messages you teach Tijori" onPress={() => router.push('/bank-messages')} />
+        <SettingRow testID="settings.fx" icon="transfer" iconTone="blue" label="Conversion rates" hint="For one total net worth" onPress={() => router.push('/fx')} />
         <SettingRow testID="settings.banks" icon="bank" iconTone="teal" label="Banks & accounts" value={`${currencies}${banks ? ` · ${banks} bank${banks === 1 ? '' : 's'}` : ''}`} onPress={() => router.push('/banks')} last />
       </Card>
 
@@ -101,6 +109,21 @@ export default function Settings() {
       <Card>
         <SettingRow testID="settings.statements" icon="bills" iconTone="blue" label="Statements & audit" hint="Check a month against your bank" onPress={() => router.push('/statements')} />
         <SettingRow testID="settings.activity-log" icon="log" iconTone="gray" label="Activity log" onPress={() => router.push('/activity-log')} />
+        {lockable ? (
+          <SettingRow
+            testID="settings.lock"
+            icon="lock"
+            iconTone="purple"
+            label="App lock"
+            hint="Fingerprint, face or phone PIN on every open"
+            switchValue={lockOn}
+            onSwitch={(v) => {
+              // Turning it off asks first, so someone holding an unlocked phone can't switch it off.
+              if (v) setLockOn(true);
+              else void unlock().then((ok) => ok && setLockOn(false));
+            }}
+          />
+        ) : null}
         <SettingRow icon="lock" iconTone="green" label="Storage" value="On this phone" last />
       </Card>
 
