@@ -8,6 +8,7 @@ version = '0.1.0'
 android {
   namespace "expo.modules.smsreader"
   defaultConfig {
+    consumerProguardFiles 'proguard-rules.pro'
     minSdkVersion safeExtGet("minSdkVersion", 24)
     targetSdkVersion safeExtGet("targetSdkVersion", 34)
   }
