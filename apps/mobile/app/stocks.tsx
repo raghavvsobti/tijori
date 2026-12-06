@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
 import { Card, CircleButton, Empty, NavLink, PrimaryButton, Row, Segmented, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { MARKET_CURRENCY, STOCKS_KEY, stockValue, type Market, type Stock } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
+import { PRICE_STATUS_KEY, syncPrices, type PriceStatus } from '../lib/price-sync';
+import { whenLabel } from '../lib/present';
 import { useTheme } from '../lib/theme';
 
 const MARKETS: Market[] = ['India', 'US', 'UAE'];
@@ -16,6 +18,8 @@ export default function Stocks() {
   const { p } = useTheme();
   const { settings } = useAppState();
   const [stocks] = usePersisted<Stock[]>(settings, STOCKS_KEY, []);
+  const [status] = usePersisted<PriceStatus | null>(settings, PRICE_STATUS_KEY, null);
+  const [busy, setBusy] = useState(false);
   const held = MARKETS.filter((m) => stocks.some((s) => s.market === m));
   const [market, setMarket] = useState<Market>(held[0] ?? 'India');
   const list = stocks.filter((s) => s.market === market);
@@ -57,7 +61,7 @@ export default function Stocks() {
                   icon="insights"
                   iconTone={v.gain.minor >= 0 ? 'green' : 'red'}
                   title={s.symbol}
-                  meta={`${s.units} shares · ${fmt(s.priceMinor)} each`}
+                  meta={`${s.units} shares · ${fmt(s.priceMinor)} each${s.priceAt ? '' : ' · typed'}`}
                   trailing={
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>{fmt(v.value.minor)}</Text>
@@ -73,7 +77,28 @@ export default function Stocks() {
               );
             })}
           </Card>
-          <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Prices are the ones you enter. Tap a stock to update its price.</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 4, gap: 12 }}>
+            <Text testID="stocks.status" style={{ flex: 1, fontSize: 13, lineHeight: 18, color: p.sub }}>
+              {busy
+                ? 'Updating prices…'
+                : status && status.updated > 0
+                  ? `Prices from Yahoo Finance, updated ${whenLabel(status.at, new Date())}. NSE prices run about 15 minutes late.`
+                  : status
+                    ? 'Could not reach the price service. Showing the last prices.'
+                    : 'Prices update once a day when you open Tijori.'}
+            </Text>
+            <Pressable
+              testID="stocks.refresh"
+              disabled={busy}
+              onPress={() => {
+                setBusy(true);
+                void syncPrices(settings, true).finally(() => setBusy(false));
+              }}
+              hitSlop={8}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '600', color: busy ? p.chev : p.accent }}>Update now</Text>
+            </Pressable>
+          </View>
         </>
       )}
     </SheetScreen>

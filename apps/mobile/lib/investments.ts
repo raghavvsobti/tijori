@@ -43,8 +43,10 @@ export interface Stock {
   market: Market;
   units: number;
   investedMinor: number;
-  /** Last price the user entered, per share. */
+  /** Latest price per share: fetched daily, or typed by the user. */
   priceMinor: number;
+  /** When priceMinor was last fetched (local YYYY-MM-DDTHH:mm); absent for a typed price. */
+  priceAt?: string;
 }
 
 export function depositMaturity(d: Deposit): Maturity {

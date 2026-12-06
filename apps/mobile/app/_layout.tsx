@@ -8,6 +8,7 @@ import { NativeSmsInbox } from '../lib/native-sms-inbox';
 import { NativeUpiInbox } from '../lib/native-upi-inbox';
 import { NativeAlertWatch } from '../lib/native-alerts';
 import { ReminderSync } from '../lib/reminder-sync';
+import { PriceSync } from '../lib/price-sync';
 
 // Loaded only in test builds, so a release bundle never contains the harness or its seed data.
 const TestHarness: (() => null) | null = isTestMode() ? (require('../lib/test-harness') as { TestHarness: () => null }).TestHarness : null;
@@ -20,6 +21,7 @@ export default function RootLayout() {
       <NativeUpiInbox />
       <NativeAlertWatch />
       <ReminderSync />
+      <PriceSync />
       <Themed>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
