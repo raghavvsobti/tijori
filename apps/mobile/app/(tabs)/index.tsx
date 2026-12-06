@@ -5,10 +5,11 @@ import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Bar, Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile } from '../../components/ui';
 import { BUDGETS_KEY, PEOPLE_KEY, usePersisted, type Budget, type Person } from '../../lib/persisted';
 import { budgetRows, budgetTotal, todayIso, upcoming } from '../../lib/plans';
+import { swipeGuard } from '../../lib/swipe';
 import { outstanding } from '@tijori/core';
 import { useAppState } from '../../lib/app-state';
 import { formatSigned } from '../../lib/format';
-import { CURRENCY_NAME, accountLabel, categoryName, longDate, spentThisMonth, whenLabel } from '../../lib/present';
+import { CURRENCY_NAME, accountLabel, categoryName, entryMeta, longDate, spentThisMonth, whenLabel } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
 
 export default function Home() {
@@ -58,6 +59,9 @@ export default function Home() {
             snapToInterval={cardWidth + 10}
             decelerationRate="fast"
             showsHorizontalScrollIndicator={false}
+            onTouchStart={() => (swipeGuard.inside = true)}
+            onTouchEnd={() => (swipeGuard.inside = false)}
+            onTouchCancel={() => (swipeGuard.inside = false)}
             onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / (cardWidth + 10)))}
             contentContainerStyle={{ gap: 10 }}
           >
@@ -131,7 +135,7 @@ export default function Home() {
                 icon={look.icon}
                 iconTone={look.tone}
                 title={e.merchant ?? categoryName(categories, e.categoryId) ?? accountLabel(acc)}
-                meta={`${categoryName(categories, e.categoryId) ?? 'Uncategorized'} · ${whenLabel(e.occurredAt, now)}`}
+                meta={`${entryMeta(e, categories).split(' · ')[0]} · ${whenLabel(e.occurredAt, now)}`}
                 value={formatSigned(e.money)}
                 valueColor={e.money.minor > 0 ? p.pos : p.text}
                 last={i === recent.length - 1}
