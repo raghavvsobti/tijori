@@ -85,6 +85,18 @@ class SmsReaderModule : Module() {
     }
 
     // sinceMillis: only messages strictly newer than this (epoch millis). 0 reads the whole inbox.
+    // Text from a PDF (CAS statements), with its password. Rejects with BAD_PASSWORD.
+    AsyncFunction("readPdfText") { uri: String, password: String ->
+      try {
+        DocReader.pdfText(reactContext(), uri, password)
+      } catch (e: DocReader.BadPassword) {
+        throw expo.modules.kotlin.exception.CodedException("BAD_PASSWORD", "Wrong password", null)
+      }
+    }
+
+    // Text from a photo of a bill, read on the phone with ML Kit.
+    AsyncFunction("readImageText") { uri: String -> DocReader.imageText(reactContext(), uri) }
+
     AsyncFunction("scanInbox") { sinceMillis: Double, promise: expo.modules.kotlin.Promise ->
       promise.resolve(if (hasPermission()) readInbox(sinceMillis.toLong()) else emptyList<Map<String, Any>>())
     }

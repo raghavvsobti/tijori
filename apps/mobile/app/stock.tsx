@@ -38,7 +38,7 @@ export default function StockSheet() {
     if (!draft) return setError('Fill shares, total paid and today’s price');
     // A price the user typed replaces a fetched one; an untouched fetched price keeps its time.
     const samePrice = ex && ex.priceMinor === draft.priceMinor && ex.priceAt;
-    const s: Stock = { ...draft, id: ex?.id ?? newId('stk'), ...(samePrice ? { priceAt: ex.priceAt! } : {}) };
+    const s: Stock = { ...(ex?.isin ? { isin: ex.isin } : {}), ...(ex?.name ? { name: ex.name } : {}), ...(ex?.source ? { source: ex.source } : {}), ...draft, id: ex?.id ?? newId('stk'), ...(samePrice ? { priceAt: ex.priceAt! } : {}) };
     setStocks(ex ? stocks.map((x) => (x.id === ex.id ? s : x)) : [...stocks, s]);
     // A new holding gets today's price right away instead of waiting for tomorrow's run.
     if (!ex) void syncPrices(settings, true);

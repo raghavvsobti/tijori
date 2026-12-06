@@ -1,0 +1,147 @@
+import { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { useRouter } from 'expo-router';
+import { formatMoney, money } from '@tijori/core';
+import { FormInput, FormRow } from '../components/form';
+import { Card, GroupLabel, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
+import { readPdfText } from '../modules/sms-reader';
+import { useAppState } from '../lib/app-state';
+import { parseCas, type ImportedHolding } from '../lib/holdings';
+import { BROKER_KEYS_KEY, importCas, syncNav, type BrokerKeys } from '../lib/invest-sync';
+import { usePersisted } from '../lib/persisted';
+import { syncPrices } from '../lib/price-sync';
+import { useTheme } from '../lib/theme';
+
+/** Pick a CAS PDF, open it with the PAN password, check what Tijori found, then import. */
+export default function CasImport() {
+  const router = useRouter();
+  const { p } = useTheme();
+  const { settings } = useAppState();
+  const [keys, setKeys] = usePersisted<BrokerKeys>(settings, BROKER_KEYS_KEY, {});
+  const [password, setPassword] = useState(keys.casPassword ?? '');
+  const [found, setFound] = useState<ImportedHolding[] | null>(null);
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [raw, setRaw] = useState('');
+  const [showRaw, setShowRaw] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/connect'));
+  const keyOf = (h: ImportedHolding) => h.isin ?? h.name;
+  const fmt = (m: number) => formatMoney(money(m, 'INR'));
+
+  const pick = async () => {
+    setError('');
+    if (!password.trim()) return setError('Type the PDF password. It is your PAN in capitals.');
+    const r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    if (r.canceled || !r.assets?.[0]) return;
+    setBusy(true);
+    try {
+      const text = await readPdfText(r.assets[0].uri, password.trim());
+      setRaw(text);
+      const list = parseCas(text);
+      setFound(list);
+      setOff(new Set());
+      setKeys({ ...keys, casPassword: password.trim() });
+      if (list.length === 0) setError('No holdings found in this PDF. Is it a CAS from CDSL, NSDL or MF Central?');
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      setError(code === 'BAD_PASSWORD' || /password/i.test(String(e)) ? 'Wrong password. Use your PAN in capitals, like ABCDE1234F.' : e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const chosen = (found ?? []).filter((h) => !off.has(keyOf(h)));
+  const save = async () => {
+    setBusy(true);
+    const r = await importCas(settings, chosen);
+    setBusy(false);
+    if (r.error) return setError(r.error);
+    void syncPrices(settings, true);
+    void syncNav(settings, true);
+    router.replace('/invest');
+  };
+
+  const list = (kind: 'stock' | 'fund') => (found ?? []).filter((h) => h.kind === kind);
+  const section = (title: string, rows: ImportedHolding[]) =>
+    rows.length ? (
+      <>
+        <GroupLabel>{title}</GroupLabel>
+        <Card>
+          {rows.map((h, i) => {
+            const on = !off.has(keyOf(h));
+            return (
+              <Pressable
+                key={keyOf(h)}
+                testID={`cas.row.${keyOf(h)}`}
+                onPress={() => {
+                  const next = new Set(off);
+                  if (on) next.add(keyOf(h));
+                  else next.delete(keyOf(h));
+                  setOff(next);
+                }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: i === rows.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}
+              >
+                <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? p.accent : p.chev, backgroundColor: on ? p.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  {on ? <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>✓</Text> : null}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={{ fontSize: 16, color: on ? p.text : p.sub }}>{h.name}</Text>
+                  <Text style={{ fontSize: 13, color: p.sub }}>
+                    {h.units} {h.kind === 'fund' ? 'units' : 'shares'} · {h.isin}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 15, fontWeight: '600', color: on ? p.text : p.sub }}>{h.valueMinor ? fmt(h.valueMinor) : ''}</Text>
+              </Pressable>
+            );
+          })}
+        </Card>
+      </>
+    ) : null;
+
+  return (
+    <SheetScreen
+      testID="cas.screen"
+      title="Import CAS"
+      left={<NavLink label="Cancel" onPress={close} />}
+      right={found && chosen.length ? <NavLink testID="cas.save" label={`Import ${chosen.length}`} bold onPress={() => void save()} /> : undefined}
+    >
+      {Platform.OS === 'web' ? <Text style={{ fontSize: 15, color: p.sub }}>Reading PDFs works in the Android app.</Text> : null}
+      <Card>
+        <FormRow label="PDF password" last>
+          <FormInput testID="cas.password" value={password} onChange={setPassword} placeholder="Your PAN" caps secure />
+        </FormRow>
+      </Card>
+      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Download the CAS from cdslindia.com, nsdl.co.in or mfcentral.com. Tijori reads it on your phone. Nothing is uploaded.</Text>
+      <PrimaryButton testID="cas.pick" label={busy ? 'Reading…' : found ? 'Pick another PDF' : 'Pick CAS PDF'} onPress={() => void pick()} disabled={busy} />
+      {busy ? <ActivityIndicator /> : null}
+      {error ? <Text testID="cas.error" style={{ marginHorizontal: 16, fontSize: 15, color: p.neg }}>{error}</Text> : null}
+
+      {found?.length ? (
+        <Card style={{ padding: 16, gap: 2 }}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Found</Text>
+          <Text style={{ fontSize: 28, fontWeight: '700', color: p.text }}>{fmt(chosen.reduce((s, h) => s + (h.valueMinor ?? 0), 0))}</Text>
+          <Text style={{ fontSize: 13, color: p.sub }}>
+            {list('stock').length} shares · {list('fund').length} funds. Tap one to leave it out. Holdings from your last CAS import get replaced.
+          </Text>
+        </Card>
+      ) : null}
+      {section('Shares', list('stock'))}
+      {section('Mutual funds', list('fund'))}
+
+      {raw ? (
+        <>
+          <NavLink label={showRaw ? 'Hide PDF text' : 'Show PDF text'} onPress={() => setShowRaw(!showRaw)} />
+          {showRaw ? (
+            <Card style={{ padding: 12 }}>
+              <Text selectable style={{ fontSize: 11, color: p.sub, fontFamily: Platform.OS === 'android' ? 'monospace' : 'Menlo' }}>
+                {raw.slice(0, 6000)}
+              </Text>
+            </Card>
+          ) : null}
+        </>
+      ) : null}
+    </SheetScreen>
+  );
+}

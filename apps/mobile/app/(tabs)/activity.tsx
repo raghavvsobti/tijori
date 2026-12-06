@@ -7,6 +7,8 @@ import { useAppState } from '../../lib/app-state';
 import { formatSigned } from '../../lib/format';
 import { accountLabel, categoryName, entryMeta, groupByDay, timeOf } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
+import { RECEIPTS_KEY, openAttachment, type Receipts } from '../../lib/attachments';
+import { usePersisted } from '../../lib/persisted';
 
 type Filter = 'All' | CurrencyCode;
 
@@ -15,7 +17,8 @@ type Filter = 'All' | CurrencyCode;
 export default function Activity() {
   const router = useRouter();
   const { p } = useTheme();
-  const { store, categories, accounts, candidates, trackingOn, deleteEntry, undoDelete, canUndo, lastDeletedLabel, version } = useAppState();
+  const { store, categories, accounts, candidates, trackingOn, deleteEntry, undoDelete, canUndo, lastDeletedLabel, version, settings } = useAppState();
+  const [receipts] = usePersisted<Receipts>(settings, RECEIPTS_KEY, {});
   void version;
   const [revealed, setRevealed] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('All');
@@ -103,24 +106,36 @@ export default function Activity() {
                       icon={look.icon}
                       iconTone={look.tone}
                       title={label}
-                      meta={entryMeta(e, categories)}
+                      meta={`${entryMeta(e, categories)}${receipts[e.id] ? ' · Bill' : ''}`}
                       value={formatSigned(e.money)}
                       valueColor={e.kind === 'transfer' ? p.sub : e.money.minor > 0 ? p.pos : p.text}
                       onPress={() => setRevealed((r) => (r === e.id ? null : e.id))}
                       last={i === g.rows.length - 1 && !open}
                     />
                     {open ? (
+                      <View style={{ flexDirection: 'row' }}>
+                      {receipts[e.id] ? (
+                        <Pressable
+                          testID={`${rowId}.bill`}
+                          onPress={() => void openAttachment(receipts[e.id]!)}
+                          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: p.accent }}
+                        >
+                          <Icon name="doc" size={16} color="#FFFFFF" />
+                          <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>View bill</Text>
+                        </Pressable>
+                      ) : null}
                       <Pressable
                         testID={`${rowId}.delete`}
                         onPress={() => {
                           setRevealed(null);
                           deleteEntry(e.id);
                         }}
-                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: '#D70015' }}
+                        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: '#D70015' }}
                       >
                         <Icon name="trash" size={16} color="#FFFFFF" />
                         <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>Delete</Text>
                       </Pressable>
+                      </View>
                     ) : null}
                   </View>
                 );

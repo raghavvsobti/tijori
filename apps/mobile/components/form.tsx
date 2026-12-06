@@ -23,6 +23,8 @@ export function FormInput({
   keyboard,
   testID,
   caps,
+  secure,
+  raw,
 }: {
   value: string;
   onChange: (t: string) => void;
@@ -30,6 +32,10 @@ export function FormInput({
   keyboard?: KeyboardTypeOptions;
   testID?: string;
   caps?: boolean;
+  /** Hides the text, for secrets and passwords. */
+  secure?: boolean;
+  /** No auto-capitals or autocorrect, for keys and codes. */
+  raw?: boolean;
 }) {
   const { p } = useTheme();
   return (
@@ -40,7 +46,9 @@ export function FormInput({
       placeholder={placeholder}
       placeholderTextColor={p.chev}
       keyboardType={keyboard}
-      autoCapitalize={caps ? 'characters' : 'sentences'}
+      autoCapitalize={caps ? 'characters' : raw || secure ? 'none' : 'sentences'}
+      autoCorrect={!(raw || secure)}
+      secureTextEntry={secure}
       style={{ ...noOutline, flex: 1, minWidth: 0, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
     />
   );

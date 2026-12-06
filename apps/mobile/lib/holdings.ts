@@ -1,0 +1,185 @@
+import { newId } from './ids';
+import type { HoldingSource, Sip, Stock } from './investments';
+
+/** One share or fund line from a statement or a broker, before it becomes a Stock or a Sip. */
+export interface ImportedHolding {
+  kind: 'stock' | 'fund';
+  isin?: string;
+  /** Yahoo symbol for shares (RELIANCE.NS), when known. */
+  symbol?: string;
+  name: string;
+  units: number;
+  /** Price per unit and total value today, in paise. */
+  priceMinor?: number;
+  valueMinor?: number;
+  /** What was paid in total, in paise, when the source says. */
+  investedMinor?: number;
+}
+
+const ISIN = /\bIN[EF][0-9A-Z]{9}\b/g;
+const NUM = /(?<![\w.])-?\d{1,3}(?:,\d{2,3})*(?:\.\d+)?(?![\w])|(?<![\w.,])-?\d+(?:\.\d+)?(?![\w,])/g;
+const toNum = (s: string): number => Number(s.replace(/,/g, ''));
+const paise = (n: number): number => Math.round(n * 100);
+const near = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(0.02, b * 0.015);
+
+/** Finds units × price = value among the numbers of one holding line, the value as far right as
+ *  possible. Works for the CDSL, NSDL and MF Central layouts without knowing which one it is. */
+export function unitsPriceValue(nums: readonly number[]): { units: number; price: number; value: number } | null {
+  for (let k = nums.length - 1; k >= 2; k--) {
+    const v = nums[k]!;
+    if (!(v > 0)) continue;
+    for (let i = 0; i < k; i++)
+      for (let j = i + 1; j < k; j++) {
+        const [u, p] = [nums[i]!, nums[j]!];
+        if (u > 0 && p > 0 && near(u * p, v)) return { units: u, price: p, value: v };
+      }
+  }
+  return null;
+}
+
+const clean = (s: string): string =>
+  s
+    .replace(/#.*$/, '')
+    .replace(/\s+-\s*(EQUITY SHARES?|EQ|ORDINARY SHARES).*$/i, '')
+    .replace(/\b(ISIN|Folio No|Folio)\b.*$/i, '')
+    .replace(/[^A-Za-z0-9&().,'\- ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Reads holdings out of a Consolidated Account Statement's text (CDSL, NSDL or MF Central).
+ *  Every ISIN starts a holding; its numbers give units, price and value. Lines it cannot make
+ *  sense of are skipped, and the same ISIN in two demat accounts adds up. */
+export function parseCas(text: string): ImportedHolding[] {
+  const flat = text.replace(/\r/g, '');
+  const hits = [...flat.matchAll(ISIN)];
+  const out = new Map<string, ImportedHolding>();
+  hits.forEach((m, n) => {
+    const isin = m[0];
+    const start = m.index!;
+    const end = Math.min(hits[n + 1]?.index ?? flat.length, start + 900);
+    const chunk = flat.slice(start + isin.length, end);
+    const lineStart = flat.lastIndexOf('\n', start) + 1;
+    const before = flat.slice(lineStart, start).replace(/[-–:(]*\s*ISIN\s*[:-]?\s*$/i, '');
+    const cams = /Closing Unit Balance:?\s*([\d,]+\.?\d*)/i.exec(chunk);
+    let units: number;
+    let value: number;
+    let price: number | undefined;
+    let invested: number | undefined;
+    if (cams) {
+      units = toNum(cams[1]!);
+      const mv = /Market Value[^:]*:\s*(?:INR|Rs\.?|₹)?\s*([\d,]+\.?\d*)/i.exec(chunk);
+      const nav = /NAV[^:]*:\s*(?:INR|Rs\.?|₹)?\s*([\d,]+\.?\d*)/i.exec(chunk);
+      const cost = /(?:Total )?Cost Value:?\s*(?:INR|Rs\.?|₹)?\s*([\d,]+\.?\d*)/i.exec(chunk);
+      price = nav ? toNum(nav[1]!) : undefined;
+      value = mv ? toNum(mv[1]!) : price !== undefined ? units * price : NaN;
+      invested = cost ? toNum(cost[1]!) : undefined;
+    } else {
+      const firstLines = chunk.split('\n').slice(0, 3).join(' ');
+      const found = unitsPriceValue([...firstLines.matchAll(NUM)].map((x) => toNum(x[0])));
+      if (!found) return;
+      ({ units, value, price } = found);
+    }
+    if (!(units > 0) || !(value > 0)) return;
+    const firstLine = chunk.split('\n')[0] ?? '';
+    const name = clean(before) || clean(firstLine.split(/\s\d/)[0] ?? '') || isin;
+    const prev = out.get(isin);
+    out.set(isin, {
+      kind: isin.startsWith('INF') ? 'fund' : 'stock',
+      isin,
+      name: prev?.name ?? name,
+      units: (prev?.units ?? 0) + units,
+      valueMinor: (prev?.valueMinor ?? 0) + paise(value),
+      ...(price !== undefined ? { priceMinor: paise(price) } : prev?.priceMinor !== undefined ? { priceMinor: prev.priceMinor } : {}),
+      ...(invested !== undefined || prev?.investedMinor !== undefined ? { investedMinor: (prev?.investedMinor ?? 0) + paise(invested ?? 0) } : {}),
+    });
+  });
+  return [...out.values()];
+}
+
+/** NAV per ISIN from AMFI's daily NAVAll.txt: "code;isin1;isin2;name;nav;date" lines. */
+export function parseAmfi(text: string): Map<string, number> {
+  const navs = new Map<string, number>();
+  for (const line of text.split('\n')) {
+    const parts = line.split(';');
+    if (parts.length < 6) continue;
+    const nav = Number(parts[4]);
+    if (!(nav > 0)) continue;
+    for (const isin of [parts[1], parts[2]]) if (isin && /^INF[0-9A-Z]{9}$/.test(isin.trim())) navs.set(isin.trim(), nav);
+  }
+  return navs;
+}
+
+export const AMFI_URL = 'https://www.amfiindia.com/spages/NAVAll.txt';
+
+/** Picks the NSE listing (then BSE) from a Yahoo search reply for an ISIN. */
+export function symbolFromSearch(json: unknown): string | null {
+  const quotes = (json as { quotes?: { symbol?: string }[] })?.quotes ?? [];
+  const syms = quotes.map((q) => q.symbol).filter((s): s is string => typeof s === 'string');
+  return syms.find((s) => s.endsWith('.NS')) ?? syms.find((s) => s.endsWith('.BO')) ?? null;
+}
+
+export const searchUrl = (isin: string) => `https://query2.finance.yahoo.com/v1/finance/search?q=${isin}&quotesCount=5&newsCount=0`;
+
+const baseSym = (s: string) => s.toUpperCase().replace(/\.(NS|BO)$/, '');
+
+/** Puts synced shares in the list. Holdings from this source are replaced as a whole (a sold share
+ *  disappears). A typed holding with the same ISIN or symbol is replaced too, so nothing counts twice. */
+export function mergeStocks(existing: readonly Stock[], incoming: readonly ImportedHolding[], source: HoldingSource, at: string): Stock[] {
+  const shares = incoming.filter((h) => h.kind === 'stock');
+  const isins = new Set(shares.map((h) => h.isin).filter(Boolean));
+  const syms = new Set(shares.map((h) => h.symbol && baseSym(h.symbol)).filter(Boolean));
+  const keep = existing.filter((s) => s.source !== source && !(s.isin && isins.has(s.isin)) && !((s.source ?? 'manual') === 'manual' && syms.has(baseSym(s.symbol))));
+  const byKey = new Map(existing.map((s) => [s.isin ?? baseSym(s.symbol), s]));
+  const added = shares.map((h): Stock => {
+    const old = byKey.get(h.isin ?? baseSym(h.symbol ?? h.name));
+    const price = h.priceMinor ?? (h.valueMinor && h.units ? Math.round(h.valueMinor / h.units) : (old?.priceMinor ?? 0));
+    return {
+      id: old?.id ?? newId('stk'),
+      symbol: h.symbol ?? old?.symbol ?? h.name,
+      market: 'India',
+      units: h.units,
+      investedMinor: h.investedMinor ?? old?.investedMinor ?? Math.round(price * h.units),
+      priceMinor: price,
+      priceAt: at,
+      ...(h.isin ? { isin: h.isin } : {}),
+      name: h.name,
+      source,
+    };
+  });
+  return [...keep, ...added];
+}
+
+/** Same as mergeStocks, for mutual funds. Each fund keeps its SIP amount and date if you set one. */
+export function mergeFunds(existing: readonly Sip[], incoming: readonly ImportedHolding[], source: HoldingSource, today: string): Sip[] {
+  const funds = incoming.filter((h) => h.kind === 'fund');
+  const isins = new Set(funds.map((h) => h.isin).filter(Boolean));
+  const keep = existing.filter((s) => s.source !== source && !(s.isin && isins.has(s.isin)));
+  const byIsin = new Map(existing.filter((s) => s.isin).map((s) => [s.isin!, s]));
+  const added = funds.map((h): Sip => {
+    const old = h.isin ? byIsin.get(h.isin) : undefined;
+    const value = h.valueMinor ?? (h.priceMinor ? Math.round(h.priceMinor * h.units) : 0);
+    return {
+      id: old?.id ?? newId('sip'),
+      name: old?.name ?? h.name,
+      ...(old?.platform ? { platform: old.platform } : {}),
+      currency: 'INR',
+      monthlyMinor: old?.monthlyMinor ?? 0,
+      day: old?.day ?? 1,
+      startOn: old?.startOn ?? today,
+      investedMinor: h.investedMinor ?? old?.investedMinor ?? value,
+      valueMinor: value,
+      ...(h.isin ? { isin: h.isin } : {}),
+      units: h.units,
+      source,
+    };
+  });
+  return [...keep, ...added];
+}
+
+/** New value of every fund that has units and an ISIN with a NAV. */
+export function revalueFunds(list: readonly Sip[], navs: Map<string, number>): Sip[] {
+  return list.map((s) => {
+    const nav = s.isin ? navs.get(s.isin) : undefined;
+    return nav && s.units ? { ...s, valueMinor: Math.round(nav * s.units * 100) } : s;
+  });
+}

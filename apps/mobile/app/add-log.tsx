@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Card, GroupLabel, Icon, NavLink, Segmented, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
@@ -11,6 +11,11 @@ import { FormSwitch, isDate } from '../components/form';
 import type { Entry } from '@tijori/core';
 import { accountLabel } from '../lib/present';
 import { categoryLook, tone, useTheme } from '../lib/theme';
+import { RECEIPTS_KEY, removeAttachment, takeBillPhoto, type Receipts } from '../lib/attachments';
+import type { Attachment } from '../lib/assets';
+import { usePersisted } from '../lib/persisted';
+import { readReceipt } from '../lib/receipt';
+import { readImageText } from '../modules/sms-reader';
 
 type Kind = 'expense' | 'income';
 
@@ -20,7 +25,11 @@ export default function AddLog() {
   const router = useRouter();
   const { p } = useTheme();
   const params = useLocalSearchParams<{ account?: string; category?: string }>();
-  const { accounts, categories, addEntry, addPastEntry, store } = useAppState();
+  const { accounts, categories, addEntry, addPastEntry, store, settings } = useAppState();
+  const [receipts, setReceipts] = usePersisted<Receipts>(settings, RECEIPTS_KEY, {});
+  const [bill, setBill] = useState<Attachment | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanNote, setScanNote] = useState('');
   const [kind, setKind] = useState<Kind>('expense');
   const [accountId, setAccountId] = useState(params.account ?? accounts.find((a) => a.kind !== 'cash')?.id ?? accounts[0]?.id ?? '');
   const [amountText, setAmountText] = useState('');
@@ -34,6 +43,27 @@ export default function AddLog() {
   // Behind the account's last balance update? Then the bank balance the user typed likely includes it.
   const past = !!account && isDate(date) && !!anchorAfter(store.entries(), account.id, `${date}T12:00`);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
+
+  const scan = async (from: 'camera' | 'gallery') => {
+    setScanNote('');
+    try {
+      const photo = await takeBillPhoto(from);
+      if (!photo) return;
+      if (bill) removeAttachment(bill);
+      setBill(photo);
+      setScanning(true);
+      const guess = readReceipt(await readImageText(photo.uri));
+      if (guess.amount) setAmountText(guess.amount);
+      if (guess.merchant && !merchant.trim()) setMerchant(guess.merchant);
+      if (guess.date && guess.date <= nowLocal().slice(0, 10)) setDate(guess.date);
+      setKind('expense');
+      setScanNote(guess.amount ? 'Filled from the bill. Check the amount before you save.' : 'Could not find the total. Type it in.');
+    } catch (e) {
+      setScanNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const save = () => {
     if (!account) return;
@@ -60,6 +90,7 @@ export default function AddLog() {
     };
     if (today) addEntry(entry);
     else addPastEntry(entry, past && keep);
+    if (bill) setReceipts({ ...receipts, [entry.id]: bill });
     close();
   };
 
@@ -67,7 +98,15 @@ export default function AddLog() {
     <SheetScreen
       testID="add-log.screen"
       title="New log"
-      left={<NavLink label="Cancel" onPress={close} />}
+      left={
+        <NavLink
+          label="Cancel"
+          onPress={() => {
+            if (bill) removeAttachment(bill);
+            close();
+          }}
+        />
+      }
       right={<NavLink testID="add-log.save" label="Save" bold onPress={save} />}
     >
       <Segmented<Kind>
@@ -81,6 +120,26 @@ export default function AddLog() {
           setCategoryId(undefined);
         }}
       />
+
+      {Platform.OS !== 'web' ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable testID="add-log.scan" onPress={() => void scan('camera')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 12, backgroundColor: p.card }}>
+            <Icon name="camera" size={18} color={p.accent} />
+            <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>Scan bill</Text>
+          </Pressable>
+          <Pressable testID="add-log.bill-gallery" onPress={() => void scan('gallery')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 12, backgroundColor: p.card }}>
+            <Icon name="doc" size={18} color={p.accent} />
+            <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>From photos</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {bill || scanning || scanNote ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {bill ? <Image source={{ uri: bill.uri }} style={{ width: 48, height: 64, borderRadius: 8, backgroundColor: p.fill }} /> : null}
+          {scanning ? <ActivityIndicator /> : null}
+          <Text style={{ flex: 1, fontSize: 13, color: p.sub }}>{scanning ? 'Reading the bill…' : scanNote}</Text>
+        </View>
+      ) : null}
 
       <View style={{ alignItems: 'center', gap: 10, paddingTop: 18, paddingBottom: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>

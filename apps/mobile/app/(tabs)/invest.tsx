@@ -164,6 +164,10 @@ export default function Invest() {
         ))}
       </Card>
 
+      <Card>
+        <Row testID="invest.connect" icon="link" iconTone="green" title="Connect Zerodha, Groww or CAS" meta="Bring in shares and funds on their own" chevron onPress={() => router.push('/connect')} last />
+      </Card>
+
       {soon.length ? (
         <>
           <GroupLabel>Coming up</GroupLabel>
