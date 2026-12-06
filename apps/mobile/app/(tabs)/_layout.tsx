@@ -4,21 +4,23 @@ import { isSideways, swipeGuard, swipeTarget } from '../../lib/swipe';
 import { Slot, useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/ui';
+import { NetWorthSnapshot } from './wealth';
 import { useTheme, type IconName } from '../../lib/theme';
 
-type TabKey = 'home' | 'activity' | 'budgets' | 'wealth' | 'insights' | 'settings';
+type TabKey = 'home' | 'activity' | 'budgets' | 'invest' | 'wealth' | 'insights' | 'settings';
 
 const TABS: { key: TabKey; label: string; href: string; icon: IconName }[] = [
   { key: 'home', label: 'Home', href: '/', icon: 'home' },
   { key: 'activity', label: 'Activity', href: '/activity', icon: 'activity' },
   { key: 'budgets', label: 'Budgets', href: '/budgets', icon: 'budget' },
-  { key: 'wealth', label: 'Wealth', href: '/wealth', icon: 'wealth' },
+  { key: 'invest', label: 'Invest', href: '/invest', icon: 'income' },
+  { key: 'wealth', label: 'Net worth', href: '/wealth', icon: 'wealth' },
   { key: 'insights', label: 'Insights', href: '/insights', icon: 'insights' },
   { key: 'settings', label: 'Settings', href: '/settings', icon: 'settings' },
 ];
 
 /** The design's translucent tab bar: 26pt stroke icons over 10pt labels, accent when active.
- *  Six tabs don't fit a phone, so the bar scrolls sideways; the last tab peeks in as the cue.
+ *  Seven tabs don't fit a phone, so the bar scrolls sideways; the last tab peeks in as the cue.
  *  Hand-rolled (not expo-router's Tabs) to keep the tab.<key> testIDs the e2e suite expects. */
 export default function TabsLayout() {
   const router = useRouter();
@@ -80,6 +82,7 @@ export default function TabsLayout() {
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       <Animated.View style={{ flex: 1, overflow: 'hidden', transform: [{ translateX: shift }] }} {...pan.panHandlers}>
         <Slot />
+        <NetWorthSnapshot />
       </Animated.View>
       <View
         testID="tab"
