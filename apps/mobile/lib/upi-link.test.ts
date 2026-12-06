@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { anAccount } from '@tijori/test-kit';
-import { linkUpi, upiAccount } from './upi-link';
+import { firstUpiTarget, linkUpi, upiAccount } from './upi-link';
 
 describe('linking UPI apps to an account', () => {
   const sbi = anAccount({ id: 'sbi', currency: 'INR', smsSenders: ['SBIINB'] });
@@ -22,5 +22,12 @@ describe('linking UPI apps to an account', () => {
     const linked = linkUpi([sbi], 'sbi');
     expect(linkUpi(linked, null)[0]!.smsSenders).toEqual(['SBIINB']);
     expect(linkUpi(linked, 'sbi')).toEqual([]);
+  });
+
+  it('picks the first INR bank when none is linked, never cash or another currency', () => {
+    const cash = anAccount({ id: 'cash', kind: 'cash', currency: 'INR', smsSenders: [] });
+    const enbd = anAccount({ id: 'enbd', currency: 'AED', smsSenders: ['ENBD'] });
+    expect(firstUpiTarget([cash, enbd, sbi, hdfc])?.id).toBe('sbi');
+    expect(firstUpiTarget([cash, enbd])).toBeUndefined();
   });
 });

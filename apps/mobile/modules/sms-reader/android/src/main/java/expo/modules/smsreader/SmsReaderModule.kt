@@ -33,6 +33,11 @@ class SmsReaderModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SmsReader")
 
+    // While the JS runtime is alive, every UPI notification nudges the app to drain the queue.
+    OnCreate {
+      UpiNotificationListener.onNotification = { n -> sendEvent("onUpiNotification", n) }
+    }
+
     // Fires once per native-reported SMS, backlog and live alike is NOT funneled through here —
     // only new, post-registration messages are; the backlog is read once via scanInbox() instead.
     Events("onSmsReceived", "onUpiNotification")
@@ -63,6 +68,8 @@ class SmsReaderModule : Module() {
     // Notifications that came while the app was closed, oldest first. Clears the queue.
     Function("drainUpiNotifications") { UpiNotificationListener.drain(reactContext()) }
 
+    Function("lastUpiNotification") { UpiNotificationListener.last(reactContext()) }
+
     AsyncFunction("getPermissionStatus") { promise: expo.modules.kotlin.Promise ->
       promise.resolve(if (hasPermission()) "granted" else "undetermined")
     }
@@ -86,11 +93,9 @@ class SmsReaderModule : Module() {
         }
         receiverRegistered = true
       }
-      UpiNotificationListener.onNotification = { n -> sendEvent("onUpiNotification", n) }
     }
 
     OnStopObserving {
-      UpiNotificationListener.onNotification = null
       if (receiverRegistered) {
         SmsReceiver.unregister(reactContext())
         receiverRegistered = false

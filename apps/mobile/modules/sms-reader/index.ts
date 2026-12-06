@@ -18,6 +18,7 @@ interface SmsReaderNativeModule {
   isNotificationAccessGranted(): boolean;
   openNotificationAccessSettings(): void;
   drainUpiNotifications(): NativeUpiNotification[];
+  lastUpiNotification(): NativeUpiNotification | null;
   canNotify(): boolean;
   requestNotifyPermission(): Promise<{ status: string; granted: boolean }>;
   notify(title: string, text: string): void;
@@ -89,13 +90,16 @@ export function drainUpiNotifications(senderFor: (pkg: string) => string | undef
   return native.drainUpiNotifications().map((n) => toUpi(n, senderFor)).filter((n): n is UpiNotification => n !== null);
 }
 
-export function addUpiNotificationListener(senderFor: (pkg: string) => string | undefined, listener: (n: UpiNotification) => void): EventSubscription | null {
-  return native
-    ? native.addListener('onUpiNotification', (n) => {
-        const u = toUpi(n, senderFor);
-        if (u) listener(u);
-      })
-    : null;
+/** Fires on each new UPI notification while the app runs. The notification itself waits in the
+ *  native queue: call drainUpiNotifications() to read it, so none is ever lost. */
+export function addUpiNudgeListener(listener: () => void): EventSubscription | null {
+  return native ? native.addListener('onUpiNotification', () => listener()) : null;
+}
+
+/** The latest UPI notification the phone handed to Tijori, read or not. */
+export function lastUpiNotification(): { body: string; receivedAt: string } | null {
+  const n = native?.lastUpiNotification();
+  return n ? { body: n.body, receivedAt: localIsoFromMillis(n.receivedAtMillis) } : null;
 }
 
 /** Can Tijori post transaction alerts? (Android 13+ asks; older Android always allows.) */

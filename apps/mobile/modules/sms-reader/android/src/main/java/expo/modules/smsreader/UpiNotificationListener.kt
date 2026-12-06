@@ -19,14 +19,16 @@ class UpiNotificationListener : NotificationListenerService() {
   override fun onNotificationPosted(sbn: StatusBarNotification) {
     if (sbn.packageName !in UPI_PACKAGES) return
     val n = notificationText(sbn) ?: return
+    // Always queue first: the app reads the queue, so nothing is lost if JS isn't listening yet.
+    enqueue(applicationContext, n)
+    saveLast(applicationContext, n)
     val live = onNotification
     if (live != null) {
-      live(n)
+      live(n) // a nudge: the app drains the queue
     } else {
-      enqueue(applicationContext, n)
-      val sender = SENDERS[sbn.packageName]
       val body = n["body"] as String
-      if (sender != null && Notifier.isWatched(applicationContext, sender) && Notifier.looksLikePayment(body)) {
+      // UPI apps are the user's own, so alert without waiting for a linked account.
+      if (Notifier.isTracking(applicationContext) && Notifier.looksLikePayment(body)) {
         Notifier.show(applicationContext, "New UPI payment", Notifier.preview(body))
       }
     }
@@ -38,13 +40,6 @@ class UpiNotificationListener : NotificationListenerService() {
       "com.phonepe.app",
       "net.one97.paytm",
       "in.org.npci.upiapp",
-    )
-    /** Same IDs as UPI_APPS in @tijori/core. */
-    private val SENDERS = mapOf(
-      "com.google.android.apps.nbu.paisa.user" to "GPAY",
-      "com.phonepe.app" to "PHONEPE",
-      "net.one97.paytm" to "PAYTM",
-      "in.org.npci.upiapp" to "BHIM",
     )
     private const val PREFS = "tijori_upi_queue"
     private const val KEY = "items"
@@ -67,6 +62,17 @@ class UpiNotificationListener : NotificationListenerService() {
       list.put(JSONObject(n))
       while (list.length() > MAX) list.remove(0)
       prefs.edit().putString(KEY, list.toString()).apply()
+    }
+
+    fun saveLast(context: Context, n: Map<String, Any>) {
+      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("last", JSONObject(n).toString()).apply()
+    }
+
+    /** The most recent UPI notification seen, for the app's "Last seen" line. */
+    fun last(context: Context): Map<String, Any>? {
+      val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("last", null) ?: return null
+      val o = JSONObject(raw)
+      return mapOf("packageName" to o.getString("packageName"), "body" to o.getString("body"), "receivedAtMillis" to o.getDouble("receivedAtMillis"))
     }
 
     @Synchronized fun drain(context: Context): List<Map<String, Any>> {
