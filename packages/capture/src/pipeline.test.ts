@@ -102,4 +102,21 @@ describe('capture pipeline', () => {
     // the same amount again, much later, is a new payment
     expect(processMessage(aRawMessage({ id: 's2', sender: 'VM-SBIINB-S', body: 'Your A/c XX1234 is credited with Rs 501.00 on 06-12-26 by UPI ref 2', receivedAt: '2026-12-06T18:00' }), ctx)).toBe('candidate');
   });
+
+  it('keeps two equal UPI payments a few minutes apart as two, and each bank SMS echo merges once', () => {
+    const sbi = anAccount({ id: 'sbi', currency: 'INR', institution: 'SBI', smsSenders: ['SBIINB', 'GPAY'] });
+    const s = new MemoryStore([sbi], [], [], []);
+    let n = 0;
+    const ctx = { store: s, trackingOn: true, newId: (p: string) => `${p}_${++n}`, profiles: profilesFor([sbi]) };
+    const gpay = (id: string, at: string) => aRawMessage({ id, sender: 'GPAY', body: 'PUSHKAR SHARMA paid you ₹1.00 Tap to view.', receivedAt: at });
+    const sms = (id: string, at: string) => aRawMessage({ id, sender: 'VM-SBIINB-S', body: `Your A/c XX1234 is credited with Rs 1.00 on 06-12-26 by UPI ref ${id}`, receivedAt: at });
+    expect(processMessage(gpay('g1', '2026-12-06T16:55'), ctx)).toBe('candidate');
+    expect(processMessage(gpay('g2', '2026-12-06T16:58'), ctx)).toBe('candidate');
+    expect(processMessage(sms('s1', '2026-12-06T16:56'), ctx)).toBe('skipped');
+    expect(processMessage(sms('s2', '2026-12-06T16:59'), ctx)).toBe('skipped');
+    expect(s.candidates()).toHaveLength(2);
+    expect(s.events().filter((e) => e.type === 'echo')).toHaveLength(2);
+    // a third bank SMS with no UPI twin is its own payment
+    expect(processMessage(sms('s3', '2026-12-06T17:00'), ctx)).toBe('candidate');
+  });
 });

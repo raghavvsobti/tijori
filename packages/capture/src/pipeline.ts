@@ -3,7 +3,9 @@ import {
   balanceOf,
   checkBalance,
   isDuplicate,
-  isEchoFromOtherSource,
+  findEchoSource,
+  normalizeSender,
+  UPI_SENDERS,
   makeTransfer,
   pairRefund,
   parseBankSms,
@@ -64,7 +66,9 @@ export type LogEvent =
   | { type: 'auto-saved'; messageId: string; entryId: string; ruleId: string }
   | { type: 'refund-paired'; entryId: string; originalId: string }
   | { type: 'cash-withdrawal'; transferId: string }
-  | { type: 'balance-check'; accountId: string; check: BalanceCheck };
+  | { type: 'balance-check'; accountId: string; check: BalanceCheck }
+  /** A bank SMS and a UPI app notification for one payment: the later one is not counted again. */
+  | { type: 'echo'; messageId: string; matchedMessageId: string };
 
 export interface CaptureContext {
   store: CaptureStore;
@@ -83,7 +87,10 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   const accounts = store.accounts();
   const bankAccounts = accounts.filter((a) => a.smsSenders.some((s) => senderMatches(s, raw.sender)));
   if (!bankAccounts.length) return skip(ctx, raw, 'unknown-account');
-  if (isDuplicate(raw, store.recentMessages())) return skip(ctx, raw, 'duplicate');
+  // UPI notifications are de-duplicated on the phone by notification, so two equal payments with
+  // identical wording ("X paid you ₹1.00") stay two. Bank SMS repeats are caught by text here.
+  const fromUpiApp = UPI_SENDERS.includes(normalizeSender(raw.sender));
+  if (!fromUpiApp && isDuplicate(raw, store.recentMessages())) return skip(ctx, raw, 'duplicate');
   store.saveMessage(raw);
 
   const parsed = parseBankSms(raw, ctx.profiles ?? BANK_PROFILES);
@@ -105,7 +112,12 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
     ...store.candidates().map((c) => ({ accountId: c.accountId, amountMinor: c.money.minor, raw: byId.get(c.rawMessageId) })),
     ...store.entries().filter((e) => e.rawMessageId).map((e) => ({ accountId: e.accountId, amountMinor: e.money.minor, raw: byId.get(e.rawMessageId!) })),
   ];
-  if (isEchoFromOtherSource(raw, account.id, signed.minor, earlier)) return skip(ctx, raw, 'duplicate');
+  const matched = new Set(store.events().flatMap((e) => (e.type === 'echo' ? [e.matchedMessageId] : [])));
+  const echoOf = findEchoSource(raw, account.id, signed.minor, earlier, matched);
+  if (echoOf) {
+    store.log({ type: 'echo', messageId: raw.id, matchedMessageId: echoOf });
+    return 'skipped';
+  }
 
   if (parsed.isAtm) {
     const cash = accounts.find((a) => a.kind === 'cash' && a.currency === account.currency);

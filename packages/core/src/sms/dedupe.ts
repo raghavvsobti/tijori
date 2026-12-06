@@ -17,19 +17,23 @@ export function isDuplicate(msg: RawMessage, recent: readonly RawMessage[]): boo
 
 /** One payment often arrives twice from different sources: a UPI app notification and the bank's
  *  SMS. Same account, same signed amount, a different sender, within the window = the same money.
- *  `earlier` lists what is already captured with the message it came from. */
-export function isEchoFromOtherSource(
+ *  Returns the id of the earlier message it repeats. `alreadyMatched` holds ids that have absorbed
+ *  an echo before: each capture absorbs one, so two real ₹1 payments plus their two bank SMS stay
+ *  two payments. */
+export function findEchoSource(
   msg: RawMessage,
   accountId: string,
   amountMinor: number,
   earlier: readonly { accountId: string; amountMinor: number; raw: RawMessage | undefined }[],
-): boolean {
-  return earlier.some(
+  alreadyMatched: ReadonlySet<string> = new Set(),
+): string | undefined {
+  return earlier.find(
     (e) =>
       e.raw !== undefined &&
+      !alreadyMatched.has(e.raw.id) &&
       e.accountId === accountId &&
       e.amountMinor === amountMinor &&
       !senderMatches(e.raw.sender, msg.sender) &&
       Math.abs(minutesBetween(e.raw.receivedAt, msg.receivedAt)) <= DUPLICATE_WINDOW_MINUTES,
-  );
+  )?.raw?.id;
 }

@@ -19,6 +19,9 @@ class UpiNotificationListener : NotificationListenerService() {
   override fun onNotificationPosted(sbn: StatusBarNotification) {
     if (sbn.packageName !in UPI_PACKAGES) return
     val n = notificationText(sbn) ?: return
+    // Apps re-post a notification when they update it. Same notification, same text: read once.
+    // A new payment is a new notification (new key or new time), even with identical wording.
+    if (!firstSighting(applicationContext, "${sbn.key}|${sbn.notification?.`when` ?: sbn.postTime}|${n["body"]}")) return
     // Always queue first: the app reads the queue, so nothing is lost if JS isn't listening yet.
     enqueue(applicationContext, n)
     saveLast(applicationContext, n)
@@ -62,6 +65,16 @@ class UpiNotificationListener : NotificationListenerService() {
       list.put(JSONObject(n))
       while (list.length() > MAX) list.remove(0)
       prefs.edit().putString(KEY, list.toString()).apply()
+    }
+
+    @Synchronized fun firstSighting(context: Context, key: String): Boolean {
+      val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      val seen = JSONArray(prefs.getString("seen", "[]"))
+      for (i in 0 until seen.length()) if (seen.getString(i) == key) return false
+      seen.put(key)
+      while (seen.length() > 300) seen.remove(0)
+      prefs.edit().putString("seen", seen.toString()).apply()
+      return true
     }
 
     fun saveLast(context: Context, n: Map<String, Any>) {
