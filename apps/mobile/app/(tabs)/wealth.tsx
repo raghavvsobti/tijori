@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { balanceOf, formatMoney, money, type CurrencyCode } from '@tijori/core';
-import { Card, Row, Screen } from '../../components/ui';
+import { Card, CircleButton, Row, Screen } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
 import { CURRENCY_NAME } from '../../lib/present';
 import { useTheme } from '../../lib/theme';
@@ -17,10 +17,14 @@ export default function Wealth() {
   for (const a of accounts) byCurrency.set(a.currency, [...(byCurrency.get(a.currency) ?? []), a]);
 
   return (
-    <Screen title="Wealth">
+    <Screen title="Wealth" actions={<CircleButton testID="wealth.add" icon="plus" label="Add account" onPress={() => router.push('/bank')} />}>
       <Card>
         <Row icon="cash" iconTone="green" title="Cash wallet" meta="Withdrawals and cash spends" chevron onPress={() => router.push('/cash')} />
         <Row icon="givetake" iconTone="orange" title="Give & Take" meta="Money you lent or owe" chevron onPress={() => router.push('/give-take')} last />
+      </Card>
+
+      <Card>
+        <Row icon="bank" iconTone="blue" title="Banks & accounts" meta="Add a bank or change one" chevron onPress={() => router.push('/banks')} last />
       </Card>
 
       {[...byCurrency.entries()].map(([code, list]) => {
@@ -46,6 +50,8 @@ export default function Wealth() {
                       {formatMoney(bal)}
                     </Text>
                   }
+                  onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })}
+                  chevron
                   last={i === balances.length - 1}
                 />
               ))}

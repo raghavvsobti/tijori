@@ -32,6 +32,10 @@ export interface CaptureStore {
   /** Everything `log()` has recorded, oldest first. The app's activity log (#18) reads this to
    *  show "OTP skipped", "Duplicate ignored", and the rest of the capture trail. */
   events(): LogEvent[];
+  /** Adds an account, or replaces the one with the same id (bank added or edited after setup). */
+  saveAccount(a: Account): void;
+  /** Removes an account. Its entries stay, so history and balances elsewhere are kept. */
+  removeAccount(id: string): void;
   saveMessage(m: RawMessage): void;
   saveEntry(e: Entry): void;
   deleteEntry(id: string): void;

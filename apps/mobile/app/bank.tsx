@@ -1,0 +1,139 @@
+import { useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { BANK_PROFILES, findProfile, type Account, type AccountKind, type CurrencyCode } from '@tijori/core';
+import { Card, GroupLabel, NavLink, PrimaryButton, Segmented, SheetScreen, noOutline } from '../components/ui';
+import { useAppState } from '../lib/app-state';
+import { newId } from '../lib/ids';
+import { useTheme } from '../lib/theme';
+
+const CURRENCIES: CurrencyCode[] = ['AED', 'USD', 'INR'];
+const splitSenders = (t: string) => [...new Set(t.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean))];
+
+/** Add an account (no id) or edit one (?id=). For a bank Tijori knows, picking it fills in the
+ *  SMS senders; for any other bank, the user types the sender name from their SMS app. */
+export default function BankSheet() {
+  const router = useRouter();
+  const { p } = useTheme();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { accounts, saveAccount, removeAccount, store } = useAppState();
+  const existing = accounts.find((a) => a.id === id);
+  const [name, setName] = useState(existing?.institution ?? '');
+  const [kind, setKind] = useState<AccountKind>(existing?.kind ?? 'bank');
+  const [currency, setCurrency] = useState<CurrencyCode>(existing?.currency ?? accounts[0]?.currency ?? 'AED');
+  const [last4, setLast4] = useState(existing?.last4 ?? '');
+  const [senders, setSenders] = useState(existing?.smsSenders.join(', ') ?? '');
+  const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/banks'));
+  const isCash = kind === 'cash';
+  const used = existing ? store.entries().filter((e) => e.accountId === existing.id).length : 0;
+  const known = BANK_PROFILES.filter((b) => b.currency === currency);
+
+  const pickKnown = (bank: string) => {
+    const prof = BANK_PROFILES.find((b) => b.bank === bank)!;
+    setName(prof.bank);
+    setSenders(prof.senders.join(', '));
+  };
+
+  const save = () => {
+    if (!name.trim()) return setError('Add a name, like SBI or ADCB');
+    if (last4 && !/^\d{4}$/.test(last4)) return setError('Last 4 digits should be 4 numbers, or leave it empty');
+    const list = isCash ? [] : splitSenders(senders);
+    if (!isCash && list.length === 0) return setError('Add the SMS sender name so Tijori can read this bank’s messages');
+    const clash = accounts.find((a) => a.id !== existing?.id && a.currency === currency && a.institution.toLowerCase() === name.trim().toLowerCase() && (a.last4 ?? '') === last4);
+    if (clash) return setError('You already have this account');
+    const account: Account = {
+      id: existing?.id ?? newId('acc'),
+      profileId: existing?.profileId ?? 'me',
+      currency,
+      kind,
+      institution: name.trim(),
+      smsSenders: list,
+      ...(last4 ? { last4 } : {}),
+    };
+    saveAccount(account);
+    close();
+  };
+
+  const input = { ...noOutline, flex: 1, fontSize: 17, color: p.text, textAlign: 'right' as const, paddingVertical: 10 };
+  const field = (label: string, el: React.ReactNode, last?: boolean) => (
+    <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: p.sep }}>
+      <Text numberOfLines={1} style={{ fontSize: 17, color: p.text, width: 118 }}>{label}</Text>
+      {el}
+    </View>
+  );
+  const matched = !isCash && senders ? splitSenders(senders).some((s) => findProfile(s, BANK_PROFILES)) : false;
+
+  return (
+    <SheetScreen
+      testID="bank.screen"
+      title={existing ? 'Edit account' : 'New account'}
+      left={<NavLink label="Cancel" onPress={close} />}
+      right={<NavLink testID="bank.save" label="Save" bold onPress={save} />}
+    >
+      <Segmented<AccountKind>
+        testID="bank.kind"
+        options={[
+          { key: 'bank', label: 'Bank' },
+          { key: 'card', label: 'Card' },
+          { key: 'cash', label: 'Cash' },
+        ]}
+        value={kind}
+        onChange={setKind}
+      />
+      {!existing ? <Segmented<CurrencyCode> testID="bank.currency" options={CURRENCIES.map((c) => ({ key: c, label: c }))} value={currency} onChange={setCurrency} /> : null}
+
+      {!existing && !isCash && known.length > 0 ? (
+        <>
+          <GroupLabel>Quick pick</GroupLabel>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {known.map((b) => (
+              <Pressable key={b.bank} onPress={() => pickKnown(b.bank)} style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: name === b.bank ? '#0A66D6' : p.card }}>
+                <Text style={{ fontSize: 14, fontWeight: '500', color: name === b.bank ? '#FFFFFF' : p.text }}>{b.bank}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      <Card>
+        {field('Name', <TextInput testID="bank.name" value={name} onChangeText={setName} placeholder={isCash ? 'Cash wallet' : 'SBI, ADCB, Citi…'} placeholderTextColor={p.chev} style={input} />, isCash)}
+        {!isCash ? field('Last 4 digits', <TextInput testID="bank.last4" value={last4} onChangeText={setLast4} placeholder="Optional" placeholderTextColor={p.chev} keyboardType="number-pad" maxLength={4} style={input} />) : null}
+        {!isCash ? field('SMS from', <TextInput testID="bank.senders" value={senders} onChangeText={setSenders} placeholder="e.g. SBIINB" placeholderTextColor={p.chev} autoCapitalize="characters" style={input} />, true) : null}
+      </Card>
+      {!isCash ? (
+        <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
+          Open your SMS app and look at who sends this bank’s alerts, like “AD-SBIINB” or “ADCBAlert”. Type that name. Separate more than one with a comma.
+          {matched ? ' Tijori knows this bank’s messages.' : senders ? ' Tijori reads it with its general bank reader.' : ''}
+        </Text>
+      ) : null}
+      {error ? (
+        <Text testID="bank.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>
+          {error}
+        </Text>
+      ) : null}
+
+      {existing ? (
+        confirmDelete ? (
+          <View style={{ gap: 8, marginTop: 12 }}>
+            <Text style={{ textAlign: 'center', fontSize: 13, color: p.sub }}>{used ? `Its ${used} past entr${used === 1 ? 'y stays' : 'ies stay'} in Activity.` : 'Nothing is logged on it yet.'}</Text>
+            <PrimaryButton
+              testID="bank.delete.confirm"
+              label={`Remove ${existing.institution}`}
+              onPress={() => {
+                removeAccount(existing.id);
+                close();
+              }}
+            />
+            <PrimaryButton tone="plain" label="Keep it" onPress={() => setConfirmDelete(false)} />
+          </View>
+        ) : (
+          <Pressable testID="bank.delete" onPress={() => setConfirmDelete(true)} style={{ marginTop: 12, height: 44, borderRadius: 14, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 17, color: p.neg }}>Remove account</Text>
+          </Pressable>
+        )
+      ) : null}
+    </SheetScreen>
+  );
+}
