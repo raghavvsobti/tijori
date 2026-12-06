@@ -28,7 +28,7 @@ export default function Stocks() {
   const value = list.reduce((s, x) => s + stockValue(x).value.minor, 0);
   const invested = list.reduce((s, x) => s + x.investedMinor, 0);
   const gain = value - invested;
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/wealth'));
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/invest'));
 
   return (
     <SheetScreen testID="stocks.screen" title="Stocks" left={<NavLink label="Close" onPress={close} />} right={<CircleButton testID="stocks.add" icon="plus" label="Add stock" onPress={() => router.push({ pathname: '/stock', params: { market } })} />}>

@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
-import { formatMoney, money, type CurrencyCode } from '@tijori/core';
+import { formatMoney, money } from '@tijori/core';
 import { Bar, Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile } from '../../components/ui';
 import { BUDGETS_KEY, PEOPLE_KEY, usePersisted, type Budget, type Person } from '../../lib/persisted';
 import { budgetRows, budgetTotal, todayIso, upcoming } from '../../lib/plans';
 import { swipeGuard } from '../../lib/swipe';
-import { DEPOSITS_KEY, SIPS_KEY, STOCKS_KEY, investedByCurrency, upcomingInvestments, type Deposit, type Sip, type Stock } from '../../lib/investments';
+import { DEPOSITS_KEY, SIPS_KEY, STOCKS_KEY, upcomingInvestments, type Deposit, type Sip, type Stock } from '../../lib/investments';
 import { outstanding } from '@tijori/core';
 import { useAppState } from '../../lib/app-state';
+import { useNetWorth } from '../../lib/use-networth';
 import { formatSigned } from '../../lib/format';
 import { CURRENCY_NAME, accountLabel, categoryName, entryMeta, longDate, spentThisMonth, whenLabel } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
@@ -27,8 +28,7 @@ export default function Home() {
   const [index, setIndex] = useState(0);
   const now = new Date();
   const pending = trackingOn ? candidates : [];
-  const invested = investedByCurrency(deposits, sips, stocks, todayIso(now));
-  const currencies = [...new Set([...Object.keys(netWorthByCurrency), ...Object.keys(invested)])] as CurrencyCode[];
+  const { currencies, byCurrency } = useNetWorth();
   const entries = store.entries();
   const spent = spentThisMonth(entries, now);
   const recent = entries
@@ -81,11 +81,11 @@ export default function Home() {
                     <Text style={{ fontSize: 13, fontWeight: '700', color: p.sub2 }}>{code}</Text>
                   </View>
                   <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 36, fontWeight: '700', letterSpacing: -0.6, color: p.text, fontVariant: ['tabular-nums'] }}>
-                    {formatMoney(money((netWorthByCurrency[code] ?? 0) + (invested[code] ?? 0), code))}
+                    {formatMoney(money(byCurrency[code]?.total ?? 0, code))}
                   </Text>
                   <Text numberOfLines={1} style={{ fontSize: 13, color: p.sub }}>
-                    {invested[code]
-                      ? `Accounts ${formatMoney(money(netWorthByCurrency[code] ?? 0, code))} · Invested ${formatMoney(money(invested[code]!, code))}`
+                    {(byCurrency[code]?.total ?? 0) !== (netWorthByCurrency[code] ?? 0)
+                      ? `Accounts ${formatMoney(money(netWorthByCurrency[code] ?? 0, code))} · Other ${formatMoney(money((byCurrency[code]?.total ?? 0) - (netWorthByCurrency[code] ?? 0), code))}`
                       : `${held.length} account${held.length === 1 ? '' : 's'} · ${held.map((a) => (a.kind === 'cash' ? 'Cash' : a.institution)).join(' · ')}`}
                   </Text>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>

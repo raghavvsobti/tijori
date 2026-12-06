@@ -15,7 +15,7 @@ export default function Sips() {
   const { settings } = useAppState();
   const [sips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
   const today = todayIso();
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/wealth'));
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/invest'));
   const currencies = [...new Set(sips.map((s) => s.currency))];
   const fmt = (minor: number, c: CurrencyCode) => formatMoney(money(minor, c));
 

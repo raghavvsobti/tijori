@@ -6,6 +6,9 @@ import { nowLocal } from './clock';
 import { STOCKS_KEY, type Stock } from './investments';
 import { readJson, writeJson } from './persisted';
 import { refreshPrices, type Fetcher } from './prices';
+import { ASSETS_KEY, isMetal, type OtherAsset } from './assets';
+import { METAL_RATES_KEY, fetchMetalRates, metalValueMinor, type MetalRates } from './metals';
+import type { CurrencyCode } from '@tijori/core';
 
 export const PRICE_STATUS_KEY = 'priceStatus';
 
@@ -40,16 +43,53 @@ export async function syncPrices(settings: Settings, force = false, fetcher: Fet
   }
 }
 
+let metalsRunning = false;
+
+/** Gives every gold and silver holding today's value from the rates. */
+export function revalueMetals(list: readonly OtherAsset[], rates: MetalRates | null): OtherAsset[] {
+  return list.map((a) => {
+    if (!isMetal(a.kind) || !a.grams) return a;
+    const v = metalValueMinor(rates, a.kind, a.grams, a.purity, a.currency);
+    return v === null ? a : { ...a, valueMinor: v };
+  });
+}
+
+/** Fetches gold and silver rates once a day (force skips that), then revalues metal holdings. */
+export async function syncMetals(settings: Settings, currencies: readonly CurrencyCode[], force = false, fetcher: Fetcher = fetch as unknown as Fetcher): Promise<MetalRates | null> {
+  const last = readJson<MetalRates | null>(settings, METAL_RATES_KEY, null);
+  const now = nowLocal();
+  const wanted = [...new Set<CurrencyCode>([...currencies, 'INR', 'AED'])];
+  const missing = wanted.some((c) => c !== 'USD' && !last?.fx[c]);
+  if (metalsRunning) return last;
+  if (!force && !missing && last && last.at.slice(0, 10) === now.slice(0, 10)) return last;
+  metalsRunning = true;
+  try {
+    const rates = await fetchMetalRates(wanted, last, fetcher, now);
+    if (!rates) return last;
+    writeJson(settings, METAL_RATES_KEY, rates);
+    writeJson(settings, ASSETS_KEY, revalueMetals(readJson<OtherAsset[]>(settings, ASSETS_KEY, []), rates));
+    return rates;
+  } finally {
+    metalsRunning = false;
+  }
+}
+
 /** Once a day: on launch, and when the app comes back on a new day. */
 export function PriceSync() {
-  const { settings, onboarded } = useAppState();
+  const { settings, onboarded, accounts } = useAppState();
+  const currencies = [...new Set(accounts.map((a) => a.currency))].sort().join(',');
   useEffect(() => {
     if (!onboarded) return undefined;
-    void syncPrices(settings);
+    const list = (currencies ? currencies.split(',') : []) as CurrencyCode[];
+    const run = () => {
+      void syncPrices(settings);
+      void syncMetals(settings, list);
+    };
+    run();
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') void syncPrices(settings);
+      if (s === 'active') run();
     });
     return () => sub.remove();
-  }, [settings, onboarded]);
+  }, [settings, onboarded, currencies]);
   return null;
 }

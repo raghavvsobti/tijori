@@ -16,7 +16,7 @@ export default function Deposits() {
   const { settings } = useAppState();
   const [deposits] = usePersisted<Deposit[]>(settings, DEPOSITS_KEY, []);
   const today = todayIso();
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/wealth'));
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/invest'));
   const byCur = new Map<CurrencyCode, Deposit[]>();
   for (const d of deposits) byCur.set(d.currency, [...(byCur.get(d.currency) ?? []), d]);
   const fmt = (minor: number, c: CurrencyCode) => formatMoney(money(minor, c));

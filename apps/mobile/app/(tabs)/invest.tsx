@@ -1,0 +1,189 @@
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { formatMoney, money, type CurrencyCode } from '@tijori/core';
+import { Card, GroupLabel, Row, Screen, Segmented } from '../../components/ui';
+import { Donut } from '../../components/charts';
+import { useAppState } from '../../lib/app-state';
+import { MARKET_CURRENCY, depositHeld, depositProgress, sipValue, stockValue, upcomingInvestments } from '../../lib/investments';
+import { todayIso } from '../../lib/plans';
+import { isMetal } from '../../lib/assets';
+import { useNetWorth } from '../../lib/use-networth';
+import { tone, useTheme, type IconName, type Tone } from '../../lib/theme';
+
+type Kind = 'deposits' | 'sips' | 'stocks' | 'property' | 'metals' | 'other';
+
+const KINDS: {
+  key: Kind;
+  label: string;
+  href: string;
+  icon: IconName;
+  tone: Tone;
+  add: string;
+}[] = [
+  {
+    key: 'deposits',
+    label: 'Fixed deposits',
+    href: '/deposits',
+    icon: 'bank',
+    tone: 'teal',
+    add: '/deposit',
+  },
+  {
+    key: 'sips',
+    label: 'Mutual funds',
+    href: '/sips',
+    icon: 'insights',
+    tone: 'green',
+    add: '/sip',
+  },
+  {
+    key: 'stocks',
+    label: 'Stocks',
+    href: '/stocks',
+    icon: 'income',
+    tone: 'purple',
+    add: '/stock',
+  },
+  {
+    key: 'property',
+    label: 'Property',
+    href: '/properties',
+    icon: 'home2',
+    tone: 'orange',
+    add: '/property',
+  },
+  { key: 'metals', label: 'Gold and silver', href: '/assets?group=metals', icon: 'metal', tone: 'pink', add: '/asset?kind=Gold' },
+  { key: 'other', label: 'PF, crypto and other', href: '/assets?group=other', icon: 'gift', tone: 'gray', add: '/asset?kind=PF%20%2F%20PPF' },
+];
+
+/** Every investment in one place, per currency: what it is worth, what went in, and what is next. */
+export default function Invest() {
+  const router = useRouter();
+  const { p } = useTheme();
+  useAppState();
+  const { holdings: h, currencies } = useNetWorth();
+  const today = todayIso();
+  const [cur, setCur] = useState<CurrencyCode | null>(null);
+  const counts: Record<Kind, number> = {
+    deposits: h.deposits.length,
+    sips: h.sips.length,
+    stocks: h.stocks.length,
+    property: h.properties.length,
+    metals: h.assets.filter((a) => isMetal(a.kind)).length,
+    other: h.assets.filter((a) => !isMetal(a.kind)).length,
+  };
+  const withInvest = currencies.filter((c) => [...h.deposits, ...h.sips, ...h.properties, ...h.assets].some((x) => x.currency === c) || h.stocks.some((s) => MARKET_CURRENCY[s.market] === c));
+  const c = cur && withInvest.includes(cur) ? cur : (withInvest[0] ?? currencies[0] ?? 'INR');
+  const fmt = (m: number) => formatMoney(money(m, c));
+
+  const mine = <T extends { currency: CurrencyCode }>(l: readonly T[]) => l.filter((x) => x.currency === c);
+  const stocks = h.stocks.filter((s) => MARKET_CURRENCY[s.market] === c);
+  const deposits = mine(h.deposits).filter((d) => depositProgress(d, today).daysLeft >= 0 || d.autoRenew);
+  const value: Record<Kind, number> = {
+    deposits: deposits.reduce((s, d) => s + depositHeld(d, today), 0),
+    sips: mine(h.sips).reduce((s, x) => s + sipValue(x).value, 0),
+    stocks: stocks.reduce((s, x) => s + stockValue(x).value.minor, 0),
+    property: mine(h.properties).reduce((s, x) => s + x.valueMinor, 0),
+    metals: mine(h.assets).filter((a) => isMetal(a.kind)).reduce((s, x) => s + x.valueMinor, 0),
+    other: mine(h.assets).filter((a) => !isMetal(a.kind)).reduce((s, x) => s + x.valueMinor, 0),
+  };
+  const paid =
+    deposits.reduce((s, d) => s + depositHeld(d, today), 0) +
+    mine(h.sips).reduce((s, x) => s + x.investedMinor, 0) +
+    stocks.reduce((s, x) => s + x.investedMinor, 0) +
+    mine(h.properties).reduce((s, x) => s + (x.boughtMinor ?? x.valueMinor), 0) +
+    mine(h.assets).reduce((s, x) => s + (x.investedMinor ?? x.valueMinor), 0);
+  const total = Object.values(value).reduce((s, x) => s + x, 0);
+  const gain = total - paid;
+  const parts = KINDS.filter((k) => value[k.key] > 0).map((k) => ({
+    minor: value[k.key],
+    tone: k.tone,
+  }));
+  const soon = upcomingInvestments(h.deposits, h.sips, today);
+
+  return (
+    <Screen testID="invest.screen" title="Investments">
+      {withInvest.length > 1 ? <Segmented<CurrencyCode> options={withInvest.map((x) => ({ key: x, label: x }))} value={c} onChange={setCur} /> : null}
+
+      <Card
+        style={{
+          padding: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 16,
+        }}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Invested · {c}</Text>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{
+              fontSize: 28,
+              fontWeight: '700',
+              letterSpacing: -0.4,
+              color: p.text,
+            }}
+          >
+            {fmt(total)}
+          </Text>
+          {total > 0 ? (
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: '600',
+                color: gain >= 0 ? p.pos : p.neg,
+              }}
+            >
+              {gain >= 0 ? '+' : '−'}
+              {fmt(Math.abs(gain))}
+              {paid ? ` · ${((Math.abs(gain) / paid) * 100).toFixed(1)}%` : ''}
+            </Text>
+          ) : (
+            <Text style={{ fontSize: 13, color: p.sub }}>Add your first investment below.</Text>
+          )}
+        </View>
+        {parts.length ? <Donut parts={parts} size={96} stroke={14} /> : null}
+      </Card>
+
+      <Card>
+        {KINDS.map((k, i) => (
+          <Row
+            key={k.key}
+            testID={`invest.${k.key}`}
+            icon={k.icon}
+            iconTone={k.tone}
+            title={k.label}
+            meta={counts[k.key] ? `${counts[k.key]} · ${total ? Math.round((value[k.key] / total) * 100) : 0}% of ${c}` : 'Tap to add'}
+            {...(value[k.key] ? { value: fmt(value[k.key]) } : {})}
+            chevron
+            onPress={() => router.push((counts[k.key] ? k.href : k.add) as never)}
+            last={i === KINDS.length - 1}
+          />
+        ))}
+      </Card>
+
+      {soon.length ? (
+        <>
+          <GroupLabel>Coming up</GroupLabel>
+          <Card>
+            {soon.map((u, i) => (
+              <Row
+                key={u.id}
+                icon={u.kind === 'deposit' ? 'bank' : 'insights'}
+                iconTone={u.kind === 'deposit' ? 'teal' : 'green'}
+                title={u.title}
+                meta={u.meta}
+                chevron
+                onPress={() => router.push(u.kind === 'deposit' ? '/deposits' : '/sips')}
+                last={i === soon.length - 1}
+              />
+            ))}
+          </Card>
+        </>
+      ) : null}
+      <Text style={{ marginHorizontal: 4, fontSize: 13, color: tone(p, 'gray').fg }}>Gain compares today’s value with what you paid. Deposits count at what you put in.</Text>
+    </Screen>
+  );
+}
