@@ -274,4 +274,19 @@ describe('app-state', () => {
     expect(again.id).toBe(first.id);
     expect(h.get().categories.filter((c) => c.name === 'Vacation')).toHaveLength(1);
   });
+
+  it('on the phone database, a bank with entries can be renamed, given a new balance, and removed', () => {
+    const h = setup(sqliteStorage(openNodeDb()));
+    h.act((a) => a.completeSetup({ currencies: ['AED'], banks: ['Emirates NBD'], openingCashMinor: 1_000_000 }));
+    const enbd = h.get().accounts.find((a) => a.institution === 'Emirates NBD')!;
+    h.act((a) => a.addEntry({ id: 'sal', accountId: enbd.id, kind: 'income', money: { minor: 1_600_000, currency: 'AED' }, occurredAt: '2026-12-01T09:00', source: 'manual', categoryId: 'salary' }));
+    expect(h.get().netWorthByCurrency.AED).toBe(2_600_000);
+    h.act((a) => a.saveAccount({ ...enbd, institution: 'ENBD Salary' }));
+    h.act((a) => a.addEntry({ id: 'adj', accountId: enbd.id, kind: 'adjustment', money: { minor: -100_000, currency: 'AED' }, occurredAt: '2026-12-01T10:00', source: 'manual', merchant: 'Balance update' }));
+    expect(h.get().accounts.find((a) => a.id === enbd.id)?.institution).toBe('ENBD Salary');
+    expect(h.get().netWorthByCurrency.AED).toBe(2_500_000);
+    h.act((a) => a.removeAccount(enbd.id));
+    expect(h.get().accounts.map((a) => a.id)).not.toContain(enbd.id);
+    expect(h.get().store.entries().some((e) => e.id === 'sal')).toBe(true);
+  });
 });

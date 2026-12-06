@@ -7,16 +7,17 @@ import { useAppState } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
 import { BUDGETS_KEY, usePersisted, type Budget } from '../lib/persisted';
 import { spentIn } from '../lib/plans';
-import { categoryLook, tone, useTheme } from '../lib/theme';
+import { categoryLook, tone, useTheme, type IconName, type Tone } from '../lib/theme';
+import { LookPicker } from '../components/look-picker';
 
 /** New budget (no params) or one budget (?category=&currency=): set the monthly amount, add an
  *  expense against it, or remove it. A budget never changes a balance by itself: only expenses do,
  *  and each expense comes off both the budget and the account it was paid from. */
 export default function BudgetSheet() {
   const router = useRouter();
-  const { p } = useTheme();
+  const { p, setLook } = useTheme();
   const params = useLocalSearchParams<{ category?: string; currency?: string }>();
-  const { accounts, categories, store, settings, addCategory, version } = useAppState();
+  const { accounts, categories, store, settings, addCategory, renameCategory, version } = useAppState();
   void version;
   const [budgets, setBudgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
   const currencies = [...new Set(accounts.map((a) => a.currency))];
@@ -27,6 +28,8 @@ export default function BudgetSheet() {
   const [making, setMaking] = useState(false);
   const [amount, setAmount] = useState(existing ? String(existing.limitMinor / 100) : '');
   const [error, setError] = useState('');
+  const [look, setLookDraft] = useState<{ icon: IconName; tone: Tone } | null>(existing ? categoryLook(existing.categoryId) : null);
+  const [rename, setRename] = useState(categories.find((c) => c.id === existing?.categoryId)?.name ?? '');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/budgets'));
   const taken = new Set(budgets.filter((b) => b.currency === currency && b !== existing).map((b) => b.categoryId));
   const choices = categories.filter((c) => c.kind === 'expense' && !taken.has(c.id));
@@ -40,6 +43,8 @@ export default function BudgetSheet() {
       id = addCategory(newName).id;
     }
     if (!id) return setError('Pick what this budget is for');
+    if (existing && rename.trim() && rename.trim() !== categories.find((c) => c.id === id)?.name) renameCategory(id, rename);
+    if (look) setLook(id, look);
     const rest = budgets.filter((b) => b !== existing && !(b.categoryId === id && b.currency === currency));
     setBudgets([...rest, { categoryId: id, currency, limitMinor: m.minor }]);
     close();
@@ -50,10 +55,10 @@ export default function BudgetSheet() {
     const spent = spentIn(store.entries(), existing.categoryId, existing.currency);
     const left = existing.limitMinor - spent;
     const pct = Math.round((spent / existing.limitMinor) * 100);
-    const look = categoryLook(existing.categoryId);
+    const shown = look ?? categoryLook(existing.categoryId);
     const fmt = (minor: number) => formatMoney(money(minor, existing.currency));
     return (
-      <SheetScreen testID="budget.screen" title={cat?.name ?? 'Budget'} left={<NavLink label="Close" onPress={close} />} right={<NavLink testID="budget.save" label="Save" bold onPress={save} />}>
+      <SheetScreen testID="budget.screen" title={rename || cat?.name || 'Budget'} left={<NavLink label="Close" onPress={close} />} right={<NavLink testID="budget.save" label="Save" bold onPress={save} />}>
         <View style={{ alignItems: 'center', paddingVertical: 14, gap: 2 }}>
           <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub, textTransform: 'uppercase' }}>{left < 0 ? 'Over budget' : 'Left this month'}</Text>
           <Text testID="budget.left" style={{ fontSize: 40, fontWeight: '700', letterSpacing: -0.6, color: left < 0 ? p.neg : p.text }}>
@@ -63,7 +68,7 @@ export default function BudgetSheet() {
             {fmt(spent)} spent of {fmt(existing.limitMinor)}
           </Text>
         </View>
-        <Bar pct={pct} color={left < 0 ? p.neg : pct >= 80 ? tone(p, 'orange').fg : tone(p, look.tone).fg} />
+        <Bar pct={pct} color={left < 0 ? p.neg : pct >= 80 ? tone(p, 'orange').fg : tone(p, shown.tone).fg} />
         <PrimaryButton testID="budget.add-expense" label={`Add ${cat?.name ?? ''} expense`} onPress={() => router.push({ pathname: '/add-log', params: { category: existing.categoryId } })} />
         <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>An expense comes off this budget and off the account you paid from. Setting the budget changes no balance.</Text>
         <GroupLabel>Monthly amount</GroupLabel>
@@ -73,6 +78,11 @@ export default function BudgetSheet() {
             <TextInput testID="budget.amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" style={{ ...noOutline, flex: 1, textAlign: 'right', fontSize: 17, color: p.text, paddingVertical: 12 }} />
           </View>
         </Card>
+        <GroupLabel>Name</GroupLabel>
+        <Card>
+          <TextInput testID="budget.name" value={rename} onChangeText={setRename} placeholder="Budget name" placeholderTextColor={p.chev} style={{ ...noOutline, fontSize: 17, color: p.text, paddingHorizontal: 16, paddingVertical: 12 }} />
+        </Card>
+        <LookPicker icon={look?.icon ?? 'other'} tint={look?.tone ?? 'purple'} onChange={setLookDraft} />
         {error ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>{error}</Text> : null}
         <Pressable
           testID="budget.remove"
@@ -123,6 +133,7 @@ export default function BudgetSheet() {
               onPress={() => {
                 setMaking(false);
                 setCategoryId(c.id);
+                setLookDraft(null);
               }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: on ? '#0A66D6' : p.card, backgroundColor: p.card }}
             >
@@ -133,7 +144,10 @@ export default function BudgetSheet() {
         })}
         <Pressable
           testID="budget.category.new"
-          onPress={() => setMaking(true)}
+          onPress={() => {
+            setMaking(true);
+            setLookDraft({ icon: 'other', tone: 'purple' });
+          }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: making ? '#0A66D6' : p.card, backgroundColor: p.card }}
         >
           <Icon name="plus" size={15} color={p.accent} />
@@ -152,6 +166,13 @@ export default function BudgetSheet() {
             style={{ ...noOutline, fontSize: 17, color: p.text, paddingHorizontal: 16, paddingVertical: 12 }}
           />
         </Card>
+      ) : null}
+      {making || categoryId ? (
+        <LookPicker
+          icon={(look ?? categoryLook(making ? undefined : categoryId)).icon === 'unknown' ? 'other' : (look ?? categoryLook(making ? undefined : categoryId)).icon}
+          tint={(look ?? categoryLook(making ? undefined : categoryId)).tone}
+          onChange={setLookDraft}
+        />
       ) : null}
       {error ? (
         <Text testID="budget.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>

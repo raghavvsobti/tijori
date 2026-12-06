@@ -191,3 +191,22 @@ describe('seedStore/clearStore', () => {
     expect(store.accounts()).toHaveLength(1);
   });
 });
+
+describe('editing accounts and categories that entries already use', () => {
+  it('updates and archives an account with entries, and renames a used category', () => {
+    const db = openNodeDb();
+    const store = seedStore(db, {
+      accounts: [anAccount({ id: 'enbd', institution: 'Emirates NBD', smsSenders: ['ENBD'] })],
+      categories: [{ id: 'fuel', name: 'Fuel', kind: 'expense' }],
+      rules: [],
+      entries: [anEntry({ id: 'e1', accountId: 'enbd', categoryId: 'fuel' })],
+    });
+    store.saveAccount({ ...store.accounts()[0]!, institution: 'ENBD Salary', last4: '1234' });
+    expect(store.accounts()[0]).toMatchObject({ institution: 'ENBD Salary', last4: '1234' });
+    store.saveCategory({ id: 'fuel', name: 'Petrol', kind: 'expense' });
+    expect(store.categories().find((c) => c.id === 'fuel')?.name).toBe('Petrol');
+    store.removeAccount('enbd');
+    expect(store.accounts()).toEqual([]);
+    expect(store.entries().map((e) => e.id)).toEqual(['e1']);
+  });
+});

@@ -10,6 +10,7 @@ export const accounts = sqliteTable('accounts', {
   institution: text('institution').notNull(),
   last4: text('last4'),
   smsSenders: text('sms_senders').notNull(),
+  archived: int('archived').notNull().default(0),
 });
 
 export const categories = sqliteTable('categories', {

@@ -26,10 +26,10 @@ export default function PersonSheet() {
   const [due, setDue] = useState('');
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/give-take'));
-  const input = { ...noOutline, flex: 1, fontSize: 17, color: p.text, textAlign: 'right' as const, paddingVertical: 10 };
+  const input = { ...noOutline, flex: 1, minWidth: 0, fontSize: 17, color: p.text, textAlign: 'right' as const, paddingVertical: 10 };
   const field = (label: string, el: React.ReactNode, last?: boolean) => (
     <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: p.sep }}>
-      <Text style={{ fontSize: 17, color: p.text, width: 90 }}>{label}</Text>
+      <Text numberOfLines={1} style={{ fontSize: 17, color: p.text, width: 90, flexShrink: 0 }}>{label}</Text>
       {el}
     </View>
   );
