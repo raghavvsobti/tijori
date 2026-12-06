@@ -34,6 +34,8 @@ export interface CaptureStore {
   events(): LogEvent[];
   /** Adds an account, or replaces the one with the same id (bank added or edited after setup). */
   saveAccount(a: Account): void;
+  /** Adds a category, or renames the one with the same id. */
+  saveCategory(c: Category): void;
   /** Removes an account. Its entries stay, so history and balances elsewhere are kept. */
   removeAccount(id: string): void;
   saveMessage(m: RawMessage): void;

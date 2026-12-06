@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { balanceOf, formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, CircleButton, Row, Screen } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
+import { balanceAsOf } from '../../lib/clock';
 import { CURRENCY_NAME } from '../../lib/present';
 import { useTheme } from '../../lib/theme';
 
@@ -11,7 +12,7 @@ export default function Wealth() {
   const { p } = useTheme();
   const { accounts, store, version } = useAppState();
   void version;
-  const now = new Date().toISOString();
+  const now = balanceAsOf();
   const entries = store.entries();
   const byCurrency = new Map<CurrencyCode, typeof accounts>();
   for (const a of accounts) byCurrency.set(a.currency, [...(byCurrency.get(a.currency) ?? []), a]);

@@ -5,28 +5,24 @@ import { Card, GroupLabel, Icon, NavLink, Segmented, SheetScreen, noOutline } fr
 import { useAppState } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
 import { newId } from '../lib/ids';
+import { nowLocal } from '../lib/clock';
 import { accountLabel } from '../lib/present';
 import { categoryLook, tone, useTheme } from '../lib/theme';
 
 type Kind = 'expense' | 'income';
 
-const two = (n: number) => String(n).padStart(2, '0');
-const nowLocal = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
-};
 
 /** A manual entry for spend that never arrives by SMS: cash, a friend's transfer. */
 export default function AddLog() {
   const router = useRouter();
   const { p } = useTheme();
-  const params = useLocalSearchParams<{ account?: string }>();
+  const params = useLocalSearchParams<{ account?: string; category?: string }>();
   const { accounts, categories, addEntry } = useAppState();
   const [kind, setKind] = useState<Kind>('expense');
-  const [accountId, setAccountId] = useState(params.account ?? accounts[0]?.id ?? '');
+  const [accountId, setAccountId] = useState(params.account ?? accounts.find((a) => a.kind !== 'cash')?.id ?? accounts[0]?.id ?? '');
   const [amountText, setAmountText] = useState('');
   const [merchant, setMerchant] = useState('');
-  const [categoryId, setCategoryId] = useState<string | undefined>(undefined);
+  const [categoryId, setCategoryId] = useState<string | undefined>(params.category);
   const [error, setError] = useState('');
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const cats = categories.filter((c) => c.kind === kind);

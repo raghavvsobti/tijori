@@ -72,6 +72,10 @@ export class SqliteStore implements CaptureStore {
     this.db.delete(accounts).where(eq(accounts.id, a.id)).run();
     insertAccount(this.db, a);
   };
+  saveCategory = (c: Category): void => {
+    this.db.delete(categories).where(eq(categories.id, c.id)).run();
+    insertCategory(this.db, c);
+  };
   removeAccount = (id: string): void => void this.db.delete(accounts).where(eq(accounts.id, id)).run();
 
   categories = (): Category[] => this.db.select().from(categories).all().map(rowToCategory);

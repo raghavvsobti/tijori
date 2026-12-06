@@ -6,6 +6,8 @@ import { sqliteStorage } from '@tijori/db';
 import { openNodeDb } from '@tijori/db/node';
 import type { AppStorage } from '@tijori/capture';
 import { AppStateProvider, useAppState, type InjectResult } from './app-state';
+import { budgetRows } from './plans';
+import { writeJson, readJson, BUDGETS_KEY, type Budget } from './persisted';
 
 const ENOC_SMS = 'Purchase of AED 95.00 at POS ENOC 1042 with card ending 4821. Avl bal AED 9,265.00.';
 const CARREFOUR_SMS = 'Purchase of AED 142.30 at CARREFOUR MOE with card ending 4821. Avl bal AED 9,360.00.';
@@ -234,5 +236,42 @@ describe('app-state', () => {
       again.act((a) => a.removeAccount('acc_adcb'));
       expect(again.get().accounts.map((a) => a.id)).not.toContain('acc_adcb');
     });
+  });
+
+  it('a budget changes no balance; an expense comes off both the budget and the balance', () => {
+    const h = setup();
+    h.act((a) => a.completeSetup({ currencies: ['AED'], banks: ['Emirates NBD'], openingCashMinor: 100_000 }));
+    const fuel = h.get().categories.find((c) => c.name === 'Fuel')!;
+    const before = h.get().netWorthByCurrency.AED;
+    writeJson<Budget[]>(h.get().settings, BUDGETS_KEY, [{ categoryId: fuel.id, currency: 'AED', limitMinor: 30_000 }]);
+    const left = () => {
+      const [r] = budgetRows(readJson<Budget[]>(h.get().settings, BUDGETS_KEY, []), h.get().store.entries(), 'AED');
+      return r!.limit - r!.spent;
+    };
+    expect(left()).toBe(30_000);
+    expect(h.get().netWorthByCurrency.AED).toBe(before);
+
+    const cash = h.get().accounts.find((a) => a.kind === 'cash')!;
+    const two = (n: number) => String(n).padStart(2, '0');
+    const d = new Date();
+    const at = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+    h.act((a) => a.addEntry({ id: 'ent_fuel', accountId: cash.id, kind: 'expense', money: { minor: -9_500, currency: 'AED' }, occurredAt: at, source: 'manual', categoryId: fuel.id }));
+    expect(left()).toBe(20_500);
+    expect(h.get().netWorthByCurrency.AED).toBe(before! - 9_500);
+  });
+
+  it('addCategory makes a new spending category once, and reuses it by name', () => {
+    const h = setup();
+    h.act((a) => a.completeSetup({ currencies: ['AED'], banks: [], openingCashMinor: 0 }));
+    let first!: { id: string };
+    let again!: { id: string };
+    h.act((a) => {
+      first = a.addCategory('Vacation');
+    });
+    h.act((a) => {
+      again = a.addCategory(' vacation ');
+    });
+    expect(again.id).toBe(first.id);
+    expect(h.get().categories.filter((c) => c.name === 'Vacation')).toHaveLength(1);
   });
 });

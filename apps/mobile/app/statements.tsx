@@ -5,6 +5,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { auditStatement, formatMoney, type AuditResult, type StatementLine } from '@tijori/core';
 import { Card, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
+import { nowLocal } from '../lib/clock';
 import { newId } from '../lib/ids';
 import { AUDITS_KEY, usePersisted, type AuditRecord } from '../lib/persisted';
 import { parseStatement } from '../lib/plans';
@@ -32,7 +33,7 @@ export default function Statements() {
     const audit = auditStatement(lines, store.entries().filter((e) => e.accountId === account.id));
     setResult({ audit, lines, skipped: skipped.length });
     setAdded([]);
-    if (lines.length) setHistory([{ at: new Date().toISOString().slice(0, 10), account: accountLabel(account), matchedPct: audit.matchedPct, lines: lines.length }, ...history].slice(0, 12));
+    if (lines.length) setHistory([{ at: nowLocal().slice(0, 10), account: accountLabel(account), matchedPct: audit.matchedPct, lines: lines.length }, ...history].slice(0, 12));
   };
 
   const addMissing = (l: StatementLine) => {

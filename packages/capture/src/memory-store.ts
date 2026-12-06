@@ -29,6 +29,11 @@ export class MemoryStore implements CaptureStore {
     if (i >= 0) this.accts[i] = a;
     else this.accts.push(a);
   };
+  saveCategory = (c: Category) => {
+    const i = this.cats.findIndex((x) => x.id === c.id);
+    if (i >= 0) this.cats[i] = c;
+    else this.cats.push(c);
+  };
   removeAccount = (id: string) => {
     const i = this.accts.findIndex((x) => x.id === id);
     if (i >= 0) this.accts.splice(i, 1);
