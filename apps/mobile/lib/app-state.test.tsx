@@ -314,4 +314,22 @@ describe('app-state', () => {
     h.act((a) => a.addPastEntry({ id: 'bonus', accountId: enbd.id, kind: 'income', money: { minor: 100_000, currency: 'AED' }, occurredAt: '2026-11-26T09:00', source: 'manual' }, false));
     expect(h.get().netWorthByCurrency.AED).toBe(before! + 100_000);
   });
+
+  it('a Liv Goal message adds a deposit, moves the money, keeps net worth, and alerts', () => {
+    const h = setup();
+    h.act((a) => a.completeSetup({ currencies: ['AED'], banks: [], customBanks: [{ name: 'Liv', currency: 'AED', senders: ['Liv'] }], openingCashMinor: 0 }));
+    const liv = h.get().accounts.find((a) => a.institution === 'Liv')!;
+    h.act((a) => a.addEntry({ id: 'start', accountId: liv.id, kind: 'opening', money: { minor: 5_000_000, currency: 'AED' }, occurredAt: '2026-12-01T09:00', source: 'manual' }));
+    let out!: InjectResult;
+    h.act((a) => {
+      out = a.injectSms('Liv', 'Your Goal "Japan" has been created with AED 10,000.00 at 4.25% p.a. It matures on 06 Dec 2027.', '2026-12-02T10:00');
+    });
+    expect(out.outcome).toBe('saved');
+    expect(out.notice?.title).toMatch(/Deposit added/);
+    expect(h.get().candidates).toHaveLength(0);
+    // 10,000 left the account and sits in the deposit: accounts 40,000 + deposit 10,000 = 50,000, as before.
+    expect(h.get().netWorthByCurrency.AED).toBe(4_000_000);
+    const deposits = JSON.parse(h.get().settings.get('deposits') ?? '[]') as { amountMinor: number }[];
+    expect(deposits.map((d) => d.amountMinor)).toEqual([1_000_000]);
+  });
 });
