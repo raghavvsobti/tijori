@@ -136,9 +136,7 @@ export function monthsBack(ym: string, count: number): string[] {
 
 /** The day's entries in one currency, newest first. */
 export function entriesOn(entries: readonly Entry[], day: string, currency: CurrencyCode): Entry[] {
-  return entries
-    .filter((e) => e.money.currency === currency && movesMoney(e) && e.occurredAt.startsWith(day))
-    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  return entries.filter((e) => e.money.currency === currency && movesMoney(e) && e.occurredAt.startsWith(day)).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 }
 
 /** Earliest day with any entry in the currency, so no-spend days never count time before the user started. */
@@ -158,4 +156,28 @@ export function withDayNote(notes: DayNotes, day: string, text: string): DayNote
   if (text.trim()) next[day] = text.trim();
   else delete next[day];
   return next;
+}
+
+/** What kind of money came in: pay, cash put in at a machine or counter, or anything else such as a transfer from someone. */
+export type IncomeKind = 'salary' | 'cash' | 'other';
+export const INCOME_RANK: Record<IncomeKind, number> = { salary: 3, cash: 2, other: 1 };
+
+export function incomeKind(e: Entry): IncomeKind {
+  const text = `${e.merchant ?? ''} ${e.note ?? ''}`;
+  if (e.categoryId === 'salary' || /salary/i.test(text)) return 'salary';
+  if (/cash\s*(deposit|dep\b)|\bcdm\b/i.test(text)) return 'cash';
+  return 'other';
+}
+
+/** The strongest kind of income on each day (salary, then cash, then other), in one currency. Days with no income are left out. */
+export function incomeKindsByDay(entries: readonly Entry[], currency: CurrencyCode): Map<string, IncomeKind> {
+  const out = new Map<string, IncomeKind>();
+  for (const e of entries) {
+    if (e.money.currency !== currency || !movesMoney(e) || !isEarning(e)) continue;
+    const day = e.occurredAt.slice(0, 10);
+    const k = incomeKind(e);
+    const old = out.get(day);
+    if (!old || INCOME_RANK[k] > INCOME_RANK[old]) out.set(day, k);
+  }
+  return out;
 }

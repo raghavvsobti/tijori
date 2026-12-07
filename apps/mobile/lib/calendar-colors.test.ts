@@ -44,3 +44,29 @@ describe('calendar scale', () => {
     expect(cleanScale(null).on).toBe(false);
   });
 });
+
+import { isDarkColor } from './calendar-colors';
+describe('text on a colour', () => {
+  it('picks white on dark and dark on light', () => {
+    expect(isDarkColor('#1E7B4F')).toBe(true);
+    expect(isDarkColor('#9B1C1F')).toBe(true);
+    expect(isDarkColor('#7DD3A8')).toBe(false);
+    expect(isDarkColor('#FFB224')).toBe(false);
+  });
+});
+
+import { bothBand } from './calendar-colors';
+describe('both view', () => {
+  it('goes green, red or yellow by which side is bigger', () => {
+    expect(bothBand(500, 100)).toBe(0);
+    expect(bothBand(100, 500)).toBe(1);
+    expect(bothBand(0, 0)).toBe(2);
+    expect(bothBand(300, 300)).toBe(2);
+  });
+  it('turns on by default and reads stored colours', () => {
+    const s = cleanScale({ bothColors: ['#111', 'x'] });
+    expect(s.bothOn).toBe(true);
+    expect(s.bothColors).toEqual(['#111111', '#E5484D', '#FFB224']);
+    expect(cleanScale({ bothOn: false }).bothOn).toBe(false);
+  });
+});
