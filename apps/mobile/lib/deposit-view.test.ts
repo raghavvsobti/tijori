@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Deposit } from './investments';
-import { depositBanks, principalOf, viewDeposits } from './deposit-view';
+import { depositBankCounts, depositBanks, principalOf, viewDeposits } from './deposit-view';
 
 const d = (id: string, bank: string, amountMinor: number, ratePct: number, startOn: string, termMonths: number, kind: 'FD' | 'RD' = 'FD'): Deposit => ({
   id, bank, kind, type: 'Local', currency: 'INR', amountMinor, ratePct, startOn, termMonths, autoRenew: false, remindDays: 7,
@@ -20,5 +20,13 @@ describe('viewDeposits', () => {
   it('breaks ties by bank name', () => {
     const tie = [d('x', 'SBI', 1, 7, '2026-01-01', 12), d('y', 'Axis', 1, 7, '2026-01-01', 12)];
     expect(viewDeposits(tie, null, 'rate').map((x) => x.id)).toEqual(['y', 'x']);
+  });
+});
+
+describe('bank names', () => {
+  it('treats spelling and spaces alike', () => {
+    const l = [d('1', 'Liv', 1, 1, '2026-01-01', 1), d('2', 'LIV ', 1, 1, '2026-01-01', 1), d('3', 'SBI', 1, 1, '2026-01-01', 1)];
+    expect(depositBankCounts(l)).toEqual([{ bank: 'Liv', count: 2 }, { bank: 'SBI', count: 1 }]);
+    expect(viewDeposits(l, 'liv', 'date').map((x) => x.id)).toEqual(['1', '2']);
   });
 });
