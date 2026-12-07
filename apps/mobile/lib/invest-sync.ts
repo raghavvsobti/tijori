@@ -1,7 +1,7 @@
 import type { Settings } from '@tijori/capture';
 import { BrokerError, growwHoldings, growwToken, kiteHoldings, kiteSession, type HttpFetch } from './brokers';
 import { nowLocal } from './clock';
-import { AMFI_URL, applyNavs, mergeFunds, mergeStocks, parseAmfiFull, searchUrl, symbolFromSearch, type ImportedHolding } from './holdings';
+import { AMFI_URL, applyNavs, mergeFunds, mergeStocks, mfapiUrl, parseAmfiFull, parseMfapi, searchUrl, symbolFromSearch, type ImportedHolding } from './holdings';
 import { SIPS_KEY, STOCKS_KEY, type HoldingSource, type Sip, type Stock } from './investments';
 import { readJson, writeJson } from './persisted';
 
@@ -119,7 +119,23 @@ export async function syncNav(settings: Settings, force = false, get: HttpFetch 
     if (!res.ok) throw new Error(`AMFI: HTTP ${res.status}`);
     const navs = parseAmfiFull(await res.text());
     const latest = readJson<Sip[]>(settings, SIPS_KEY, []);
-    const next = applyNavs(latest, navs);
+    let next = applyNavs(latest, navs);
+    // A fund seen for the first time has no previous NAV yet, so no 1D change. Take the last two
+    // NAVs from mfapi.in once for those (a few at most each run).
+    const missing = next.filter((f) => f.schemeCode && f.prevNav === undefined).slice(0, 12);
+    const prev = new Map<string, number>();
+    await Promise.all(
+      missing.map(async (f) => {
+        try {
+          const r = await get(mfapiUrl(f.schemeCode!));
+          const hist = r.ok ? parseMfapi(await r.json()) : [];
+          if (hist.length >= 2) prev.set(f.id, hist[hist.length - 2]![1]);
+        } catch {
+          /* try again next run */
+        }
+      }),
+    );
+    if (prev.size) next = next.map((f) => (prev.has(f.id) ? { ...f, prevNav: prev.get(f.id)! } : f));
     writeJson(settings, SIPS_KEY, next);
     const r: SyncResult = { at: now, shares: 0, funds: next.filter((s, i) => s !== latest[i]).length };
     setStatus(settings, 'nav', r);

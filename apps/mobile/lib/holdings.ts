@@ -97,8 +97,30 @@ export function parseCasSummary(text: string): ImportedHolding[] {
     const u = toNum(units!);
     const v = toNum(value!);
     if (!(u > 0) || !(v > 0)) return;
-    const name = tidyScheme([textOf(lines[i - 1]), inline!.trim(), textOf(lines[i + 1])].filter(Boolean).join(' '));
-    if (!name) return;
+    // The name may sit on the row, or wrap above and below it. Phone PDF readers sometimes put the
+    // gain figure between the name and the row, so look up to 3 lines each way, stopping at another row.
+    const isRow = (l: string | undefined) => !!l && SUMMARY_ROW.test(l.replace(/\s+/g, ' '));
+    const above: string[] = [];
+    const PCT = /\(\s*[+-]?[\d.]+%\s*\)/;
+    for (let k = i - 1; k >= Math.max(0, i - 3) && !isRow(lines[k]); k--) {
+      // a "(+8.10%)" line closes the row above: its text is that row's tail, not ours
+      if (PCT.test(lines[k] ?? '')) break;
+      const t = textOf(lines[k]);
+      if (t) above.unshift(t);
+      else if (above.length && !ONLY_NUMBERS.test(lines[k] ?? '')) break;
+    }
+    const below: string[] = [];
+    for (let k = i + 1; k <= Math.min(lines.length - 1, i + 3) && !isRow(lines[k]); k++) {
+      const t = textOf(lines[k]);
+      if (t) below.push(t);
+      // stop after the wrapped tail, before the next row's name begins
+      if (t && /\(\s*[+-]?[\d.]+%\s*\)/.test(lines[k] ?? '')) break;
+      if (below.length && /\(\s*[+-]?[\d.]+%\s*\)/.test(lines[k] ?? '')) break;
+    }
+    const inl = inline!.trim();
+    // with an inline name, only the immediate neighbours can be its wrapped parts
+    const parts = inl ? [textOf(lines[i - 1]), inl, textOf(lines[i + 1])] : [...above.slice(-2), ...below.slice(0, 1)];
+    const name = tidyScheme(parts.filter(Boolean).join(' ')) || `Folio ${m[1]}`;
     const navNum = toNum(nav!);
     const inv = toNum(invested!);
     // the same scheme in two demat accounts adds up into one holding

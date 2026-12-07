@@ -192,3 +192,28 @@ describe('fund identity and ETFs', () => {
     expect(etfSymbol('NIPPON INDIA ETF NIFTY IT')).toBe('ITBEES.NS');
   });
 });
+
+describe('MF Central summary as phone PDF readers lay it out', () => {
+  it('finds a wrapped name with the gain line in between, or after the row', () => {
+    const a = `Folio No. Scheme Details NAV Date NAV
+NIPPON INDIA SMALL CAP FUND - DIRECT GROWTH PLAN
+15,096.99
+222222222222 1,45,500.00 780.638 04-Dec-2026 205.7253 1,60,596.99
+GROWTH OPTION
+(+10.40%)
+Groww Nifty Non-Cyclical Consumer Index Fund - Direct Plan -
+307.09
+3333333333 18,500.00 1,753.395 04-Dec-2026 10.7261 18,807.09
+Growth
+(+1.70%)`;
+    expect(parseCasSummary(a).map((h) => [h.name, h.units])).toEqual([
+      ['NIPPON INDIA SMALL CAP FUND - DIRECT GROWTH PLAN GROWTH OPTION', 780.638],
+      ['Groww Nifty Non-Cyclical Consumer Index Fund - Direct Plan - Growth', 1753.395],
+    ]);
+  });
+  it('never drops a row whose name it cannot find', () => {
+    expect(parseCasSummary('15,096.99\n444444 1,000.00 10.000 04-Dec-2026 110.00 1,100.00\n(+10.00%)')).toEqual([
+      { kind: 'fund', name: 'Folio 444444', units: 10, valueMinor: 110_000, priceMinor: 11_000, investedMinor: 100_000 },
+    ]);
+  });
+});
