@@ -1,7 +1,7 @@
 import type { Settings } from '@tijori/capture';
 import { BrokerError, growwHoldings, growwToken, kiteHoldings, kiteSession, type HttpFetch } from './brokers';
 import { nowLocal } from './clock';
-import { AMFI_URL, mergeFunds, mergeStocks, parseAmfi, revalueFunds, searchUrl, symbolFromSearch, type ImportedHolding } from './holdings';
+import { AMFI_URL, applyNavs, mergeFunds, mergeStocks, parseAmfiFull, searchUrl, symbolFromSearch, type ImportedHolding } from './holdings';
 import { SIPS_KEY, STOCKS_KEY, type HoldingSource, type Sip, type Stock } from './investments';
 import { readJson, writeJson } from './persisted';
 
@@ -110,16 +110,16 @@ export async function importCas(settings: Settings, list: readonly ImportedHoldi
 /** Daily: today's NAV from AMFI for every fund with units. */
 export async function syncNav(settings: Settings, force = false, get: HttpFetch = http): Promise<SyncResult | null> {
   const sips = readJson<Sip[]>(settings, SIPS_KEY, []);
-  if (!sips.some((s) => s.isin && s.units)) return null;
+  if (!sips.some((s) => s.isin)) return null;
   const last = readJson<SyncStatus>(settings, SYNC_STATUS_KEY, {}).nav;
   const now = nowLocal();
-  if (!force && last && !last.error && last.at.slice(0, 10) === now.slice(0, 10)) return last;
+  if (!force && last && !last.error && (new Date(`${now}:00`).getTime() - new Date(`${last.at}:00`).getTime()) / 60_000 < 180) return last;
   try {
     const res = await get(AMFI_URL);
     if (!res.ok) throw new Error(`AMFI: HTTP ${res.status}`);
-    const navs = parseAmfi(await res.text());
+    const navs = parseAmfiFull(await res.text());
     const latest = readJson<Sip[]>(settings, SIPS_KEY, []);
-    const next = revalueFunds(latest, navs);
+    const next = applyNavs(latest, navs);
     writeJson(settings, SIPS_KEY, next);
     const r: SyncResult = { at: now, shares: 0, funds: next.filter((s, i) => s !== latest[i]).length };
     setStatus(settings, 'nav', r);

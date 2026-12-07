@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { withoutLock } from '../lib/lock-hold';
 import { useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
 import { FormInput, FormRow } from '../components/form';
@@ -33,7 +34,7 @@ export default function CasImport() {
   const pick = async () => {
     setError('');
     if (!password.trim()) return setError('Type the PDF password. It is your PAN in capitals.');
-    const r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    const r = await withoutLock(() => DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true }));
     if (r.canceled || !r.assets?.[0]) return;
     setBusy(true);
     try {

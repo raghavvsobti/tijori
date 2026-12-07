@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { withoutLock } from '../lib/lock-hold';
 import { readPdfText } from '../modules/sms-reader';
 import { useRouter } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
@@ -32,7 +33,7 @@ export default function Statements() {
 
   const pickPdf = async () => {
     setPdfNote('');
-    const r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    const r = await withoutLock(() => DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true }));
     if (r.canceled || !r.assets?.[0]) return;
     try {
       setPdfNote('Reading…');

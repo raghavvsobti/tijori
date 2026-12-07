@@ -6,11 +6,11 @@ import { useAppState } from './app-state';
 import { usePersisted } from './persisted';
 import { isTestMode } from './test-mode';
 import { useTheme } from './theme';
+import { onHold } from './lock-hold';
+
+export { withoutLock } from './lock-hold';
 
 export const APP_LOCK_KEY = 'appLock';
-
-/** Away this long or more, and Tijori asks again. Short trips to the camera or a file picker don't count. */
-export const LOCK_AFTER_MS = 60_000;
 
 /** True when this phone has a fingerprint, face or screen lock Tijori can ask for. */
 export async function canLock(): Promise<boolean> {
@@ -36,7 +36,6 @@ export function AppLock({ children }: { children: ReactNode }) {
   const [locked, setLocked] = useState(true);
   const [failed, setFailed] = useState(false);
   const asking = useRef(false);
-  const leftAt = useRef<number | null>(null);
   const active = enabled && onboarded && supported === true;
 
   useEffect(() => {
@@ -51,17 +50,17 @@ export function AppLock({ children }: { children: ReactNode }) {
       if (await unlock()) setLocked(false);
       else setFailed(true);
     } finally {
-      asking.current = false;
+      // the PIN screen hands back 'active' a moment after it closes
+      setTimeout(() => {
+        asking.current = false;
+      }, 1000);
     }
   }, []);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'background') leftAt.current = Date.now();
-      if (s === 'active' && leftAt.current !== null) {
-        if (Date.now() - leftAt.current >= LOCK_AFTER_MS) setLocked(true);
-        leftAt.current = null;
-      }
+      // The phone PIN screen and the camera also send Tijori to the background: don't lock for those.
+      if (s === 'background' && !asking.current && !onHold()) setLocked(true);
     });
     return () => sub.remove();
   }, []);

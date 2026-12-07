@@ -1,9 +1,11 @@
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
-import { Card, CircleButton, Empty, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
+import { Card, CircleButton, Empty, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
+import { HoldingsView } from '../components/holdings';
+import { fundRow } from '../lib/portfolio';
 import { useAppState } from '../lib/app-state';
-import { SIPS_KEY, nextSipDate, sipValue, type Sip } from '../lib/investments';
+import { SIPS_KEY, nextSipDate, type Sip } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
@@ -20,7 +22,7 @@ export default function Sips() {
   const fmt = (minor: number, c: CurrencyCode) => formatMoney(money(minor, c));
 
   return (
-    <SheetScreen testID="sips.screen" title="SIPs" left={<NavLink label="Close" onPress={close} />} right={<CircleButton testID="sips.add" icon="plus" label="Add SIP" onPress={() => router.push('/sip')} />}>
+    <SheetScreen testID="sips.screen" title="Mutual funds" left={<NavLink label="Close" onPress={close} />} right={<CircleButton testID="sips.add" icon="plus" label="Add SIP" onPress={() => router.push('/sip')} />}>
       {sips.length === 0 ? (
         <Card>
           <Empty title="No SIPs yet" body="Add a fund. Tijori reminds you the day before each instalment." />
@@ -31,63 +33,35 @@ export default function Sips() {
       ) : (
         currencies.map((c) => {
           const list = sips.filter((s) => s.currency === c);
-          const value = list.reduce((s, x) => s + sipValue(x).value, 0);
-          const invested = list.reduce((s, x) => s + x.investedMinor, 0);
           const monthly = list.reduce((s, x) => s + x.monthlyMinor, 0);
-          const gain = value - invested;
-          const next = list.map((x) => nextSipDate(x, today)).sort()[0];
+          const next = list.filter((x) => x.monthlyMinor > 0).map((x) => nextSipDate(x, today)).sort()[0];
+          const byId = new Map(list.map((x) => [x.id, x]));
+          const ord = (d: number) => `${d}${['th', 'st', 'nd', 'rd'][d % 10 > 3 || [11, 12, 13].includes(d) ? 0 : d % 10]}`;
           return (
             <View key={c} style={{ gap: 10 }}>
-              <Card style={{ padding: 16, gap: 4 }}>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Current value · {c}</Text>
-                <Text style={{ fontSize: 30, fontWeight: '700', letterSpacing: -0.5, color: p.text }}>{fmt(value, c)}</Text>
-                <Text style={{ fontSize: 15, fontWeight: '600', color: gain >= 0 ? p.pos : p.neg }}>
-                  {gain >= 0 ? '+' : '−'}
-                  {fmt(Math.abs(gain), c)} · {invested ? ((Math.abs(gain) / invested) * 100).toFixed(1) : '0.0'}%
+              {currencies.length > 1 ? <Text style={{ marginHorizontal: 4, fontSize: 13, fontWeight: '600', color: p.sub }}>{c}</Text> : null}
+              <HoldingsView
+                testID="sips"
+                rows={list.map(fundRow)}
+                currency={c}
+                sub={(r) => {
+                  const f = byId.get(r.id)!;
+                  const sip = f.monthlyMinor > 0 ? `SIP ${fmt(f.monthlyMinor, c)} on the ${ord(f.day)}` : '';
+                  const units = f.units ? `${Number(f.units.toFixed(3))} units${f.nav ? ` · NAV ${f.nav}` : ''}` : f.valueMinor === undefined ? 'Tap to add its value' : 'Lump sum';
+                  return [sip, units].filter(Boolean).join(' · ');
+                }}
+                onRow={(r) => router.push({ pathname: '/holding', params: { kind: 'fund', id: r.id } })}
+              />
+              {monthly > 0 ? (
+                <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>
+                  SIPs {fmt(monthly, c)} a month · next on {next}
                 </Text>
-                <View style={{ flexDirection: 'row', marginTop: 8 }}>
-                  {[
-                    ['Invested', fmt(invested, c)],
-                    ['Every month', fmt(monthly, c)],
-                    ['Next SIP', next ?? '—'],
-                  ].map(([k, v]) => (
-                    <View key={k} style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 12, color: p.sub }}>{k}</Text>
-                      <Text style={{ fontSize: 14, fontWeight: '600', color: p.text }}>{v}</Text>
-                    </View>
-                  ))}
-                </View>
-              </Card>
-              <Card>
-                {list.map((s, i) => {
-                  const v = sipValue(s);
-                  return (
-                    <Row
-                      key={s.id}
-                      testID={`sips.row.${s.name}`}
-                      icon="insights"
-                      iconTone="green"
-                      title={s.name}
-                      meta={s.monthlyMinor > 0 ? `${fmt(s.monthlyMinor, c)} on the ${s.day}${['th', 'st', 'nd', 'rd'][s.day % 10 > 3 || [11, 12, 13].includes(s.day) ? 0 : s.day % 10]}${s.platform ? ` · ${s.platform}` : ''}` : `${s.units ? `${s.units} units` : 'Lump sum'}${s.platform ? ` · ${s.platform}` : ''}`}
-                      trailing={
-                        <View style={{ alignItems: 'flex-end' }}>
-                          <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>{fmt(v.value, c)}</Text>
-                          <Text style={{ fontSize: 12, fontWeight: '600', color: v.gain >= 0 ? p.pos : p.neg }}>
-                            {s.valueMinor === undefined ? 'Add value' : `${v.gain >= 0 ? '+' : '−'}${Math.abs(v.gainPct).toFixed(1)}%`}
-                          </Text>
-                        </View>
-                      }
-                      onPress={() => router.push({ pathname: '/sip', params: { id: s.id } })}
-                      last={i === list.length - 1}
-                    />
-                  );
-                })}
-              </Card>
+              ) : null}
             </View>
           );
         })
       )}
-      {sips.length > 0 ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Tap a fund to update its value from your app or statement.</Text> : null}
+      {sips.length > 0 ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Funds with an ISIN update from AMFI every day. Groww funds come in through the CAS.</Text> : null}
     </SheetScreen>
   );
 }

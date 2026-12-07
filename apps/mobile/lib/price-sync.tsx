@@ -28,20 +28,33 @@ export async function syncPrices(settings: Settings, force = false, fetcher: Fet
   const last = readJson<PriceStatus | null>(settings, PRICE_STATUS_KEY, null);
   const now = nowLocal();
   if (running || stocks.length === 0) return last;
-  if (!force && last && last.at.slice(0, 10) === now.slice(0, 10) && last.updated > 0) return last;
+  // Fresh enough when fetched in the last 15 minutes.
+  if (!force && last && last.updated > 0 && minutesBetween(last.at, now) < 15) return last;
   running = true;
   try {
     const r = await refreshPrices(stocks, fetcher, now);
     // Re-read: the user may have added a stock while prices were loading.
     const latest = readJson<Stock[]>(settings, STOCKS_KEY, []);
     const byId = new Map(r.stocks.map((s) => [s.id, s]));
-    writeJson(settings, STOCKS_KEY, latest.map((s) => (byId.get(s.id)?.priceAt === now ? { ...s, priceMinor: byId.get(s.id)!.priceMinor, priceAt: now } : s)));
+    writeJson(
+      settings,
+      STOCKS_KEY,
+      latest.map((s) => {
+        const n = byId.get(s.id);
+        return n?.priceAt === now ? { ...s, priceMinor: n.priceMinor, priceAt: now, ...(n.prevCloseMinor ? { prevCloseMinor: n.prevCloseMinor } : {}) } : s;
+      }),
+    );
     const status: PriceStatus = { at: now, updated: r.updated, total: stocks.length };
     writeJson(settings, PRICE_STATUS_KEY, status);
     return status;
   } finally {
     running = false;
   }
+}
+
+/** Minutes from one local timestamp (YYYY-MM-DDTHH:mm) to another. */
+export function minutesBetween(a: string, b: string): number {
+  return (new Date(`${b}:00`).getTime() - new Date(`${a}:00`).getTime()) / 60_000;
 }
 
 let metalsRunning = false;

@@ -96,17 +96,63 @@ export function parseCas(text: string): ImportedHolding[] {
   return [...out.values()];
 }
 
-/** NAV per ISIN from AMFI's daily NAVAll.txt: "code;isin1;isin2;name;nav;date" lines. */
-export function parseAmfi(text: string): Map<string, number> {
-  const navs = new Map<string, number>();
+export interface AmfiNav {
+  code: string;
+  nav: number;
+  /** As AMFI writes it: 05-Dec-2026. */
+  date: string;
+}
+
+/** Scheme code, NAV and date per ISIN from AMFI's daily NAVAll.txt: "code;isin1;isin2;name;nav;date". */
+export function parseAmfiFull(text: string): Map<string, AmfiNav> {
+  const navs = new Map<string, AmfiNav>();
   for (const line of text.split('\n')) {
     const parts = line.split(';');
     if (parts.length < 6) continue;
     const nav = Number(parts[4]);
     if (!(nav > 0)) continue;
-    for (const isin of [parts[1], parts[2]]) if (isin && /^INF[0-9A-Z]{9}$/.test(isin.trim())) navs.set(isin.trim(), nav);
+    const row = { code: parts[0]!.trim(), nav, date: parts[5]!.trim() };
+    for (const isin of [parts[1], parts[2]]) if (isin && /^INF[0-9A-Z]{9}$/.test(isin.trim())) navs.set(isin.trim(), row);
   }
   return navs;
+}
+
+/** NAV per ISIN only. */
+export function parseAmfi(text: string): Map<string, number> {
+  return new Map([...parseAmfiFull(text)].map(([k, v]) => [k, v.nav]));
+}
+
+/** Today's NAV on every fund with an ISIN. When the NAV date moves on, the old NAV becomes the
+ *  previous one, which gives the day's change. */
+export function applyNavs(list: readonly Sip[], navs: Map<string, AmfiNav>): Sip[] {
+  return list.map((s) => {
+    const n = s.isin ? navs.get(s.isin) : undefined;
+    if (!n) return s;
+    const moved = s.navDate !== undefined && s.navDate !== n.date && s.nav !== undefined;
+    return {
+      ...s,
+      schemeCode: n.code,
+      nav: n.nav,
+      navDate: n.date,
+      ...(moved ? { prevNav: s.nav! } : {}),
+      ...(s.units ? { valueMinor: Math.round(n.nav * s.units * 100) } : {}),
+    };
+  });
+}
+
+export const mfapiUrl = (code: string) => `https://api.mfapi.in/mf/${encodeURIComponent(code)}`;
+
+/** NAV history from mfapi.in, oldest first, as [YYYY-MM-DD, nav]. */
+export function parseMfapi(json: unknown): [string, number][] {
+  const data = (json as { data?: { date?: string; nav?: string }[] })?.data ?? [];
+  return data
+    .map((d) => {
+      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(d.date ?? '');
+      const nav = Number(d.nav);
+      return m && nav > 0 ? ([`${m[3]}-${m[2]}-${m[1]}`, nav] as [string, number]) : null;
+    })
+    .filter((x): x is [string, number] => x !== null)
+    .sort((a, b) => a[0].localeCompare(b[0]));
 }
 
 export const AMFI_URL = 'https://www.amfiindia.com/spages/NAVAll.txt';

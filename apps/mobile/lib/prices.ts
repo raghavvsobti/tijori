@@ -11,16 +11,19 @@ export function yahooSymbol(s: Pick<Stock, 'symbol' | 'market'>): string {
 export interface Quote {
   priceMinor: number;
   currency: string;
+  /** Yesterday's close, for the day's change. */
+  prevCloseMinor?: number;
 }
 
 /** Reads Yahoo's chart response. Null when it has no price, an error, or another currency than the
  *  market's (a wrong exchange), so a bad answer never overwrites a good price. */
 export function parseChart(json: unknown, market: Market): Quote | null {
-  const meta = (json as { chart?: { result?: { meta?: { regularMarketPrice?: number; currency?: string } }[] } })?.chart?.result?.[0]?.meta;
+  const meta = (json as { chart?: { result?: { meta?: { regularMarketPrice?: number; currency?: string; chartPreviousClose?: number; previousClose?: number } }[] } })?.chart?.result?.[0]?.meta;
   const price = meta?.regularMarketPrice;
   if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
   if (meta?.currency && meta.currency !== MARKET_CURRENCY[market]) return null;
-  return { priceMinor: Math.round(price * 100), currency: MARKET_CURRENCY[market] };
+  const prev = meta?.previousClose ?? meta?.chartPreviousClose;
+  return { priceMinor: Math.round(price * 100), currency: MARKET_CURRENCY[market], ...(typeof prev === 'number' && prev > 0 ? { prevCloseMinor: Math.round(prev * 100) } : {}) };
 }
 
 export type Fetcher = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
@@ -46,7 +49,27 @@ export async function refreshPrices(stocks: readonly Stock[], fetcher: Fetcher, 
     const q = quotes[i];
     if (!q) return s;
     updated++;
-    return { ...s, priceMinor: q.priceMinor, priceAt: at };
+    return { ...s, priceMinor: q.priceMinor, priceAt: at, ...(q.prevCloseMinor ? { prevCloseMinor: q.prevCloseMinor } : {}) };
   });
   return { stocks: next, updated };
+}
+
+/** Closing prices over a range, for the detail chart. Ranges are Yahoo's: 1d, 5d, 1mo, 6mo, 1y, 5y, max. */
+export type ChartRange = '1d' | '5d' | '1mo' | '6mo' | '1y' | '5y' | 'max';
+const INTERVAL: Record<ChartRange, string> = { '1d': '5m', '5d': '30m', '1mo': '1d', '6mo': '1d', '1y': '1wk', '5y': '1mo', max: '1mo' };
+
+export function parseSeries(json: unknown): number[] {
+  const r = (json as { chart?: { result?: { indicators?: { quote?: { close?: (number | null)[] }[] } }[] } })?.chart?.result?.[0];
+  return (r?.indicators?.quote?.[0]?.close ?? []).filter((x): x is number => typeof x === 'number' && Number.isFinite(x));
+}
+
+export async function fetchSeries(symbol: string, range: ChartRange, fetcher: Fetcher): Promise<number[]> {
+  try {
+    const res = await fetcher(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${INTERVAL[range]}&range=${range}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+    });
+    return res.ok ? parseSeries(await res.json()) : [];
+  } catch {
+    return [];
+  }
 }
