@@ -56,6 +56,8 @@ export function calculate(c: CalcInput): CalcResult {
 
 function grow(c: CalcInput): Omit<CalcResult, 'cagrPct'> {
   const months = Math.max(1, Math.round(c.years * 12));
+  // points for the chart and table: monthly up to a year, quarterly up to two, then yearly
+  const every = months <= 12 ? 1 : months <= 24 ? 3 : 12;
   const r = c.ratePct / 100;
   let invested = 0;
   let value = 0;
@@ -78,7 +80,7 @@ function grow(c: CalcInput): Omit<CalcResult, 'cagrPct'> {
         value += monthly;
       }
       value *= 1 + i;
-      if (m % 12 === 0 || m === months) schedule.push({ year: m / 12, invested: round(invested), value: round(value), paidOut: 0 });
+      if (m % every === 0 || m === months) schedule.push({ year: m / 12, invested: round(invested), value: round(value), paidOut: 0 });
     }
   } else if (c.mode === 'fd') {
     const n = c.compounding ?? 4;
@@ -90,12 +92,12 @@ function grow(c: CalcInput): Omit<CalcResult, 'cagrPct'> {
       value = c.amount;
       for (let m = 1; m <= months; m++) {
         if (m % (12 / pf) === 0) paidOut += (c.amount * r) / pf;
-        if (m % 12 === 0 || m === months) schedule.push({ year: m / 12, invested: c.amount, value: c.amount, paidOut: round(paidOut) });
+        if (m % every === 0 || m === months) schedule.push({ year: m / 12, invested: c.amount, value: c.amount, paidOut: round(paidOut) });
       }
     } else {
       for (let m = 1; m <= months; m++) {
         value = c.amount * Math.pow(1 + r / n, (n * m) / 12);
-        if (m % 12 === 0 || m === months) schedule.push({ year: m / 12, invested: c.amount, value: round(value), paidOut: 0 });
+        if (m % every === 0 || m === months) schedule.push({ year: m / 12, invested: c.amount, value: round(value), paidOut: 0 });
       }
     }
   } else {
@@ -105,7 +107,7 @@ function grow(c: CalcInput): Omit<CalcResult, 'cagrPct'> {
       invested += c.amount;
       value = 0;
       for (let k = 1; k <= m; k++) value += c.amount * Math.pow(1 + r / n, (n * (m - k + 1)) / 12);
-      if (m % 12 === 0 || m === months) schedule.push({ year: m / 12, invested: round(invested), value: round(value), paidOut: 0 });
+      if (m % every === 0 || m === months) schedule.push({ year: m / 12, invested: round(invested), value: round(value), paidOut: 0 });
     }
   }
 
@@ -202,4 +204,11 @@ export function cagrFromHistory(history: readonly [string, number][], years: num
   const first = history.find(([d]) => d >= iso);
   if (!first || history[0]![0] > iso) return null;
   return (Math.pow(last[1] / first[1], 1 / years) - 1) * 100;
+}
+
+/** "6M", "2Y", "6Y 1M" for a period given in years. */
+export function periodLabel(years: number): string {
+  const m = Math.round(years * 12);
+  if (m < 12) return `${m}M`;
+  return m % 12 ? `${Math.floor(m / 12)}Y ${m % 12}M` : `${m / 12}Y`;
 }
