@@ -86,6 +86,11 @@ describe('merge', () => {
     const r = mergeFunds([z], [{ kind: 'fund', name: 'HDFC MF - HDFC MID CAP FUND DIRECT PLAN GROWTH', units: 442.599, valueMinor: 10_250_372 }, { kind: 'fund', name: 'HDFC Mid Cap Fund - Direct Plan - Growth Option', units: 301.298, valueMinor: 6_977_911 }], 'cas', '2026-12-07');
     expect(r.map((x) => [x.source, x.units])).toEqual([['zerodha', 442.599], ['cas', 301.298]]);
   });
+  it('knows a renamed scheme by its units', () => {
+    const z: Sip = { id: 'z', name: 'QUANT MULTI ASSET ALLOCATION FUND - DIRECT', currency: 'INR', monthlyMinor: 0, day: 1, startOn: '2026-01-01', investedMinor: 10_000_000, valueMinor: 11_400_000, units: 656.956, source: 'zerodha' };
+    const r = mergeFunds([z], [{ kind: 'fund', name: 'QUANT UNCONSTRAINED FUND-DIRECT - GROWTH', units: 656.956, valueMinor: 11_412_810 }, { kind: 'fund', name: 'Other Fund - Direct', units: 656.956, valueMinor: 50_000 }], 'cas', '2026-12-07');
+    expect(r.map((x) => x.name)).toEqual(['QUANT MULTI ASSET ALLOCATION FUND - DIRECT', 'Other Fund - Direct']);
+  });
   it('merges funds, keeping a SIP amount you set', () => {
     const sip: Sip = { id: 'f1', name: 'My Axis', currency: 'INR', monthlyMinor: 500_000, day: 5, startOn: '2025-01-05', investedMinor: 1, isin: 'INF846K01DP8' };
     const r = mergeFunds([sip], [{ kind: 'fund', isin: 'INF846K01DP8', name: 'Axis Bluechip', units: 100, valueMinor: 620_000, investedMinor: 500_000 }], 'cas', '2026-12-06');

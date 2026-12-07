@@ -353,8 +353,16 @@ export function mergeStocks(existing: readonly Stock[], incoming: readonly Impor
 /** Same as mergeStocks, for mutual funds. Each fund keeps its SIP amount and date if you set one. */
 export function mergeFunds(existing: readonly Sip[], incoming: readonly ImportedHolding[], source: HoldingSource, today: string): Sip[] {
   // the same folio from two sources: same ISIN, or same scheme with the same units
+  // Brokers and the CAS sometimes name a scheme differently (renamed funds, "Nifty Next 50" left out),
+  // but units to three decimals are a fingerprint: equal units and a value in the same range is the same folio.
+  const sameUnits = (s: Sip, h: ImportedHolding) => {
+    if (!s.units || !h.units || Math.abs(s.units - h.units) > 0.0015) return false;
+    const a = s.valueMinor ?? 0;
+    const b = h.valueMinor ?? 0;
+    return !a || !b || Math.abs(a - b) <= Math.max(a, b) * 0.25;
+  };
   const same = (s: Sip, h: ImportedHolding) =>
-    (!!s.isin && s.isin === h.isin) || (fundKey(s.name) === fundKey(h.name) && !!s.units && Math.abs(s.units - h.units) <= Math.max(0.002, h.units * 0.001));
+    (!!s.isin && s.isin === h.isin) || (fundKey(s.name) === fundKey(h.name) && !!s.units && Math.abs(s.units - h.units) <= Math.max(0.002, h.units * 0.001)) || sameUnits(s, h);
   const funds = incoming.filter((h) => h.kind === 'fund' && !existing.some((s) => s.source !== source && RANK[s.source ?? 'manual'] > RANK[source] && same(s, h)));
   const keep = existing.filter((s) => s.source !== source && !funds.some((h) => same(s, h)));
   const byIsin = new Map(existing.filter((s) => s.isin).map((s) => [s.isin!, s]));
