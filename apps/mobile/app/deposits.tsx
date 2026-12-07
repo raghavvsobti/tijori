@@ -104,6 +104,7 @@ export default function Deposits() {
                           </View>
                         }
                         onPress={() => router.push({ pathname: '/deposit', params: { id: d.id } })}
+                        onLongPress={() => router.push({ pathname: '/deposit', params: { copy: d.id } })}
                         last
                       />
                       <View style={{ paddingLeft: 60, paddingRight: 16, paddingBottom: 12, marginTop: -4 }}>
@@ -116,6 +117,7 @@ export default function Deposits() {
             </View>
           );
         })}
+          <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Hold a deposit to make a copy, handy when you open several alike.</Text>
         </>
       )}
     </SheetScreen>

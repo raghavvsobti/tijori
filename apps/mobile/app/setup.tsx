@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BANK_PROFILES, type CurrencyCode } from '@tijori/core';
-import { Card, GroupLabel, Icon, IconTile, PrimaryButton, noOutline } from '../components/ui';
+import { Card, GroupLabel, Icon, IconTile, PrimaryButton, noOutline, useKeyboardRoom } from '../components/ui';
 import { useAppState, type CustomBank } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
 import { CURRENCY_NAME } from '../lib/present';
@@ -22,6 +22,7 @@ export default function Setup() {
   const router = useRouter();
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardRoom();
   const { completeSetup } = useAppState();
   const [step, setStep] = useState(0);
   const [currencies, setCurrencies] = useState<CurrencyCode[]>([]);
@@ -49,7 +50,7 @@ export default function Setup() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: p.bg }}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: insets.bottom + 24, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: insets.bottom + 24 + kb.room, gap: 14 }} {...kb.scrollProps}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
           <Pressable onPress={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} hitSlop={10} style={{ width: 60 }}>
             <Text style={{ fontSize: 17, color: step === 0 ? 'transparent' : p.accent }}>Back</Text>

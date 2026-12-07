@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, Switch, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Dimensions, Keyboard, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS, tone, useTheme, type IconName, type Tone } from '../lib/theme';
@@ -70,6 +70,7 @@ export function Screen({
 }) {
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardRoom();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       {title ? (
@@ -91,7 +92,8 @@ export function Screen({
       <ScrollView
         testID={testID}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset + insets.bottom, gap: 12 }}
+        contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset + insets.bottom + kb.room, gap: 12 }}
+        {...kb.scrollProps}
       >
         {children}
       </ScrollView>
@@ -101,6 +103,45 @@ export function Screen({
 }
 
 /** A modal-style screen: nav row with Cancel/title/action, then content. */
+/** Keeps the field you type in above the keyboard: pads the scroll view by the keyboard's height
+ *  and scrolls the focused input into the space left. Android (edge to edge) does not do it alone. */
+export function useKeyboardRoom() {
+  const scroll = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const offset = useRef(0);
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      const kb = e.endCoordinates.height;
+      setRoom(kb);
+      const input = TextInput.State.currentlyFocusedInput() as unknown as { measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null;
+      // wait a frame so the padding is in place before scrolling
+      setTimeout(() => {
+        input?.measureInWindow?.((_x, y, _w, h) => {
+          const visibleBottom = Dimensions.get('window').height - kb - 16;
+          const over = y + h - visibleBottom;
+          if (over > 0) scroll.current?.scrollTo({ y: offset.current + over + 24, animated: true });
+        });
+      }, 60);
+    });
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setRoom(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return {
+    room,
+    scrollProps: {
+      ref: scroll as never,
+      scrollEventThrottle: 16,
+      onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+        offset.current = e.nativeEvent.contentOffset.y;
+      },
+      keyboardShouldPersistTaps: 'handled' as const,
+    },
+  };
+}
+
 export function SheetScreen({
   title,
   left,
@@ -116,6 +157,7 @@ export function SheetScreen({
 }) {
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardRoom();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, height: insets.top + 50, flexDirection: 'row', alignItems: 'center' }}>
@@ -123,7 +165,7 @@ export function SheetScreen({
         <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>
         <View style={{ flex: 1, alignItems: 'flex-end' }}>{right}</View>
       </View>
-      <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 + kb.room, gap: 12 }} {...kb.scrollProps}>
         {children}
       </ScrollView>
     </View>
@@ -195,6 +237,7 @@ export function Row({
   valueColor,
   chevron,
   onPress,
+  onLongPress,
   last,
   testID,
   trailing,
@@ -209,6 +252,8 @@ export function Row({
   valueColor?: string;
   chevron?: boolean;
   onPress?: () => void;
+  /** Hold the row: for a second action such as Duplicate. */
+  onLongPress?: () => void;
   last?: boolean;
   testID?: string;
   trailing?: ReactNode;
@@ -236,7 +281,7 @@ export function Row({
   return (
     <View>
       {onPress ? (
-        <Pressable testID={testID} onPress={onPress} style={({ pressed }) => ({ backgroundColor: pressed ? p.fill : 'transparent' })}>
+        <Pressable testID={testID} onPress={onPress} {...(onLongPress ? { onLongPress, delayLongPress: 400 } : {})} style={({ pressed }) => ({ backgroundColor: pressed ? p.fill : 'transparent' })}>
           {body}
         </Pressable>
       ) : (
