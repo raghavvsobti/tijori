@@ -19,7 +19,9 @@ export default function Insights() {
   return (
     <Screen title="Insights">
       <Card>
-        <Row testID="insights.budgets" icon="insights" iconTone="purple" title="Budgets" meta="Monthly limit per category" chevron onPress={() => router.replace('/budgets')} last />
+        <Row testID="insights.budgets" icon="insights" iconTone="purple" title="Budgets" meta="Monthly limit per category" chevron onPress={() => router.replace('/budgets')} />
+        <Row testID="insights.calendar" icon="calendar" iconTone="blue" title="Spending calendar" meta="Every day of the month, heat by spend" chevron onPress={() => router.push('/calendar')} />
+        <Row testID="insights.review" icon="income" iconTone="green" title="Year in review" meta="What you saved, earned and spent this year" chevron onPress={() => router.push('/year-review')} last />
       </Card>
       {groups.length === 0 ? (
         <Empty title="No spending yet" body="Save a few expenses and your categories show up here." />

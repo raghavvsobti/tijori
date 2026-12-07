@@ -165,6 +165,12 @@ export default function Invest() {
       </Card>
 
       <Card>
+        <Row testID="invest.upcoming" icon="calendar" iconTone="blue" title="Upcoming" meta="Bills, SIPs, FDs and premiums in the next 30 days" chevron onPress={() => router.push('/upcoming')} />
+        <Row testID="invest.bills" icon="bills" iconTone="orange" title="Bills" meta="Due dates, reminders, mark paid" chevron onPress={() => router.push('/bills')} />
+        <Row testID="invest.cards" icon="card" iconTone="purple" title="Credit cards" meta="Outstanding, limit used, due date" chevron onPress={() => router.push('/cards')} />
+        <Row testID="invest.insurance" icon="shield" iconTone="teal" title="Insurance" meta="Policies, cover, premiums and renewals" chevron onPress={() => router.push('/insurance')} />
+        <Row testID="invest.goals" icon="target" iconTone="green" title="Savings goals" meta="Targets, progress and monthly plan" chevron onPress={() => router.push('/goals')} />
+        <Row testID="invest.tax" icon="tax" iconTone="red" title="Tax" meta="NRI tax on Indian interest, TDS and refund" chevron onPress={() => router.push('/tax')} />
         <Row testID="invest.calc" icon="insights" iconTone="purple" title="Return calculator" meta="SIP, one-time, FD and RD. Find the amount, rate or time." chevron onPress={() => router.push('/calculator')} last />
       </Card>
 

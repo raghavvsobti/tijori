@@ -5,6 +5,9 @@ import { Slot, useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/ui';
 import { NetWorthSnapshot } from './wealth';
+import { BillMatcher } from '../../lib/bill-matcher';
+import { useAppState } from '../../lib/app-state';
+import { usePersisted } from '../../lib/persisted';
 import { useTheme, type IconName } from '../../lib/theme';
 
 type TabKey = 'home' | 'activity' | 'flow' | 'budgets' | 'invest' | 'wealth' | 'insights' | 'settings';
@@ -29,6 +32,12 @@ export default function TabsLayout() {
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
   const active = TABS.find((t) => t.href === pathname)?.key ?? 'home';
+  const { settings } = useAppState();
+  const [simple] = usePersisted<boolean>(settings, 'simpleMode', false);
+  useEffect(() => {
+    // Simple mode shows its own one-screen app instead of the tabs.
+    if (simple) router.replace('/simple');
+  }, [simple, router]);
   const { width } = useWindowDimensions();
   const bar = useRef<ScrollViewInstance>(null);
   // The pill is the screen less 16pt each side. 4.6 tabs fit in it: the fifth shows half, which says "scroll".
@@ -85,6 +94,7 @@ export default function TabsLayout() {
       <Animated.View style={{ flex: 1, overflow: 'hidden', transform: [{ translateX: shift }] }} {...pan.panHandlers}>
         <Slot />
         <NetWorthSnapshot />
+        <BillMatcher />
       </Animated.View>
       <View
         testID="tab"

@@ -38,7 +38,12 @@ export default function Activity() {
   return (
     <Screen
       title="Activity"
-      actions={<CircleButton icon="plus" label="Add log" onPress={() => router.push('/add-log')} />}
+      actions={
+        <>
+          <CircleButton testID="activity.search-open" icon="search" label="Search" onPress={() => router.push('/search')} />
+          <CircleButton icon="plus" label="Add log" onPress={() => router.push('/add-log')} />
+        </>
+      }
       footer={canUndo ? <Toast label={`${lastDeletedLabel} deleted`} action="Undo" onAction={undoDelete} actionTestID="toast.undo" /> : null}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 10, backgroundColor: p.fill }}>
@@ -114,6 +119,17 @@ export default function Activity() {
                     />
                     {open ? (
                       <View style={{ flexDirection: 'row' }}>
+                      <Pressable
+                        testID={`${rowId}.details`}
+                        onPress={() => {
+                          setRevealed(null);
+                          router.push({ pathname: '/entry', params: { id: e.id } });
+                        }}
+                        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: p.text }}
+                      >
+                        <Icon name="activity" size={16} color={p.bg} />
+                        <Text style={{ color: p.bg, fontSize: 15, fontWeight: '600' }}>Details</Text>
+                      </Pressable>
                       {receipts[e.id] ? (
                         <Pressable
                           testID={`${rowId}.bill`}

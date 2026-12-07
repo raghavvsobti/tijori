@@ -8,6 +8,7 @@ import {
   ruleFromChoice,
   type Account,
   type Category,
+  type CategoryKind,
   type CurrencyCode,
   type Entry,
 } from '@tijori/core';
@@ -18,7 +19,8 @@ import { balanceAsOf, nowLocal } from './clock';
 import { anchorAfter, keepBalance } from './backdate';
 import { BANK_CONFIG_KEY, accountForSender, applyFdMessage, configFor, fdMessageFor, profilesWithTemplates, type BankConfigs } from './bank-config';
 import { DEPOSITS_KEY, type Deposit } from './investments';
-import { readJson, writeJson } from './persisted';
+import { BUDGETS_KEY, readJson, writeJson, type Budget } from './persisted';
+import { CATEGORY_RULES_KEY, HIDDEN_CATEGORIES_KEY, dropRule, isUserMade, suggestWithRules, type CategoryKeywordRule } from './category-rules';
 
 const SIGNED_IN = 'signedIn';
 const ONBOARDED = 'onboarded';
@@ -83,7 +85,9 @@ interface AppStateValue {
    *  so today's balance stays as the user set it. */
   addPastEntry: (entry: Entry, keepBalance: boolean) => void;
   /** Creates a spending category (for a budget like "Vacation") and returns it. Reuses one with the same name. */
-  addCategory: (name: string) => Category;
+  addCategory: (name: string, kind?: CategoryKind) => Category;
+  /** Deletes a user-made category with no entries: hides it everywhere and drops its keyword rule. */
+  removeCategory: (categoryId: string) => void;
   /** Renames a category everywhere it shows. */
   renameCategory: (categoryId: string, name: string) => void;
   /** Adds a bank, card or wallet, or saves edits to one. */
@@ -91,6 +95,8 @@ interface AppStateValue {
   /** Removes an account; its past entries stay in history. */
   removeAccount: (accountId: string) => void;
   deleteEntry: (entryId: string) => void;
+  /** Saves edits to an existing entry (same id): category, note, merchant, time, account. */
+  updateEntry: (entry: Entry) => void;
   undoDelete: () => void;
   canUndo: boolean;
   /** "<merchant|kind> deleted", for the undo toast. Null once there's nothing to undo. */
@@ -180,7 +186,19 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       }
       const raw = { id: newId('raw'), sender, body, receivedAt: at };
       // Built-in bank profiles, a general one for every bank the user added, and messages they taught Tijori.
-      return { outcome: processMessage(raw, { store: storage.store, trackingOn: true, newId, profiles: profilesWithTemplates(accounts, configs) }) };
+      const known = new Set(storage.store.candidates().map((c) => c.id));
+      const outcome = processMessage(raw, { store: storage.store, trackingOn: true, newId, profiles: profilesWithTemplates(accounts, configs) });
+      // Keyword rules from Categories ("Auto-assign SMS that mention") pick the suggested category.
+      const keywordRules = readJson<CategoryKeywordRule[]>(storage.settings, CATEGORY_RULES_KEY, []);
+      if (outcome === 'candidate' && keywordRules.length) {
+        for (const c of storage.store.candidates().filter((x) => !known.has(x.id))) {
+          const pick = suggestWithRules({ merchant: c.merchant, body, minor: c.money.minor, suggested: c.suggestedCategoryId }, keywordRules, storage.store.categories());
+          if (pick === c.suggestedCategoryId) continue;
+          storage.store.removeCandidate(c.id);
+          storage.store.saveCandidate({ ...c, suggestedCategoryId: pick });
+        }
+      }
+      return { outcome };
     },
     [storage],
   );
@@ -243,11 +261,19 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
   );
 
   const addCategory = useCallback(
-    (name: string): Category => {
+    (name: string, kind: CategoryKind = 'expense'): Category => {
       const clean = name.trim();
-      const same = storage.store.categories().find((c) => c.kind === 'expense' && c.name.toLowerCase() === clean.toLowerCase());
-      if (same) return same;
-      const category: Category = { id: newId('cat'), name: clean, kind: 'expense' };
+      const same = storage.store.categories().find((c) => c.kind === kind && c.name.toLowerCase() === clean.toLowerCase());
+      if (same) {
+        // A deleted category with the same name comes back instead of a twin.
+        const hidden = readJson<string[]>(storage.settings, HIDDEN_CATEGORIES_KEY, []);
+        if (hidden.includes(same.id)) {
+          writeJson(storage.settings, HIDDEN_CATEGORIES_KEY, hidden.filter((id) => id !== same.id));
+          bump();
+        }
+        return same;
+      }
+      const category: Category = { id: newId('cat'), name: clean, kind };
       storage.store.saveCategory(category);
       bump();
       return category;
@@ -260,6 +286,19 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       const c = storage.store.categories().find((x) => x.id === categoryId);
       if (!c || !name.trim()) return;
       storage.store.saveCategory({ ...c, name: name.trim() });
+      bump();
+    },
+    [bump, storage],
+  );
+
+  const removeCategory = useCallback(
+    (categoryId: string) => {
+      // The store has no category delete, so a deleted category is hidden from every list instead.
+      if (!isUserMade(categoryId) || storage.store.entries().some((e) => e.categoryId === categoryId)) return;
+      const hidden = readJson<string[]>(storage.settings, HIDDEN_CATEGORIES_KEY, []);
+      if (!hidden.includes(categoryId)) writeJson(storage.settings, HIDDEN_CATEGORIES_KEY, [...hidden, categoryId]);
+      writeJson(storage.settings, CATEGORY_RULES_KEY, dropRule(readJson<CategoryKeywordRule[]>(storage.settings, CATEGORY_RULES_KEY, []), categoryId));
+      writeJson(storage.settings, BUDGETS_KEY, readJson<Budget[]>(storage.settings, BUDGETS_KEY, []).filter((b) => b.categoryId !== categoryId));
       bump();
     },
     [bump, storage],
@@ -325,6 +364,16 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     [bump, storage],
   );
 
+  const updateEntry = useCallback(
+    (entry: Entry) => {
+      // The store has no update: saveEntry is an insert, so swap the old row for the edited one.
+      storage.store.deleteEntry(entry.id);
+      storage.store.saveEntry(entry);
+      bump();
+    },
+    [bump, storage],
+  );
+
   const undoDelete = useCallback(() => {
     if (!lastDeleted.current) return;
     storage.store.saveEntry(lastDeleted.current);
@@ -334,7 +383,10 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
   }, [bump, storage]);
 
   const accounts = useMemo(() => storage.store.accounts(), [version]);
-  const categories = useMemo(() => storage.store.categories(), [version]);
+  const categories = useMemo(() => {
+    const hidden = new Set(readJson<string[]>(storage.settings, HIDDEN_CATEGORIES_KEY, []));
+    return storage.store.categories().filter((c) => !hidden.has(c.id));
+  }, [version]);
   const candidates = useMemo(() => storage.store.candidates(), [version]);
   const events = useMemo(() => storage.store.events(), [version]);
   const netWorthByCurrency = useMemo(() => {
@@ -370,11 +422,13 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     ignoreCandidate,
     addCategory,
     renameCategory,
+    removeCategory,
     saveAccount,
     removeAccount,
     addEntry,
     addPastEntry,
     deleteEntry,
+    updateEntry,
     undoDelete,
     canUndo: lastDeleted.current !== null,
     lastDeletedLabel,

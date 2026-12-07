@@ -1,0 +1,178 @@
+import { useMemo, useState } from 'react';
+import { Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { balanceOf, formatMoney, money, type Account, type CurrencyCode, type Entry } from '@tijori/core';
+import { FormInput, FormRow, num } from '../components/form';
+import { Bar, Card, Empty, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
+import { useAppState } from '../lib/app-state';
+import { shortDate } from '../lib/bills';
+import { CARD_SETTINGS_KEY, cardDueDate, cycleEntries, cycleSpend, cycleWindow, isCard, outstandingOf, utilisation, type CardSetting, type CardSettings } from '../lib/cards';
+import { balanceAsOf } from '../lib/clock';
+import { usePersisted } from '../lib/persisted';
+import { todayIso } from '../lib/plans';
+import { entryMeta } from '../lib/present';
+import { categoryLook, tone, useTheme } from '../lib/theme';
+
+/** Credit cards: what's owed, how much of the limit is used, this cycle's spend and the due date. */
+export default function Cards() {
+  const router = useRouter();
+  const { p } = useTheme();
+  const { settings, accounts, store, version } = useAppState();
+  const [all, setAll] = usePersisted<CardSettings>(settings, CARD_SETTINGS_KEY, {});
+  const cards = accounts.filter(isCard);
+  const entries = useMemo(() => (void version, store.entries()), [store, version]);
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/wealth'));
+
+  return (
+    <SheetScreen testID="cards.screen" title="Credit cards" left={<NavLink testID="cards.back" label="Wealth" onPress={close} />}>
+      {cards.length === 0 ? (
+        <Card>
+          <Empty testID="cards.empty" title="No credit cards" body="Add a card account in Wealth to see its bill, limit and due date here." />
+        </Card>
+      ) : (
+        cards.map((a) => (
+          <CardBlock key={a.id} account={a} setting={all[a.id] ?? {}} onSave={(s) => setAll({ ...all, [a.id]: s })} owedMinor={outstandingOf(balanceOf(a.id, a.currency, entries, balanceAsOf()).minor)} entries={entries} />
+        ))
+      )}
+    </SheetScreen>
+  );
+}
+
+function CardBlock({ account: a, setting: s, onSave, owedMinor, entries }: { account: Account; setting: CardSetting; onSave: (s: CardSetting) => void; owedMinor: number; entries: readonly Entry[] }) {
+  const { p } = useTheme();
+  const { categories } = useAppState();
+  const [editing, setEditing] = useState(false);
+  const today = todayIso();
+  const c: CurrencyCode = a.currency;
+  const fmt = (minor: number) => formatMoney(money(minor, c));
+  const w = cycleWindow(s.statementDay, today);
+  const spend = cycleSpend(entries, a.id, w);
+  const list = cycleEntries(entries, a.id, w);
+  const use = utilisation(owedMinor, s.limitMinor);
+  const due = cardDueDate(s, today);
+  const usedTone = use && use.pct >= 80 ? tone(p, 'red').fg : use && use.pct >= 30 ? tone(p, 'orange').fg : tone(p, 'green').fg;
+
+  return (
+    <View style={{ gap: 6 }}>
+      <GroupLabel>{`${a.institution} · ${c}`}</GroupLabel>
+      <Card style={{ padding: 16, gap: 12 }}>
+        <View style={{ gap: 2 }}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Outstanding</Text>
+          <Text testID={`cards.owed.${a.id}`} style={{ fontSize: 28, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>
+            {fmt(owedMinor)}
+          </Text>
+        </View>
+        <View style={{ height: 150, borderRadius: 14, padding: 16, backgroundColor: p.accent, justifyContent: 'space-between' }}>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>{a.institution}</Text>
+          <View style={{ width: 34, height: 24, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.35)' }} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+            <Text style={{ fontSize: 17, fontWeight: '600', letterSpacing: 2, color: '#fff' }}>{`•••• ${a.last4 ?? '····'}`}</Text>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>Credit card</Text>
+          </View>
+        </View>
+        {use ? (
+          <View style={{ gap: 6 }}>
+            <Bar pct={use.pct} color={usedTone} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text testID={`cards.used.${a.id}`} style={{ fontSize: 13, color: p.sub }}>{`Used ${use.pct}% of ${fmt(s.limitMinor!)}`}</Text>
+              <Text style={{ fontSize: 13, color: p.sub }}>{`Available ${fmt(use.availableMinor)}`}</Text>
+            </View>
+          </View>
+        ) : (
+          <Text style={{ fontSize: 13, color: p.sub }}>Add the card limit to see how much is used.</Text>
+        )}
+      </Card>
+
+      <Card>
+        <Row title="This cycle spend" meta={`${shortDate(w.start)} to ${shortDate(w.end)}`} value={fmt(spend)} />
+        <Row title="Due date" value={due ? shortDate(due) : 'Not set'} valueColor={due ? p.text : p.sub} />
+        <Row title="Minimum due" value={s.minDueMinor ? fmt(s.minDueMinor) : 'Not known'} valueColor={s.minDueMinor ? p.text : p.sub} last={!editing} />
+        {editing ? (
+          <CardForm
+            setting={s}
+            currency={c}
+            onCancel={() => setEditing(false)}
+            onSave={(next) => {
+              onSave(next);
+              setEditing(false);
+            }}
+            testID={`cards.form.${a.id}`}
+          />
+        ) : (
+          <View style={{ padding: 10, paddingTop: 0 }}>
+            <PrimaryButton testID={`cards.edit.${a.id}`} tone="plain" label="Edit limit and dates" onPress={() => setEditing(true)} />
+          </View>
+        )}
+      </Card>
+
+      <GroupLabel>This cycle</GroupLabel>
+      <Card testID={`cards.cycle.${a.id}`}>
+        {list.length === 0 ? (
+          <Empty title="Nothing this cycle" />
+        ) : (
+          list.map((e, i) => {
+            const look = categoryLook(e.categoryId, e.kind);
+            return (
+              <Row
+                key={e.id}
+                icon={look.icon}
+                iconTone={look.tone}
+                title={e.merchant ?? entryMeta(e, categories).split(' · ')[0]!}
+                meta={`${shortDate(e.occurredAt.slice(0, 10))} · ${entryMeta(e, categories)}`}
+                value={formatMoney(e.money, { signed: true })}
+                valueColor={e.money.minor > 0 ? p.pos : p.text}
+                last={i === list.length - 1}
+              />
+            );
+          })
+        )}
+      </Card>
+    </View>
+  );
+}
+
+function CardForm({ setting: s, currency, onSave, onCancel, testID }: { setting: CardSetting; currency: CurrencyCode; onSave: (s: CardSetting) => void; onCancel: () => void; testID: string }) {
+  const { p } = useTheme();
+  const [limit, setLimit] = useState(s.limitMinor ? String(s.limitMinor / 100) : '');
+  const [statement, setStatement] = useState(s.statementDay ? String(s.statementDay) : '');
+  const [dueDay, setDueDay] = useState(s.dueDay ? String(s.dueDay) : '');
+  const [minDue, setMinDue] = useState(s.minDueMinor ? String(s.minDueMinor / 100) : '');
+  const [error, setError] = useState('');
+  const dayOf = (t: string) => {
+    const d = Math.round(num(t));
+    return d >= 1 && d <= 31 ? d : undefined;
+  };
+  const save = () => {
+    if ((statement.trim() && !dayOf(statement)) || (dueDay.trim() && !dayOf(dueDay))) return setError('Days are 1 to 31');
+    const l = Math.round(num(limit) * 100);
+    const m = Math.round(num(minDue) * 100);
+    const sd = dayOf(statement);
+    const dd = dayOf(dueDay);
+    onSave({ ...(l > 0 ? { limitMinor: l } : {}), ...(sd ? { statementDay: sd } : {}), ...(dd ? { dueDay: dd } : {}), ...(m > 0 ? { minDueMinor: m } : {}) });
+  };
+  return (
+    <View testID={testID} style={{ borderTopWidth: 0.5, borderTopColor: p.sep }}>
+      <FormRow label="Card limit">
+        <FormInput testID="cards.form.limit" value={limit} onChange={setLimit} placeholder={`${currency} 0`} keyboard="decimal-pad" />
+      </FormRow>
+      <FormRow label="Statement day">
+        <FormInput testID="cards.form.statement" value={statement} onChange={setStatement} placeholder="1 to 31" keyboard="number-pad" />
+      </FormRow>
+      <FormRow label="Due day">
+        <FormInput testID="cards.form.due" value={dueDay} onChange={setDueDay} placeholder="1 to 31" keyboard="number-pad" />
+      </FormRow>
+      <FormRow label="Minimum due">
+        <FormInput testID="cards.form.min" value={minDue} onChange={setMinDue} placeholder="Optional" keyboard="decimal-pad" />
+      </FormRow>
+      {error ? <Text style={{ marginHorizontal: 16, marginTop: 8, fontSize: 13, color: p.neg }}>{error}</Text> : null}
+      <View style={{ flexDirection: 'row', gap: 8, padding: 10 }}>
+        <View style={{ flex: 1 }}>
+          <PrimaryButton testID="cards.form.cancel" tone="plain" label="Cancel" onPress={onCancel} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <PrimaryButton testID="cards.form.save" label="Save" onPress={save} />
+        </View>
+      </View>
+    </View>
+  );
+}

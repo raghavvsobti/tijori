@@ -1,0 +1,118 @@
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { formatMoney, type CurrencyCode } from '@tijori/core';
+import { Card, Empty, GroupLabel, Icon, NavLink, Row, noOutline } from '../components/ui';
+import { useAppState } from '../lib/app-state';
+import { formatSigned } from '../lib/format';
+import { entryMeta } from '../lib/present';
+import { groupByMonth, searchEntries, totalsOf, type Scope } from '../lib/search';
+import { categoryLook, useTheme } from '../lib/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const SCOPES: { key: Scope; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'out', label: 'Money out' },
+  { key: 'in', label: 'Money in' },
+];
+
+const sums = (m: Partial<Record<CurrencyCode, number>>) =>
+  Object.entries(m)
+    .map(([c, minor]) => formatMoney({ minor: minor!, currency: c as CurrencyCode }))
+    .join(' + ');
+
+/** Finds entries by merchant, note, category, account or amount ("142", "142.30", ">500", "out"). */
+export default function Search() {
+  const router = useRouter();
+  const { p } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { store, categories, accounts, version } = useAppState();
+  void version;
+  const [query, setQuery] = useState('');
+  const [scope, setScope] = useState<Scope>('all');
+  const [currency, setCurrency] = useState<CurrencyCode | null>(null);
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/activity'));
+  const currencies = [...new Set(accounts.map((a) => a.currency))];
+  const pool = store.entries().filter((e) => !currency || e.money.currency === currency);
+  const results = searchEntries(pool, query, scope, categories, accounts);
+  const totals = totalsOf(results);
+  const typed = query.trim();
+
+  const chip = (id: string, label: string, on: boolean, onPress: () => void) => (
+    <Pressable key={id} testID={`search.scope.${id}`} onPress={onPress} style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 16, backgroundColor: on ? p.accent : p.card }}>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: on ? '#fff' : p.text }}>{label}</Text>
+    </Pressable>
+  );
+
+  return (
+    <View testID="search.screen" style={{ flex: 1, backgroundColor: p.bg }}>
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 10, backgroundColor: p.fill }}>
+          <Icon name="search" size={16} color={p.sub} width={2.2} />
+          <TextInput
+            testID="search.input"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Merchant, category, amount"
+            placeholderTextColor={p.sub}
+            autoFocus
+            autoCorrect={false}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            style={{ ...noOutline, flex: 1, fontSize: 17, color: p.text, paddingVertical: 0 }}
+          />
+        </View>
+        <NavLink testID="search.cancel" label="Cancel" onPress={close} />
+      </View>
+
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 32, gap: 12 }} keyboardShouldPersistTaps="handled">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
+          {SCOPES.map((s) => chip(s.key, s.label, scope === s.key, () => setScope(s.key)))}
+          {currencies.length > 1 ? currencies.map((c) => chip(c, c, currency === c, () => setCurrency(currency === c ? null : c))) : null}
+        </ScrollView>
+
+        {!typed ? (
+          <Empty testID="search.hint" title="Search your activity" body="Try a shop, a category, an account or an amount like 142.30. Add out, in, >500 or <50 to narrow it down." />
+        ) : results.length === 0 ? (
+          <Empty testID="search.empty" title={`No results for “${typed}”`} body="Check the spelling or try fewer words." />
+        ) : (
+          <>
+            <View testID="search.summary" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, paddingHorizontal: 4 }}>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
+                {totals.count} {totals.count === 1 ? 'result' : 'results'}
+              </Text>
+              <Text style={{ fontSize: 13, color: p.sub }}>
+                {[sums(totals.out) ? `Out ${sums(totals.out)}` : '', sums(totals.in) ? `In ${sums(totals.in)}` : ''].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+            {groupByMonth(results).map((g) => (
+              <View key={g.month} style={{ gap: 6 }}>
+                <GroupLabel>{g.month}</GroupLabel>
+                <Card>
+                  {g.rows.map((e, i) => {
+                    const look = categoryLook(e.categoryId, e.kind);
+                    const label = e.merchant ?? entryMeta(e, categories).split(' · ')[0]!;
+                    return (
+                      <Row
+                        key={e.id}
+                        testID={`search.row.${e.id}`}
+                        icon={look.icon}
+                        iconTone={look.tone}
+                        title={label}
+                        meta={`${entryMeta(e, categories)} · ${Number(e.occurredAt.slice(8, 10))} ${g.month.slice(0, 3)}${e.note ? ` · ${e.note}` : ''}`}
+                        value={formatSigned(e.money)}
+                        valueColor={e.kind === 'transfer' ? p.sub : e.money.minor > 0 ? p.pos : p.text}
+                        onPress={() => router.push({ pathname: '/entry', params: { id: e.id } })}
+                        last={i === g.rows.length - 1}
+                      />
+                    );
+                  })}
+                </Card>
+              </View>
+            ))}
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
