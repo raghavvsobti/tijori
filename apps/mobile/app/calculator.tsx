@@ -6,7 +6,7 @@ import { PairBars } from '../components/charts';
 import { Slider } from '../components/slider';
 import { Card, GroupLabel, NavLink, Segmented, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
-import { calculate, cagrFromHistory, sipBacktest, solveFor, type CalcInput, type CalcMode, type Freq, type Solve } from '../lib/calc';
+import { calculate, cagrFromHistory, periodLabel, sipBacktest, solveFor, type CalcInput, type CalcMode, type Freq, type Solve } from '../lib/calc';
 import { mfapiUrl, parseMfapi } from '../lib/holdings';
 import { useTheme } from '../lib/theme';
 
@@ -16,6 +16,32 @@ const SOLVES: { key: Solve; title: string; hint: string }[] = [
   { key: 'rate', title: 'Interest needed', hint: 'Rate for a target' },
   { key: 'years', title: 'Time needed', hint: 'Years to a target' },
 ];
+/** A number box that keeps what you type ("7.", "0.5") until it is a full number, so decimals work. */
+function NumInput({ value, onValue, testID, style }: { value: number; onValue: (n: number) => void; testID: string; style: object }) {
+  const [draft, setDraft] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+  const shown = focused ? draft : String(Number(value.toFixed(4)));
+  return (
+    <TextInput
+      testID={testID}
+      value={shown}
+      onFocus={() => {
+        setDraft(String(Number(value.toFixed(4))));
+        setFocused(true);
+      }}
+      onBlur={() => setFocused(false)}
+      onChangeText={(t) => {
+        const clean = t.replace(/,/g, '').replace(/[^0-9.]/g, '');
+        setDraft(clean);
+        const n = Number(clean);
+        if (clean !== '' && !clean.endsWith('.') && Number.isFinite(n)) onValue(n);
+      }}
+      keyboardType="decimal-pad"
+      style={style}
+    />
+  );
+}
+
 const FREQ_LABEL: Record<Freq, string> = { 12: 'Monthly', 4: 'Quarterly', 2: 'Half-yearly', 1: 'Yearly' };
 
 /** Investment calculator: SIP (with step-up), one-time, FD (reinvest or pay out) and RD. Pick what to
@@ -75,11 +101,13 @@ export default function Calculator() {
     if (!res) return [];
     const s = res.schedule;
     const pick = s.length <= 10 ? s : s.filter((_, i) => i % Math.ceil(s.length / 10) === Math.ceil(s.length / 10) - 1 || i === s.length - 1);
-    return pick.map((x) => ({ label: `${Number(x.year.toFixed(1))}Y`, a: x.invested, b: x.value + x.paidOut }));
+    return pick.map((x) => ({ label: periodLabel(x.year), a: x.invested, b: x.value + x.paidOut }));
   })();
   const yrsText = (y: number) => {
     const m = Math.round(y * 12);
-    return `${Math.floor(m / 12)} year${Math.floor(m / 12) === 1 ? '' : 's'}${m % 12 ? ` ${m % 12} month${m % 12 === 1 ? '' : 's'}` : ''}`;
+    const yy = Math.floor(m / 12);
+    const mm = m % 12;
+    return [yy ? `${yy} year${yy === 1 ? '' : 's'}` : '', mm ? `${mm} month${mm === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ');
   };
   const answer =
     solve === 'value' || !res
@@ -98,16 +126,7 @@ export default function Calculator() {
         <Text style={{ flex: 1, fontSize: 15, color: p.sub }}>{label}</Text>
         <View style={{ width: 160, flexShrink: 0, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', backgroundColor: p.fill, borderRadius: 10, paddingHorizontal: 10 }}>
           {unit === 'money' ? <Text style={{ fontSize: 16, fontWeight: '600', color: p.sub }}>{cur} </Text> : null}
-          <TextInput
-            testID={`calc.${testID}`}
-            value={String(value)}
-            onChangeText={(t) => {
-              const n = Number(t.replace(/,/g, ''));
-              if (Number.isFinite(n)) set(n);
-            }}
-            keyboardType="decimal-pad"
-            style={{ ...noOutline, flex: 1, minWidth: 0, width: 40, paddingVertical: 6, fontSize: 17, fontWeight: '700', color: p.text, textAlign: 'right' }}
-          />
+          <NumInput testID={`calc.${testID}`} value={value} onValue={set} style={{ ...noOutline, flex: 1, minWidth: 0, width: 40, paddingVertical: 6, fontSize: 17, fontWeight: '700', color: p.text, textAlign: 'right' }} />
           {unit !== 'money' ? <Text style={{ fontSize: 16, fontWeight: '600', color: p.sub }}>{unit === 'pct' ? ' %' : ' yrs'}</Text> : null}
         </View>
       </View>
@@ -169,10 +188,43 @@ export default function Calculator() {
       <Card style={{ padding: 16, gap: 14 }}>
         {solve !== 'value' ? field('Target amount', target, setTarget, 10_000, 50_000_000, 10_000, 'money', 'target') : null}
         {solve !== 'amount' ? field(monthlyMode ? 'Monthly investment' : 'One-time investment', amt, setAmt, monthlyMode ? 500 : 5000, monthlyMode ? 200_000 : 10_000_000, monthlyMode ? 500 : 5000, 'money', 'amount') : null}
-        {solve !== 'rate' ? field(mode === 'fd' || mode === 'rd' ? 'Interest rate (p.a.)' : 'Expected return (p.a.)', rate, setRate, 1, 30, 0.1, 'pct', 'rate') : null}
-        {solve !== 'years' ? field('Time period', years, setYears, 1, 40, 1, 'yrs', 'years') : null}
-        {mode === 'sip' ? field('Step-up every year', stepUp, setStepUp, 0, 25, 1, 'pct', 'stepup') : null}
-        {field('Inflation (0 = off)', inflation, setInflation, 0, 12, 0.5, 'pct', 'inflation')}
+        {solve !== 'rate' ? field(mode === 'fd' || mode === 'rd' ? 'Interest rate (p.a.)' : 'Expected return (p.a.)', rate, setRate, 0.1, 30, 0.05, 'pct', 'rate') : null}
+        {solve !== 'years' ? (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ flex: 1, fontSize: 15, color: p.sub }}>Time period</Text>
+              {[
+                ['years', Math.floor(Math.round(years * 12) / 12), 'yrs'],
+                ['months', Math.round(years * 12) % 12, 'mo'],
+              ].map(([key, v, unit]) => (
+                <View key={key as string} style={{ width: 86, flexDirection: 'row', alignItems: 'center', backgroundColor: p.fill, borderRadius: 10, paddingHorizontal: 8 }}>
+                  <NumInput
+                    testID={`calc.${key}`}
+                    value={v as number}
+                    onValue={(n) => {
+                      const m = Math.round(years * 12);
+                      // years may be typed with decimals (6.1); months take 0 to 11
+                      const next = key === 'years' ? (Number.isInteger(n) ? n * 12 + (m % 12) : Math.round(n * 12)) : Math.floor(m / 12) * 12 + Math.min(11, Math.round(n));
+                      setYears(Math.max(1, Math.min(600, next)) / 12);
+                    }}
+                    style={{ ...noOutline, flex: 1, minWidth: 0, width: 30, paddingVertical: 6, fontSize: 17, fontWeight: '700', color: p.text, textAlign: 'right' }}
+                  />
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: p.sub }}> {unit as string}</Text>
+                </View>
+              ))}
+            </View>
+            <Slider value={Math.round(years * 12)} min={1} max={480} step={1} onChange={(m) => setYears(m / 12)} testID="calc.years.slider" />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {[6, 12, 36, 60, 120, 240].map((m) => (
+                <Pressable key={m} testID={`calc.period.${m}`} onPress={() => setYears(m / 12)} style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 12, backgroundColor: Math.round(years * 12) === m ? p.accent : p.fill }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: Math.round(years * 12) === m ? '#fff' : p.text }}>{periodLabel(m / 12)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
+        {mode === 'sip' ? field('Step-up every year', stepUp, setStepUp, 0, 25, 0.5, 'pct', 'stepup') : null}
+        {field('Inflation (0 = off)', inflation, setInflation, 0, 12, 0.1, 'pct', 'inflation')}
       </Card>
 
       {res ? (
@@ -226,7 +278,7 @@ export default function Calculator() {
           {showTable
             ? res.schedule.map((y) => (
                 <View key={y.year} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text style={{ width: 54, fontSize: 13, color: p.sub }}>Year {Number(y.year.toFixed(1))}</Text>
+                  <Text style={{ width: 64, fontSize: 13, color: p.sub }}>{periodLabel(y.year)}</Text>
                   <Text style={{ flex: 1, fontSize: 13, color: p.sub, textAlign: 'right' }}>{fmt(y.invested)}</Text>
                   <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: p.text, textAlign: 'right' }}>{fmt(y.value + y.paidOut)}</Text>
                 </View>

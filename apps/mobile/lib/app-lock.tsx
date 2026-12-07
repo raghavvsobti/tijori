@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { BrandMark } from '../components/ui';
+import { BrandMark, Icon } from '../components/ui';
 import { useAppState } from './app-state';
 import { usePersisted } from './persisted';
 import { isTestMode } from './test-mode';
@@ -61,11 +61,19 @@ export function AppLock({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener('change', (s) => {
       // The phone PIN screen and the camera also send Tijori to the background: don't lock for those.
       if (s === 'background' && !asking.current && !onHold()) setLocked(true);
+      // Coming back to a locked app asks for the fingerprint straight away, no tap needed.
+      if (s === 'active' && lockedRef.current && activeRef.current) setTimeout(() => void askRef.current(), 250);
     });
     return () => sub.remove();
   }, []);
 
   const showing = active && locked;
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const askRef = useRef(ask);
+  askRef.current = ask;
   useEffect(() => {
     if (showing && AppState.currentState === 'active') void ask();
   }, [showing, ask]);
@@ -79,8 +87,11 @@ export function AppLock({ children }: { children: ReactNode }) {
           <Text style={{ fontSize: 24, fontWeight: '700', color: p.text }}>Tijori is locked</Text>
           <Text style={{ fontSize: 15, color: p.sub, textAlign: 'center' }}>{failed ? 'That did not match. Try again.' : 'Use your fingerprint, face or phone PIN.'}</Text>
           {supported ? (
-            <Pressable testID="lock.unlock" onPress={() => void ask()} style={{ marginTop: 8, height: 50, paddingHorizontal: 36, borderRadius: 25, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 17, fontWeight: '600', color: '#fff' }}>Unlock</Text>
+            <Pressable testID="lock.unlock" onPress={() => void ask()} accessibilityLabel="Unlock with fingerprint" style={{ marginTop: 12, alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 76, height: 76, borderRadius: 38, borderWidth: 2, borderColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="fingerprint" size={40} color={p.accent} />
+              </View>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: p.accent }}>Touch to unlock</Text>
             </Pressable>
           ) : null}
         </View>

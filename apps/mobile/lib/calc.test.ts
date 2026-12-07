@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cagrFromHistory, calculate, finalOf, sipBacktest, solveFor } from './calc';
+import { cagrFromHistory, calculate, finalOf, periodLabel, sipBacktest, solveFor } from './calc';
 
 describe('calculate', () => {
   it('grows a lumpsum at the yearly rate', () => {
@@ -29,7 +29,7 @@ describe('calculate', () => {
     expect(po.payoutEach).toBeCloseTo(583.33, 2);
     expect(po.paidOut).toBeCloseTo(14_000, 1);
     expect(po.gain).toBeCloseTo(14_000, 1);
-    expect(po.schedule[0]!.paidOut).toBeCloseTo(7000, 1);
+    expect(po.schedule.find((x) => x.year === 1)!.paidOut).toBeCloseTo(7000, 1);
   });
   it('matches the bank RD formula', () => {
     const r = calculate({ mode: 'rd', amount: 1000, ratePct: 7, years: 1, compounding: 4 });
@@ -75,5 +75,22 @@ describe('history', () => {
   it('measures CAGR', () => {
     expect(cagrFromHistory(hist, 1)!).toBeCloseTo((Math.pow(1.01, 12) - 1) * 100, 1);
     expect(cagrFromHistory(hist, 9)).toBeNull();
+  });
+});
+
+describe('months', () => {
+  it('works for a few months and for odd periods', () => {
+    const six = calculate({ mode: 'sip', amount: 1000, ratePct: 12.5, years: 0.5 });
+    expect(six.invested).toBe(6000);
+    expect(six.schedule.map((x) => Math.round(x.year * 12))).toEqual([1, 2, 3, 4, 5, 6]);
+    const odd = calculate({ mode: 'lumpsum', amount: 100_000, ratePct: 7.25, years: 73 / 12 });
+    expect(odd.value).toBeCloseTo(100_000 * Math.pow(1.0725, 73 / 12), 0);
+    expect(odd.schedule.at(-1)!.year).toBeCloseTo(73 / 12, 6);
+    expect(calculate({ mode: 'fd', amount: 1000, ratePct: 7, years: 1.5 }).schedule.map((x) => Math.round(x.year * 12))).toEqual([3, 6, 9, 12, 15, 18]);
+  });
+  it('labels periods', () => {
+    expect(periodLabel(0.5)).toBe('6M');
+    expect(periodLabel(2)).toBe('2Y');
+    expect(periodLabel(73 / 12)).toBe('6Y 1M');
   });
 });
