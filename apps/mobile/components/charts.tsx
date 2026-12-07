@@ -90,3 +90,32 @@ export function Bars({ values, labels, width, height = 140, color, every = 1 }: 
     </Svg>
   );
 }
+
+/** Two bars per group side by side, like "invested" and "would've become". */
+export function PairBars({ groups, width, height = 180, colorA, colorB }: { groups: { label: string; a: number; b: number }[]; width: number; height?: number; colorA: string; colorB: string }) {
+  const { p } = useTheme();
+  const n = Math.max(1, groups.length);
+  const max = Math.max(1, ...groups.map((g) => Math.max(g.a, g.b)));
+  const slot = width / n;
+  const bw = Math.max(3, Math.min(26, slot * 0.34));
+  const chartH = height - 20;
+  const bar = (x: number, v: number, color: string, key: string) => {
+    const h = v > 0 ? Math.max(2, (v / max) * (chartH - 4)) : 0;
+    const r = Math.min(bw / 2, 4);
+    return h > 0 ? <Path key={key} d={`M${x} ${chartH}V${chartH - h + r}Q${x} ${chartH - h} ${x + r} ${chartH - h}H${x + bw - r}Q${x + bw} ${chartH - h} ${x + bw} ${chartH - h + r}V${chartH}Z`} fill={color} /> : null;
+  };
+  return (
+    <Svg width={width} height={height}>
+      <Path d={`M0 ${chartH + 0.5}H${width}`} stroke={p.sep} strokeWidth={1} />
+      {groups.map((g, i) => {
+        const x = i * slot + slot / 2 - bw - 1;
+        return [bar(x, g.a, colorA, `a${i}`), bar(x + bw + 2, g.b, colorB, `b${i}`)];
+      })}
+      {groups.map((g, i) => (
+        <SvgText key={`t${i}`} x={i * slot + slot / 2} y={height - 4} fontSize={11} fill={p.sub} textAnchor="middle">
+          {g.label}
+        </SvgText>
+      ))}
+    </Svg>
+  );
+}

@@ -6,6 +6,7 @@ import { TrendLine } from '../components/charts';
 import { Card, GroupLabel, NavLink, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { mfapiUrl, parseMfapi } from '../lib/holdings';
+import { cagrFromHistory } from '../lib/calc';
 import { SIPS_KEY, STOCKS_KEY, type Sip, type Stock } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
 import { fundRow, seriesChange, stockRow } from '../lib/portfolio';
@@ -157,6 +158,16 @@ export default function Holding() {
           ))}
         </View>
       </Card>
+
+      {fund ? (
+        <Pressable
+          testID="holding.calc"
+          onPress={() => router.push({ pathname: '/calculator', params: { name: row.name, ...(fund.schemeCode ? { code: fund.schemeCode } : {}), ...(navHistory.length ? { rate: String(Number((cagrFromHistory(navHistory, 3) ?? cagrFromHistory(navHistory, 1) ?? 12).toFixed(2))) } : {}) } })}
+          style={{ height: 46, borderRadius: 14, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>Return calculator for this fund</Text>
+        </Pressable>
+      ) : null}
 
       <GroupLabel>Your holding</GroupLabel>
       <Card style={{ paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', flexWrap: 'wrap' }}>
