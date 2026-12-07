@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, Icon, NavLink, PrimaryButton, Row, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
+import { CALENDAR_COLORS_KEY, cleanColors } from '../lib/calendar-colors';
 import { anchorLabel, shiftAnchor } from '../lib/cashflow';
 import { formatSigned } from '../lib/format';
 import { usePersisted } from '../lib/persisted';
@@ -54,6 +55,8 @@ export default function SpendingCalendar() {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [open, setOpen] = useState<string | null>(null);
   const [notes, setNotes] = usePersisted<DayNotes>(settings, DAY_NOTES_KEY, {});
+  const [stored] = usePersisted<unknown>(settings, CALENDAR_COLORS_KEY, {});
+  const colors = cleanColors(stored);
   const c = cur && currencies.includes(cur) ? cur : (currencies[0] ?? 'INR');
   const entries = store.entries();
   const totals = useMemo(() => dayTotals(store.entries(), c), [store, version, c]);
@@ -64,7 +67,8 @@ export default function SpendingCalendar() {
   const sum = monthSummary(totals, month, scope, today);
   const quiet = noSpendDays(totals, month, today, firstDay(entries, c));
   const fmt = (minor: number) => formatMoney(money(minor, c));
-  const heat = tone(p, scope === 'out' ? 'red' : scope === 'in' ? 'green' : 'blue').fg;
+  const heat = colors[scope] ?? tone(p, scope === 'out' ? 'red' : scope === 'in' ? 'green' : 'blue').fg;
+  const ring = colors.today ?? p.accent;
   const thisMonth = today.slice(0, 7);
   const atEnd = month >= thisMonth;
   const strip = monthsBack(thisMonth, 12);
@@ -165,11 +169,11 @@ export default function SpendingCalendar() {
                     backgroundColor: level ? `${heat}${ALPHA[level]}` : p.fill,
                     opacity: future ? 0.4 : 1,
                     borderWidth: isToday ? 2 : 0,
-                    borderColor: p.accent,
+                    borderColor: ring,
                   }}
                 >
                   <Text style={{ fontSize: 14, fontWeight: isToday ? '700' : '500', color: level >= 3 ? '#FFFFFF' : p.text }}>{Number(day.slice(8, 10))}</Text>
-                  {noted ? <View style={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: level >= 3 ? '#FFFFFF' : p.accent }} /> : null}
+                  {noted ? <View style={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: level >= 3 ? '#FFFFFF' : ring }} /> : null}
                 </Pressable>
               );
             })}
