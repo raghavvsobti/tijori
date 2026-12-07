@@ -52,3 +52,27 @@ describe('investments', () => {
     ]);
   });
 });
+
+import { depositEnd, depositMaturity as maturityOf, splitMonths, termLabel, termYears } from './investments';
+describe('terms in years, months and days', () => {
+  const odd: Deposit = { ...fd, startOn: '2026-01-01', termMonths: 17, termDays: 10 };
+  it('ends on the right day', () => {
+    expect(depositEnd(odd)).toBe('2027-06-11');
+    expect(maturityOf(odd).maturesOn).toBe('2027-06-11');
+    expect(depositEnd(fd)).toBe('2026-12-14');
+  });
+  it('earns for the extra days too', () => {
+    const plain = maturityOf({ ...odd, termDays: 0 });
+    expect(maturityOf(odd).maturityValue.minor).toBeGreaterThan(plain.maturityValue.minor);
+    expect(termYears(odd)).toBeCloseTo(17 / 12 + 10 / 365, 6);
+  });
+  it('ignores days on an RD', () => {
+    expect(depositEnd({ ...rd, termDays: 9 })).toBe(depositEnd(rd));
+  });
+  it('words the term', () => {
+    expect(splitMonths(17)).toEqual({ years: 1, months: 5 });
+    expect(termLabel(odd)).toBe('1 year 5 months 10 days');
+    expect(termLabel({ termMonths: 12 })).toBe('1 year');
+    expect(termLabel({ termMonths: 0, termDays: 45 })).toBe('45 days');
+  });
+});

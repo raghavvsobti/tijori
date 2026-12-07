@@ -1,6 +1,6 @@
 import { money, type Money } from '../money/money';
 import type { IsoDate } from '../ledger/types';
-import { addMonths, daysBetween } from '../ledger/time';
+import { addDays, addMonths, daysBetween } from '../ledger/time';
 
 export type DepositType = 'NRE' | 'NRO' | 'Local';
 
@@ -10,6 +10,8 @@ export interface FixedDeposit {
   compoundingPerYear: number;
   startOn: IsoDate;
   termMonths: number;
+  /** Extra days on top of the months, for terms like 1 year 5 months 10 days. */
+  termDays?: number;
   type: DepositType;
 }
 
@@ -26,13 +28,13 @@ export interface Maturity {
 
 export function fdMaturity(fd: FixedDeposit): Maturity {
   const n = fd.compoundingPerYear;
-  const years = fd.termMonths / 12;
+  const years = fd.termMonths / 12 + (fd.termDays ?? 0) / 365;
   const value = Math.round(fd.principal.minor * (1 + fd.ratePct / 100 / n) ** (n * years));
   const interest = value - fd.principal.minor;
   const tds = Math.round((interest * TDS_PCT[fd.type]) / 100);
   const c = fd.principal.currency;
   return {
-    maturesOn: addMonths(fd.startOn, fd.termMonths),
+    maturesOn: addDays(addMonths(fd.startOn, fd.termMonths), fd.termDays ?? 0),
     maturityValue: money(value, c),
     interest: money(interest, c),
     tds: money(tds, c),
@@ -40,7 +42,7 @@ export function fdMaturity(fd: FixedDeposit): Maturity {
   };
 }
 
-export const daysToMaturity = (fd: FixedDeposit, today: IsoDate): number => daysBetween(today, addMonths(fd.startOn, fd.termMonths));
+export const daysToMaturity = (fd: FixedDeposit, today: IsoDate): number => daysBetween(today, addDays(addMonths(fd.startOn, fd.termMonths), fd.termDays ?? 0));
 
 export interface RecurringDeposit {
   monthly: Money;
