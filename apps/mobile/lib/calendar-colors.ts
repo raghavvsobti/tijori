@@ -56,7 +56,17 @@ export interface CalendarScaleSetting {
   colors: [string, string, string, string];
   /** Limits in whole currency units, by currency code. */
   limits: Record<string, [number, number]>;
+  /** Income view: colour days by what came in. Colours are for salary, cash deposits and other credits such as transfers. */
+  inOn: boolean;
+  inColors: [string, string, string];
+  /** Both view: colour a day by which side is bigger. Colours are for more in, more out, and nothing or even. */
+  bothOn: boolean;
+  bothColors: [string, string, string];
 }
+export const BOTH_NAMES = ['More came in', 'More went out', 'Nothing or even'] as const;
+export const DEFAULT_BOTH_COLORS: CalendarScaleSetting['bothColors'] = ['#30A46C', '#E5484D', '#FFB224'];
+export const INCOME_NAMES = ['Salary', 'Cash deposit', 'Transfer or other'] as const;
+export const DEFAULT_INCOME_COLORS: CalendarScaleSetting['inColors'] = ['#1E7B4F', '#1E7B4F', '#7DD3A8'];
 export const BAND_NAMES = ['Nothing spent', 'Low', 'High', 'Too high'] as const;
 export const DEFAULT_BAND_COLORS: CalendarScaleSetting['colors'] = ['#1E7B4F', '#30A46C', '#E5484D', '#9B1C1F'];
 const DEFAULT_LIMITS: Record<string, [number, number]> = { AED: [25, 50], USD: [10, 30], INR: [1000, 3000] };
@@ -64,10 +74,24 @@ const DEFAULT_LIMITS: Record<string, [number, number]> = { AED: [25, 50], USD: [
 export const limitsFor = (s: CalendarScaleSetting, currency: string): [number, number] => s.limits[currency] ?? DEFAULT_LIMITS[currency] ?? [25, 50];
 
 export function cleanScale(stored: unknown): CalendarScaleSetting {
-  const base: CalendarScaleSetting = { on: false, colors: [...DEFAULT_BAND_COLORS], limits: {} };
+  const base: CalendarScaleSetting = { on: false, colors: [...DEFAULT_BAND_COLORS], limits: {}, inOn: true, inColors: [...DEFAULT_INCOME_COLORS], bothOn: true, bothColors: [...DEFAULT_BOTH_COLORS] };
   if (!stored || typeof stored !== 'object') return base;
   const o = stored as Record<string, unknown>;
   base.on = o.on === true;
+  base.inOn = o.inOn !== false;
+  base.bothOn = o.bothOn !== false;
+  if (Array.isArray(o.bothColors)) {
+    base.bothColors = base.bothColors.map((d, i) => {
+      const v = (o.bothColors as unknown[])[i];
+      return typeof v === 'string' ? (normalizeHex(v) ?? d) : d;
+    }) as CalendarScaleSetting['bothColors'];
+  }
+  if (Array.isArray(o.inColors)) {
+    base.inColors = base.inColors.map((d, i) => {
+      const v = (o.inColors as unknown[])[i];
+      return typeof v === 'string' ? (normalizeHex(v) ?? d) : d;
+    }) as CalendarScaleSetting['inColors'];
+  }
   if (Array.isArray(o.colors)) {
     base.colors = base.colors.map((d, i) => (typeof o.colors === 'object' && typeof (o.colors as unknown[])[i] === 'string' ? (normalizeHex((o.colors as string[])[i]!) ?? d) : d)) as CalendarScaleSetting['colors'];
   }
@@ -86,3 +110,14 @@ export function bandOf(amount: number, low: number, high: number): 0 | 1 | 2 | 3
   if (amount <= high) return 2;
   return 3;
 }
+
+/** True when white text reads better on this colour than dark text. */
+export function isDarkColor(hex: string): boolean {
+  const n = normalizeHex(hex);
+  if (!n) return false;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(n.slice(i, i + 2), 16));
+  return (0.299 * r! + 0.587 * g! + 0.114 * b!) / 255 < 0.6;
+}
+
+/** Both view: 0 when more came in, 1 when more went out, 2 when nothing moved or the two are equal. */
+export const bothBand = (inMinor: number, outMinor: number): 0 | 1 | 2 => (inMinor > outMinor ? 0 : outMinor > inMinor ? 1 : 2);

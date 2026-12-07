@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, Icon, NavLink, PrimaryButton, Row, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
-import { CALENDAR_COLORS_KEY, CALENDAR_SCALE_KEY, bandOf, cleanColors, cleanScale, limitsFor } from '../lib/calendar-colors';
+import { BOTH_NAMES, INCOME_NAMES, bothBand, isDarkColor, CALENDAR_COLORS_KEY, CALENDAR_SCALE_KEY, bandOf, cleanColors, cleanScale, limitsFor } from '../lib/calendar-colors';
 import { anchorLabel, shiftAnchor } from '../lib/cashflow';
 import { formatSigned } from '../lib/format';
 import { usePersisted } from '../lib/persisted';
@@ -20,6 +20,7 @@ import {
   entriesOn,
   firstDay,
   heatLevel,
+  incomeKindsByDay,
   monthGrid,
   monthSummary,
   monthsBack,
@@ -70,6 +71,9 @@ export default function SpendingCalendar() {
   const quiet = noSpendDays(totals, month, today, firstDay(entries, c));
   const fmt = (minor: number) => formatMoney(money(minor, c));
   const useScale = scale.on && scope === 'out';
+  const useKinds = scale.inOn && scope === 'in';
+  const useBoth = scale.bothOn && scope === 'both';
+  const kinds = useMemo(() => incomeKindsByDay(store.entries(), c), [store, version, c]);
   const [lowLim, highLim] = limitsFor(scale, c);
   const lowMinor = Math.round(lowLim * 100);
   const highMinor = Math.round(highLim * 100);
@@ -171,8 +175,13 @@ export default function SpendingCalendar() {
               const amount = amountFor(totals.get(day), scope);
               const level = heatLevel(amount, typical);
               const band = useScale && day <= today && (!start || day >= start) ? bandOf(amount, lowMinor, highMinor) : null;
-              const fill = band !== null ? scale.colors[band] : level ? `${heat}${ALPHA[level]}` : p.fill;
-              const strong = band !== null || level >= 3;
+              const kind = useKinds ? kinds.get(day) : undefined;
+              const kindIdx = kind === 'salary' ? 0 : kind === 'cash' ? 1 : 2;
+              const dayTotal = totals.get(day);
+              const bothIdx = bothBand(dayTotal?.in ?? 0, dayTotal?.out ?? 0);
+              const blank = day > today || (!!start && day < start);
+              const fill = useBoth ? (blank ? p.fill : scale.bothColors[bothIdx]) : useKinds ? (kind ? scale.inColors[kindIdx]! : p.fill) : band !== null ? scale.colors[band] : level ? `${heat}${ALPHA[level]}` : p.fill;
+              const strong = useBoth ? !blank && isDarkColor(fill) : useKinds ? !!kind && isDarkColor(fill) : band !== null ? isDarkColor(fill) : level >= 3;
               const future = day > today;
               const isToday = day === today;
               const noted = !!notes[day];
@@ -202,7 +211,15 @@ export default function SpendingCalendar() {
           </View>
         ))}
         <View style={{ marginTop: 6, gap: 6 }}>
-          {useScale ? (
+          {useBoth ? (
+            <Text testID="calendar.both" style={{ fontSize: 12, color: p.sub }}>
+              Green when more came in, red when more went out, yellow when nothing moved.
+            </Text>
+          ) : useKinds ? (
+            <Text testID="calendar.kinds" style={{ fontSize: 12, color: p.sub }}>
+              Colored by what came in. Days with no income stay blank.
+            </Text>
+          ) : useScale ? (
             <Text testID="calendar.limits" style={{ fontSize: 12, color: p.sub }}>
               Your limits: up to {fmt(lowMinor)} low, up to {fmt(highMinor)} high
             </Text>
@@ -212,19 +229,33 @@ export default function SpendingCalendar() {
             </Text>
           )}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {useScale
-              ? ([0, 1, 2, 3] as const).map((b) => (
-                  <View key={b} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: scale.colors[b] }} />
-                    <Text style={{ fontSize: 11, color: p.sub }}>{b === 0 ? 'Nothing' : b === 1 ? `Up to ${lowLim}` : b === 2 ? `Up to ${highLim}` : `Over ${highLim}`}</Text>
+            {useBoth
+              ? ([0, 1, 2] as const).map((k) => (
+                  <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: scale.bothColors[k] }} />
+                    <Text style={{ fontSize: 11, color: p.sub }}>{BOTH_NAMES[k]}</Text>
                   </View>
                 ))
-              : ([1, 2, 3, 4] as const).map((l) => (
-                  <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: `${heat}${ALPHA[l]}` }} />
-                    <Text style={{ fontSize: 11, color: p.sub }}>{HEAT_LABELS[l]}</Text>
-                  </View>
-                ))}
+              : useKinds
+                ? ([0, 1, 2] as const).map((k) => (
+                    <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: scale.inColors[k] }} />
+                      <Text style={{ fontSize: 11, color: p.sub }}>{INCOME_NAMES[k]}</Text>
+                    </View>
+                  ))
+                : useScale
+                  ? ([0, 1, 2, 3] as const).map((b) => (
+                      <View key={b} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: scale.colors[b] }} />
+                        <Text style={{ fontSize: 11, color: p.sub }}>{b === 0 ? 'Nothing' : b === 1 ? `Up to ${lowLim}` : b === 2 ? `Up to ${highLim}` : `Over ${highLim}`}</Text>
+                      </View>
+                    ))
+                  : ([1, 2, 3, 4] as const).map((l) => (
+                      <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: `${heat}${ALPHA[l]}` }} />
+                        <Text style={{ fontSize: 11, color: p.sub }}>{HEAT_LABELS[l]}</Text>
+                      </View>
+                    ))}
           </View>
         </View>
       </Card>

@@ -1,24 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from '@tijori/core';
-import {
-  addDays,
-  amountFor,
-  dayTotals,
-  entriesOn,
-  firstDay,
-  heatLevel,
-  median,
-  monthGrid,
-  monthsBack,
-  monthSummary,
-  mostExpensiveDay,
-  noSpendDays,
-  typicalDay,
-  withDayNote,
-} from './spend-calendar';
+import { addDays, amountFor, dayTotals, entriesOn, firstDay, heatLevel, median, monthGrid, monthsBack, monthSummary, mostExpensiveDay, noSpendDays, typicalDay, withDayNote } from './spend-calendar';
 
-const e = (id: string, kind: Entry['kind'], minor: number, at: string, currency: 'AED' | 'INR' = 'INR'): Entry =>
-  ({ id, accountId: 'a', kind, money: { minor, currency }, occurredAt: at, source: 'manual' }) as Entry;
+const e = (id: string, kind: Entry['kind'], minor: number, at: string, currency: 'AED' | 'INR' = 'INR'): Entry => ({ id, accountId: 'a', kind, money: { minor, currency }, occurredAt: at, source: 'manual' }) as Entry;
 
 const all = [
   e('o', 'opening', 500000, '2026-11-28T08:00'),
@@ -119,5 +103,30 @@ describe('spend calendar', () => {
     expect(firstDay(all, 'USD')).toBeUndefined();
     expect(withDayNote({}, '2026-12-01', '  Diwali gifts ')).toEqual({ '2026-12-01': 'Diwali gifts' });
     expect(withDayNote({ '2026-12-01': 'x' }, '2026-12-01', ' ')).toEqual({});
+  });
+});
+
+import { incomeKind, incomeKindsByDay } from './spend-calendar';
+describe('income kinds', () => {
+  const inc = (id: string, at: string, extra: Record<string, unknown> = {}) => ({ id, accountId: 'a', kind: 'income', money: { minor: 100000, currency: 'INR' }, occurredAt: at, source: 'sms', ...extra }) as never;
+  it('tells salary, cash deposit and other credits apart', () => {
+    expect(incomeKind(inc('1', '2026-12-01T09:00', { categoryId: 'salary' }))).toBe('salary');
+    expect(incomeKind(inc('2', '2026-12-01T09:00', { merchant: 'Salary' }))).toBe('salary');
+    expect(incomeKind(inc('3', '2026-12-01T09:00', { merchant: 'CASH DEPOSIT CDM' }))).toBe('cash');
+    expect(incomeKind(inc('4', '2026-12-01T09:00', { merchant: 'Rahul Sharma' }))).toBe('other');
+  });
+  it('keeps the strongest kind per day and skips non-income', () => {
+    const list = [
+      inc('1', '2026-12-01T09:00', { merchant: 'Rahul' }),
+      inc('2', '2026-12-01T10:00', { categoryId: 'salary' }),
+      inc('3', '2026-12-02T10:00', { merchant: 'Rahul' }),
+      inc('4', '2026-12-03T10:00', { kind: 'transfer' }),
+      inc('5', '2026-12-04T10:00', { kind: 'refund' }),
+    ];
+    expect([...incomeKindsByDay(list, 'INR')]).toEqual([
+      ['2026-12-01', 'salary'],
+      ['2026-12-02', 'other'],
+    ]);
+    expect(incomeKindsByDay(list, 'AED').size).toBe(0);
   });
 });
