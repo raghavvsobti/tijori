@@ -22,3 +22,25 @@ describe('calendar colours', () => {
     expect(withColor(a, 'out', null)).toEqual({});
   });
 });
+
+import { bandOf, cleanScale, limitsFor } from './calendar-colors';
+
+describe('calendar scale', () => {
+  it('puts a day in a band', () => {
+    expect(bandOf(0, 25, 50)).toBe(0);
+    expect(bandOf(1, 25, 50)).toBe(1);
+    expect(bandOf(25, 25, 50)).toBe(1);
+    expect(bandOf(26, 25, 50)).toBe(2);
+    expect(bandOf(50, 25, 50)).toBe(2);
+    expect(bandOf(51, 25, 50)).toBe(3);
+  });
+
+  it('cleans what was stored and falls back to defaults', () => {
+    const s = cleanScale({ on: true, colors: ['#111', 'x', '#222222', 5], limits: { AED: [20, 40], USD: [9, 3] } });
+    expect(s.on).toBe(true);
+    expect(s.colors).toEqual(['#111111', '#30A46C', '#222222', '#9B1C1F']);
+    expect(limitsFor(s, 'AED')).toEqual([20, 40]);
+    expect(limitsFor(s, 'USD')).toEqual([10, 30]);
+    expect(cleanScale(null).on).toBe(false);
+  });
+});
