@@ -9,7 +9,7 @@ import { mfapiUrl, parseMfapi } from '../lib/holdings';
 import { cagrFromHistory } from '../lib/calc';
 import { SIPS_KEY, STOCKS_KEY, type Sip, type Stock } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
-import { fundRow, seriesChange, stockRow } from '../lib/portfolio';
+import { foldRows, fundRow, seriesChange, stockRow } from '../lib/portfolio';
 import { fetchSeries, yahooSymbol, type ChartRange, type Fetcher } from '../lib/prices';
 import { useTheme } from '../lib/theme';
 
@@ -38,13 +38,15 @@ export default function Holding() {
   const router = useRouter();
   const { p } = useTheme();
   const { width } = useWindowDimensions();
-  const { kind, id } = useLocalSearchParams<{ kind: 'stock' | 'fund'; id: string }>();
+  const { kind, id, ids } = useLocalSearchParams<{ kind: 'stock' | 'fund'; id: string; ids?: string }>();
   const { settings } = useAppState();
   const [stocks] = usePersisted<Stock[]>(settings, STOCKS_KEY, []);
   const [sips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
   const stock = kind === 'stock' ? stocks.find((s) => s.id === id) : undefined;
-  const fund = kind === 'fund' ? sips.find((s) => s.id === id) : undefined;
-  const row = stock ? stockRow(stock) : fund ? fundRow(fund) : null;
+  const group = kind === 'fund' ? (ids ? ids.split(',') : [id]).map((x) => sips.find((s) => s.id === x)).filter((x): x is Sip => !!x) : [];
+  // the folio with a scheme code drives the chart; every folio of the scheme adds to "Your holding"
+  const fund = group.find((f) => f.schemeCode) ?? group[0];
+  const row = stock ? stockRow(stock) : group.length ? (group.length > 1 ? foldRows(group.map(fundRow), () => 'all')[0]! : fundRow(group[0]!)) : null;
   const [sRange, setSRange] = useState<ChartRange>('1y');
   const [fRange, setFRange] = useState<FundRange>('1y');
   const [series, setSeries] = useState<number[]>([]);
@@ -101,11 +103,11 @@ export default function Holding() {
   const values = stock ? series : fundPoints;
   const change = seriesChange(values);
   const last2 = navHistory.slice(-2);
-  const fundDay = fund && last2.length === 2 && fund.units ? Math.round((last2[1]![1] - last2[0]![1]) * fund.units * 100) : row.day;
+  const fundDay = fund && last2.length === 2 && row.units ? Math.round((last2[1]![1] - last2[0]![1]) * row.units * 100) : row.day;
   const fundDayPct = last2.length === 2 ? ((last2[1]![1] - last2[0]![1]) / last2[0]![1]) * 100 : row.dayPct;
   const day = fund ? fundDay : row.day;
   const dayPct = fund ? fundDayPct : row.dayPct;
-  const ltp = fund && last2.length ? Math.round(last2[last2.length - 1]![1] * 100) : row.ltpMinor;
+  const ltp = fund && last2.length ? Math.round(last2[last2.length - 1]![1] * 100) : fund?.nav ? Math.round(fund.nav * 100) : row.ltpMinor;
   const perUnitDay = stock?.prevCloseMinor ? stock.priceMinor - stock.prevCloseMinor : fund && last2.length === 2 ? Math.round((last2[1]![1] - last2[0]![1]) * 100) : null;
 
   const stat = (label: string, value: string, color?: string) => (

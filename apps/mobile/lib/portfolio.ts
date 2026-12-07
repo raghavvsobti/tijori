@@ -21,6 +21,10 @@ export interface HoldingRow {
   /** Today's change in value, when the previous close or NAV is known. */
   day: number | null;
   dayPct: number | null;
+  /** Rows folded into this one (the same scheme in a folio and in demat). Absent for a single holding. */
+  ids?: string[];
+  /** Short tags for the row: SIP, External, Zerodha... */
+  tags?: string[];
 }
 
 const pct = (part: number, of: number) => (of ? (part / of) * 100 : 0);
@@ -112,4 +116,39 @@ export function viewRows(rows: readonly HoldingRow[], filter: RowFilter, sort: S
 export function seriesChange(values: readonly number[]): number | null {
   if (values.length < 2 || !values[0]) return null;
   return ((values[values.length - 1]! - values[0]) / values[0]) * 100;
+}
+
+const nicer = (a: string, b: string) => (a === a.toUpperCase() && b !== b.toUpperCase() ? b : a);
+
+/** Folds rows that are the same scheme or share (one in a folio, one in demat, or from two
+ *  sources) into one line, the way a broker app shows them. `keyOf` decides what counts as the same. */
+export function foldRows(rows: readonly HoldingRow[], keyOf: (r: HoldingRow) => string): HoldingRow[] {
+  const out = new Map<string, HoldingRow>();
+  for (const r of rows) {
+    const k = keyOf(r);
+    const prev = out.get(k);
+    if (!prev) {
+      out.set(k, { ...r, ids: [r.id], tags: [...(r.tags ?? [])] });
+      continue;
+    }
+    const units = prev.units + r.units;
+    const current = prev.current + r.current;
+    const invested = prev.invested + r.invested;
+    const day = prev.day === null && r.day === null ? null : (prev.day ?? 0) + (r.day ?? 0);
+    out.set(k, {
+      ...prev,
+      name: nicer(prev.name, r.name),
+      units,
+      current,
+      invested,
+      returns: current - invested,
+      returnsPct: pct(current - invested, invested),
+      avgMinor: units ? Math.round(invested / units) : 0,
+      day,
+      dayPct: day === null ? null : pct(day, current - day),
+      ids: [...(prev.ids ?? [prev.id]), r.id],
+      tags: [...new Set([...(prev.tags ?? []), ...(r.tags ?? [])])],
+    });
+  }
+  return [...out.values()];
 }

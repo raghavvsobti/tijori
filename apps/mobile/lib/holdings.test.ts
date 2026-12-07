@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Sip, Stock } from './investments';
-import { applyNavs, matchScheme, parseAmfiFull, parseCasSummary, parseMfapi, mergeFunds, mergeStocks, parseAmfi, parseCas, revalueFunds, symbolFromSearch, unitsPriceValue } from './holdings';
+import { applyNavs, etfSymbol, fundKey, isEtf, matchScheme, parseAmfiFull, parseCasSummary, parseMfapi, mergeFunds, mergeStocks, parseAmfi, parseCas, revalueFunds, symbolFromSearch, unitsPriceValue } from './holdings';
 
 const CDSL = `
 CONSOLIDATED ACCOUNT STATEMENT
@@ -69,9 +69,22 @@ describe('merge', () => {
     expect(r[1]).toMatchObject({ units: 10, priceMinor: 130_000, investedMinor: 1_300_000, source: 'zerodha', isin: 'INE002A01018', priceAt: 'T' });
   });
   it('keeps the id and cost of a holding seen before', () => {
-    const r = mergeStocks([oldSync], [{ kind: 'stock', isin: 'INE467B01029', name: 'TCS', units: 2, valueMinor: 800_000 }], 'cas', 'T');
+    const r = mergeStocks([oldSync], [{ kind: 'stock', isin: 'INE467B01029', name: 'TCS', units: 2, valueMinor: 800_000 }], 'groww', 'T');
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ id: 's2', symbol: 'TCS.NS', units: 2, priceMinor: 400_000, investedMinor: 1, source: 'cas' });
+    expect(r[0]).toMatchObject({ id: 's2', symbol: 'TCS.NS', units: 2, priceMinor: 400_000, investedMinor: 1, source: 'groww' });
+  });
+  it('leaves a holding to the broker when a CAS lists it too', () => {
+    const cas = [{ kind: 'stock' as const, symbol: 'TCS.NS', name: 'TCS', units: 1, valueMinor: 400_000 }];
+    expect(mergeStocks([oldSync], cas, 'cas', 'T')).toEqual([oldSync]);
+    const casRow: Stock = { ...oldSync, id: 'c1', source: 'cas', isin: undefined as unknown as string };
+    delete (casRow as Partial<Stock>).isin;
+    const r = mergeStocks([casRow], [{ kind: 'stock', symbol: 'TCS.NS', name: 'TCS', units: 1, priceMinor: 1 }], 'zerodha', 'T');
+    expect(r.map((x) => x.source)).toEqual(['zerodha']);
+  });
+  it('drops a CAS fund that Zerodha already syncs (same scheme and units)', () => {
+    const z: Sip = { id: 'z', name: 'HDFC MID CAP FUND DIRECT GROWTH', currency: 'INR', monthlyMinor: 0, day: 1, startOn: '2026-01-01', investedMinor: 9_259_600, units: 442.599, source: 'zerodha', isin: 'INF179K01XQ0' };
+    const r = mergeFunds([z], [{ kind: 'fund', name: 'HDFC MF - HDFC MID CAP FUND DIRECT PLAN GROWTH', units: 442.599, valueMinor: 10_250_372 }, { kind: 'fund', name: 'HDFC Mid Cap Fund - Direct Plan - Growth Option', units: 301.298, valueMinor: 6_977_911 }], 'cas', '2026-12-07');
+    expect(r.map((x) => [x.source, x.units])).toEqual([['zerodha', 442.599], ['cas', 301.298]]);
   });
   it('merges funds, keeping a SIP amount you set', () => {
     const sip: Sip = { id: 'f1', name: 'My Axis', currency: 'INR', monthlyMinor: 500_000, day: 5, startOn: '2025-01-05', investedMinor: 1, isin: 'INF846K01DP8' };
@@ -144,7 +157,7 @@ describe('MF Central summary', () => {
       'PARAG PARIKH FLEXI CAP FUND-DIRECT PLAN-GROWTH OPTION',
     ]);
     expect(r[0]).toEqual({ kind: 'fund', name: 'Motilal Oswal Midcap Fund - Direct Plan Growth', units: 4675.69, valueMinor: 57_180_790, priceMinor: 12_229, investedMinor: 52_900_000 });
-    expect(r[3]).toMatchObject({ units: 2294, valueMinor: 65_489_389 + 1_970_269 });
+    expect(r[3]).toMatchObject({ kind: 'stock', symbol: 'NIFTYBEES.NS', units: 2294, valueMinor: 65_489_389 + 1_970_269 });
     expect(r[3]!.investedMinor).toBeUndefined();
     expect(parseCas(SUMMARY)).toHaveLength(5);
   });
@@ -162,5 +175,20 @@ describe('MF Central summary', () => {
     expect(matchScheme('Some Other Fund - Direct', navs)).toBeNull();
     const sip: Sip = { id: 'x', name: 'Motilal Oswal Midcap Fund - Direct Plan Growth', currency: 'INR', monthlyMinor: 0, day: 1, startOn: '2026-01-01', investedMinor: 1, units: 10 };
     expect(applyNavs([sip], navs)[0]).toMatchObject({ isin: 'INF247L01445', schemeCode: '1', valueMinor: 122_290 });
+  });
+});
+
+describe('fund identity and ETFs', () => {
+  it('reads the same scheme the same way across sources', () => {
+    expect(fundKey('PPFAS MF-PARAG PARIKH FLEXI CAP FUND-DIRECT PLAN-GROWTH OPTION')).toBe(fundKey('Parag Parikh Flexi Cap Fund - Direct Plan Growth'));
+    expect(fundKey('HDFC Mid Cap Fund - Regular Plan - Growth')).not.toBe(fundKey('HDFC Mid Cap Fund - Direct Plan - Growth'));
+  });
+  it('tells ETFs from funds of funds and knows the big BeES', () => {
+    expect(isEtf('NIPPON INDIA ETF NIFTY BANK BEES')).toBe(true);
+    expect(isEtf('NIPPON INDIA JUNIOR BEES FOF - DIRECT - GROWTH')).toBe(false);
+    expect(etfSymbol('NIPPON INDIA ETF NIFTY NEXT 50 JUNIOR BEES')).toBe('JUNIORBEES.NS');
+    expect(etfSymbol('NIPPON INDIA ETF NIFTY 50 BEES')).toBe('NIFTYBEES.NS');
+    expect(etfSymbol('NIPPON INDIA ETF GOLD BEES')).toBe('GOLDBEES.NS');
+    expect(etfSymbol('NIPPON INDIA ETF NIFTY IT')).toBe('ITBEES.NS');
   });
 });

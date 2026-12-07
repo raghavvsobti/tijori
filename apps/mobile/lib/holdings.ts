@@ -63,6 +63,24 @@ function tidyScheme(name: string): string {
     .trim();
 }
 
+// Exchange-traded funds trade like shares: they belong with stocks, priced from the exchange.
+const ETF_SYMBOLS: [RegExp, string][] = [
+  [/NIFTY\s*NEXT\s*50|JUNIOR\s*BEES/i, 'JUNIORBEES.NS'],
+  [/NIFTY\s*BANK|BANK\s*BEES/i, 'BANKBEES.NS'],
+  [/GOLD\s*BEES|ETF\s*GOLD/i, 'GOLDBEES.NS'],
+  [/SILVER/i, 'SILVERBEES.NS'],
+  [/NIFTY\s*IT\b|IT\s*BEES/i, 'ITBEES.NS'],
+  [/NIFTY\s*50|NIFTY\s*BEES/i, 'NIFTYBEES.NS'],
+];
+
+/** True for an ETF line (not a fund of funds that holds ETFs). */
+export const isEtf = (name: string): boolean => /\bETF\b|\bBEES\b/i.test(name) && !/\bFOF\b|FUND OF FUND/i.test(name);
+
+/** NSE symbol for the ETFs Tijori knows by name, else undefined (Tijori then looks it up by name). */
+export function etfSymbol(name: string): string | undefined {
+  return ETF_SYMBOLS.find(([re]) => re.test(name))?.[1];
+}
+
 /** MF Central's "Consolidated Account Summary": one row per folio (SoA) or demat line, with no ISINs.
  *  Long scheme names wrap onto the line above and below the numbers. */
 export function parseCasSummary(text: string): ImportedHolding[] {
@@ -89,8 +107,11 @@ export function parseCasSummary(text: string): ImportedHolding[] {
     const units2 = (prev?.units ?? 0) + u;
     const value2 = (prev?.valueMinor ?? 0) + paise(v);
     const inv2 = (prev?.investedMinor ?? 0) + (inv > 0 ? paise(inv) : 0);
+    const etf = isEtf(name);
+    const sym = etf ? etfSymbol(name) : undefined;
     out.set(key, {
-      kind: 'fund',
+      kind: etf ? 'stock' : 'fund',
+      ...(sym ? { symbol: sym } : {}),
       name: prev?.name ?? name,
       units: Number(units2.toFixed(4)),
       valueMinor: value2,
@@ -262,13 +283,31 @@ export const searchUrl = (isin: string) => `https://query2.finance.yahoo.com/v1/
 
 const baseSym = (s: string) => s.toUpperCase().replace(/\.(NS|BO)$/, '');
 
+/** A fund's identity from its name alone: AMC prefix, plan and option words and punctuation dropped,
+ *  so "PPFAS MF-PARAG PARIKH FLEXI CAP FUND-DIRECT PLAN-GROWTH OPTION" and "Parag Parikh Flexi Cap
+ *  Fund - Direct Plan Growth" agree. Direct and regular plans stay apart. */
+export function fundKey(name: string): string {
+  const n = name.toLowerCase().replace(/^[a-z ]+ mf\s*-\s*/, '');
+  const direct = /\bdirect\b/.test(n) ? 'direct' : 'regular';
+  const idcw = /idcw|dividend/.test(n) ? ':idcw' : '';
+  const core = n
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w && !['fund', 'plan', 'option', 'direct', 'regular', 'growth', 'the', 'scheme', 'mf'].includes(w))
+    .join(' ');
+  return `${core}:${direct}${idcw}`;
+}
+
+/** Brokers know what you paid; a CAS often does not. When both list a holding, the broker's wins. */
+const RANK: Record<HoldingSource, number> = { manual: 0, cas: 1, zerodha: 2, groww: 2 };
+
 /** Puts synced shares in the list. Holdings from this source are replaced as a whole (a sold share
  *  disappears). A typed holding with the same ISIN or symbol is replaced too, so nothing counts twice. */
 export function mergeStocks(existing: readonly Stock[], incoming: readonly ImportedHolding[], source: HoldingSource, at: string): Stock[] {
-  const shares = incoming.filter((h) => h.kind === 'stock');
-  const isins = new Set(shares.map((h) => h.isin).filter(Boolean));
-  const syms = new Set(shares.map((h) => h.symbol && baseSym(h.symbol)).filter(Boolean));
-  const keep = existing.filter((s) => s.source !== source && !(s.isin && isins.has(s.isin)) && !((s.source ?? 'manual') === 'manual' && syms.has(baseSym(s.symbol))));
+  const same = (s: Stock, h: ImportedHolding) => (!!s.isin && s.isin === h.isin) || (!!h.symbol && baseSym(s.symbol) === baseSym(h.symbol));
+  // a holding a better source already lists is left to that source (a CAS line Zerodha also syncs)
+  const shares = incoming.filter((h) => h.kind === 'stock' && !existing.some((s) => s.source !== source && RANK[s.source ?? 'manual'] > RANK[source] && same(s, h)));
+  const keep = existing.filter((s) => s.source !== source && !shares.some((h) => same(s, h)));
   const byKey = new Map(existing.map((s) => [s.isin ?? baseSym(s.symbol), s]));
   const added = shares.map((h): Stock => {
     const old = byKey.get(h.isin ?? baseSym(h.symbol ?? h.name));
@@ -291,9 +330,11 @@ export function mergeStocks(existing: readonly Stock[], incoming: readonly Impor
 
 /** Same as mergeStocks, for mutual funds. Each fund keeps its SIP amount and date if you set one. */
 export function mergeFunds(existing: readonly Sip[], incoming: readonly ImportedHolding[], source: HoldingSource, today: string): Sip[] {
-  const funds = incoming.filter((h) => h.kind === 'fund');
-  const isins = new Set(funds.map((h) => h.isin).filter(Boolean));
-  const keep = existing.filter((s) => s.source !== source && !(s.isin && isins.has(s.isin)));
+  // the same folio from two sources: same ISIN, or same scheme with the same units
+  const same = (s: Sip, h: ImportedHolding) =>
+    (!!s.isin && s.isin === h.isin) || (fundKey(s.name) === fundKey(h.name) && !!s.units && Math.abs(s.units - h.units) <= Math.max(0.002, h.units * 0.001));
+  const funds = incoming.filter((h) => h.kind === 'fund' && !existing.some((s) => s.source !== source && RANK[s.source ?? 'manual'] > RANK[source] && same(s, h)));
+  const keep = existing.filter((s) => s.source !== source && !funds.some((h) => same(s, h)));
   const byIsin = new Map(existing.filter((s) => s.isin).map((s) => [s.isin!, s]));
   const added = funds.map((h): Sip => {
     const old = h.isin ? byIsin.get(h.isin) : undefined;
