@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Bar, Card, CircleButton, Empty, GroupLabel, NavLink, PrimaryButton, Row, Segmented, SheetScreen } from '../components/ui';
-import { depositBanks, principalOf, viewDeposits, type DepositSort } from '../lib/deposit-view';
+import { bankKey, depositBankCounts, principalOf, viewDeposits, type DepositSort } from '../lib/deposit-view';
 import { useAppState } from '../lib/app-state';
 import { todayIso } from '../lib/plans';
 import { CURRENCY_NAME } from '../lib/present';
@@ -22,8 +22,9 @@ export default function Deposits() {
   const [bank, setBank] = useState<string | null>(null);
   const [sort, setSort] = useState<DepositSort>('date');
   const [reverse, setReverse] = useState(false);
-  const banks = depositBanks(deposits);
-  const shown = viewDeposits(deposits, bank && banks.includes(bank) ? bank : null, sort, reverse);
+  const bankCounts = depositBankCounts(deposits);
+  const banks = bankCounts.map((b) => b.bank);
+  const shown = viewDeposits(deposits, bank && banks.some((b) => bankKey(b) === bankKey(bank)) ? bank : null, sort, reverse);
   const byCur = new Map<CurrencyCode, Deposit[]>();
   for (const d of shown) byCur.set(d.currency, [...(byCur.get(d.currency) ?? []), d]);
   const pickSort = (k: DepositSort) => {
@@ -52,10 +53,10 @@ export default function Deposits() {
         </Card>
       ) : (
         <>
-          {banks.length > 1 ? (
+          {banks.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 2 }}>
-              {chip('All banks', bank === null, () => setBank(null), 'deposits.bank.all')}
-              {banks.map((b) => chip(b, bank === b, () => setBank(bank === b ? null : b), `deposits.bank.${b}`))}
+              {chip(`All banks · ${deposits.length}`, bank === null, () => setBank(null), 'deposits.bank.all')}
+              {bankCounts.map((b) => chip(`${b.bank} · ${b.count}`, bank !== null && bankKey(bank) === bankKey(b.bank), () => setBank(bank !== null && bankKey(bank) === bankKey(b.bank) ? null : b.bank), `deposits.bank.${b.bank}`))}
             </ScrollView>
           ) : null}
           <Segmented<DepositSort>
