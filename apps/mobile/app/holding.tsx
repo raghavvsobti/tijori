@@ -3,11 +3,13 @@ import { ActivityIndicator, Pressable, Text, View, useWindowDimensions } from 'r
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
 import { TrendLine } from '../components/charts';
-import { Card, GroupLabel, NavLink, SheetScreen } from '../components/ui';
+import { FormInput, FormRow, num } from '../components/form';
+import { Card, GroupLabel, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { mfapiUrl, parseMfapi } from '../lib/holdings';
 import { cagrFromHistory } from '../lib/calc';
-import { SIPS_KEY, STOCKS_KEY, type Sip, type Stock } from '../lib/investments';
+import { SIPS_KEY, STOCKS_KEY, nextSipDate, type Sip, type Stock } from '../lib/investments';
+import { todayIso } from '../lib/plans';
 import { usePersisted } from '../lib/persisted';
 import { foldRows, fundRow, seriesChange, stockRow } from '../lib/portfolio';
 import { fetchSeries, yahooSymbol, type ChartRange, type Fetcher } from '../lib/prices';
@@ -41,7 +43,7 @@ export default function Holding() {
   const { kind, id, ids } = useLocalSearchParams<{ kind: 'stock' | 'fund'; id: string; ids?: string }>();
   const { settings } = useAppState();
   const [stocks] = usePersisted<Stock[]>(settings, STOCKS_KEY, []);
-  const [sips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
+  const [sips, setSips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
   const stock = kind === 'stock' ? stocks.find((s) => s.id === id) : undefined;
   const group = kind === 'fund' ? (ids ? ids.split(',') : [id]).map((x) => sips.find((s) => s.id === x)).filter((x): x is Sip => !!x) : [];
   // the folio with a scheme code drives the chart; every folio of the scheme adds to "Your holding"
@@ -98,7 +100,7 @@ export default function Holding() {
   const tint = (x: number | null) => (x === null || x === 0 ? p.sub : x > 0 ? p.pos : p.neg);
 
   // Funds: the chart and 1D come from the NAV history when Tijori has it.
-  const cutoff = new Date(Date.now() - (FUND_RANGES.find((r) => r.key === fRange)!.days) * 86_400_000).toISOString().slice(0, 10);
+  const cutoff = new Date(Date.now() - FUND_RANGES.find((r) => r.key === fRange)!.days * 86_400_000).toISOString().slice(0, 10);
   const fundPoints = navHistory.filter(([d]) => d >= cutoff).map(([, v]) => v);
   const values = stock ? series : fundPoints;
   const change = seriesChange(values);
@@ -164,11 +166,24 @@ export default function Holding() {
       {fund ? (
         <Pressable
           testID="holding.calc"
-          onPress={() => router.push({ pathname: '/calculator', params: { name: row.name, ...(fund.schemeCode ? { code: fund.schemeCode } : {}), ...(navHistory.length ? { rate: String(Number((cagrFromHistory(navHistory, 3) ?? cagrFromHistory(navHistory, 1) ?? 12).toFixed(2))) } : {}) } })}
+          onPress={() =>
+            router.push({
+              pathname: '/calculator',
+              params: { name: row.name, ...(fund.schemeCode ? { code: fund.schemeCode } : {}), ...(navHistory.length ? { rate: String(Number((cagrFromHistory(navHistory, 3) ?? cagrFromHistory(navHistory, 1) ?? 12).toFixed(2))) } : {}) },
+            })
+          }
           style={{ height: 46, borderRadius: 14, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' }}
         >
           <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>Return calculator for this fund</Text>
         </Pressable>
+      ) : null}
+
+      {fund ? (
+        <SipCard
+          key={`${(group.find((f) => f.monthlyMinor > 0) ?? fund).id}-${(group.find((f) => f.monthlyMinor > 0) ?? fund).monthlyMinor}`}
+          fund={group.find((f) => f.monthlyMinor > 0) ?? fund}
+          onSave={(next) => setSips(sips.map((x) => (x.id === next.id ? next : x)))}
+        />
       ) : null}
 
       <GroupLabel>Your holding</GroupLabel>
@@ -187,5 +202,45 @@ export default function Holding() {
         {row.source !== 'manual' ? ` Synced from ${row.source === 'cas' ? 'your CAS' : row.source === 'zerodha' ? 'Zerodha' : 'Groww'}.` : ''}
       </Text>
     </SheetScreen>
+  );
+}
+
+/** Mark a fund as a monthly SIP, so Upcoming and Home show the next instalment. Funds from a CAS or broker start with no SIP. */
+function SipCard({ fund, onSave }: { fund: Sip; onSave: (next: Sip) => void }) {
+  const { p } = useTheme();
+  const on = fund.monthlyMinor > 0;
+  const [monthly, setMonthly] = useState(on ? String(fund.monthlyMinor / 100) : '');
+  const [day, setDay] = useState(String(fund.day || 5));
+  const [error, setError] = useState('');
+  const today = todayIso();
+  const d = Math.round(num(day));
+  const save = () => {
+    if (!(num(monthly) > 0)) return setError('Enter the monthly amount');
+    if (!(d >= 1 && d <= 28)) return setError('SIP date is a day from 1 to 28');
+    setError('');
+    onSave({ ...fund, monthlyMinor: Math.round(num(monthly) * 100), day: d });
+  };
+  const next = on ? nextSipDate(fund, today) : null;
+  return (
+    <View style={{ gap: 8 }}>
+      <GroupLabel>SIP</GroupLabel>
+      <Card>
+        <FormRow label="Monthly amount">
+          <FormInput testID="holding.sip.monthly" value={monthly} onChange={setMonthly} placeholder="0 if no SIP" keyboard="decimal-pad" />
+        </FormRow>
+        <FormRow label="Date each month" last>
+          <FormInput testID="holding.sip.day" value={day} onChange={setDay} placeholder="1 to 28" keyboard="number-pad" />
+        </FormRow>
+      </Card>
+      <Text testID="holding.sip.next" style={{ marginHorizontal: 16, fontSize: 13, color: error ? p.neg : p.sub }}>
+        {error || (next ? `Next instalment ${next}. It shows in Upcoming and on Home.` : 'Not a SIP yet. Add the amount and date to see the next instalment in Upcoming.')}
+      </Text>
+      <PrimaryButton testID="holding.sip.save" label={on ? 'Update SIP' : 'Set up SIP'} onPress={save} />
+      {on ? (
+        <Pressable testID="holding.sip.stop" onPress={() => onSave({ ...fund, monthlyMinor: 0 })} style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: p.neg }}>Stop SIP</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
