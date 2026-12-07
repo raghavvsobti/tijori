@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, CircleButton, Empty, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
@@ -8,6 +9,7 @@ import { fundKey } from '../lib/holdings';
 import { useAppState } from '../lib/app-state';
 import { SIPS_KEY, nextSipDate, type Sip } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
+import { SYNC_STATUS_KEY, syncNav, type SyncStatus } from '../lib/invest-sync';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
 
@@ -18,6 +20,9 @@ export default function Sips() {
   const router = useRouter();
   const { p } = useTheme();
   const { settings } = useAppState();
+  const [syncStatus] = usePersisted<SyncStatus>(settings, SYNC_STATUS_KEY, {});
+  const navStatus = syncStatus.nav;
+  const [navBusy, setNavBusy] = useState(false);
   const [sips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
   const today = todayIso();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/invest'));
@@ -69,7 +74,29 @@ export default function Sips() {
           );
         })
       )}
-      {sips.length > 0 ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Funds with an ISIN update from AMFI every day. Groww funds come in through the CAS.</Text> : null}
+      {sips.length > 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 4, gap: 12 }}>
+          <Text testID="sips.navStatus" style={{ flex: 1, fontSize: 13, color: navStatus?.error ? p.neg : p.sub }}>
+            {navBusy
+              ? 'Getting today’s NAVs…'
+              : navStatus?.error
+                ? `NAV update failed: ${navStatus.error}`
+                : navStatus
+                  ? `NAVs from AMFI, ${navStatus.at.replace('T', ' ')}. Updates every 3 hours.`
+                  : 'NAVs come from AMFI every 3 hours.'}
+          </Text>
+          <Pressable
+            testID="sips.navUpdate"
+            disabled={navBusy}
+            onPress={() => {
+              setNavBusy(true);
+              void syncNav(settings, true).finally(() => setNavBusy(false));
+            }}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '600', color: navBusy ? p.chev : p.accent }}>Update now</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </SheetScreen>
   );
 }
