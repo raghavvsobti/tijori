@@ -48,7 +48,7 @@ export interface OtherAsset {
   purity?: string;
 }
 
-export type PartKey = 'accounts' | 'deposits' | 'sips' | 'stocks' | 'property' | 'metals' | 'other' | 'lent' | 'loans' | 'owed';
+export type PartKey = 'accounts' | 'deposits' | 'sips' | 'stocks' | 'property' | 'metals' | 'other' | 'lent' | 'loans' | 'owed' | 'cards';
 
 export interface Part {
   key: PartKey;
@@ -76,8 +76,9 @@ export interface Holdings {
 }
 
 /** Net worth for one currency, split by type. Bank and cash come from the ledger; everything
- *  else from what the user tracks. Parts that are zero are left out. */
-export function breakdown(currency: CurrencyCode, accountsMinor: number, h: Holdings, today: IsoDate): Breakdown {
+ *  else from what the user tracks. Parts that are zero are left out. `accountsMinor` is the ledger total with
+ *  credit card bills added back, and `cardsOwedMinor` shows those bills as what you owe. */
+export function breakdown(currency: CurrencyCode, accountsMinor: number, h: Holdings, today: IsoDate, cardsOwedMinor = 0): Breakdown {
   const sum = <T>(list: readonly T[], f: (x: T) => number) => list.reduce((s, x) => s + f(x), 0);
   const mine = <T extends { currency: CurrencyCode }>(list: readonly T[]) => list.filter((x) => x.currency === currency);
   const deposits = mine(h.deposits).filter((d) => depositProgress(d, today).daysLeft >= 0 || d.autoRenew);
@@ -85,15 +86,56 @@ export function breakdown(currency: CurrencyCode, accountsMinor: number, h: Hold
     { key: 'accounts', label: 'Bank and cash', minor: accountsMinor, tone: 'blue' },
     { key: 'deposits', label: 'Fixed deposits', minor: sum(deposits, (d) => depositHeld(d, today)), tone: 'teal' },
     { key: 'sips', label: 'Mutual funds', minor: sum(mine(h.sips), (s) => sipValue(s).value), tone: 'green' },
-    { key: 'stocks', label: 'Stocks', minor: sum(h.stocks.filter((s) => MARKET_CURRENCY[s.market] === currency), (s) => stockValue(s).value.minor), tone: 'purple' },
+    {
+      key: 'stocks',
+      label: 'Stocks',
+      minor: sum(
+        h.stocks.filter((s) => MARKET_CURRENCY[s.market] === currency),
+        (s) => stockValue(s).value.minor,
+      ),
+      tone: 'purple',
+    },
     { key: 'property', label: 'Property', minor: sum(mine(h.properties), (p) => p.valueMinor), tone: 'orange' },
-    { key: 'metals', label: 'Gold and silver', minor: sum(mine(h.assets).filter((a) => isMetal(a.kind)), (a) => a.valueMinor), tone: 'pink' },
-    { key: 'other', label: 'Other assets', minor: sum(mine(h.assets).filter((a) => !isMetal(a.kind)), (a) => a.valueMinor), tone: 'gray' },
-    { key: 'lent', label: 'Lent to others', minor: sum(h.people.filter((p) => p.direction === 'give' && p.money.currency === currency), (p) => outstanding(p).minor), tone: 'gray' },
+    {
+      key: 'metals',
+      label: 'Gold and silver',
+      minor: sum(
+        mine(h.assets).filter((a) => isMetal(a.kind)),
+        (a) => a.valueMinor,
+      ),
+      tone: 'pink',
+    },
+    {
+      key: 'other',
+      label: 'Other assets',
+      minor: sum(
+        mine(h.assets).filter((a) => !isMetal(a.kind)),
+        (a) => a.valueMinor,
+      ),
+      tone: 'gray',
+    },
+    {
+      key: 'lent',
+      label: 'Lent to others',
+      minor: sum(
+        h.people.filter((p) => p.direction === 'give' && p.money.currency === currency),
+        (p) => outstanding(p).minor,
+      ),
+      tone: 'gray',
+    },
   ].filter((p) => p.minor !== 0) as Part[];
   const liabilities: Part[] = [
     { key: 'loans', label: 'Property loans', minor: sum(mine(h.properties), (p) => p.loanMinor ?? 0), tone: 'red' },
-    { key: 'owed', label: 'You owe', minor: sum(h.people.filter((p) => p.direction === 'take' && p.money.currency === currency), (p) => outstanding(p).minor), tone: 'red' },
+    { key: 'cards', label: 'Credit card bills', minor: cardsOwedMinor, tone: 'red' },
+    {
+      key: 'owed',
+      label: 'You owe',
+      minor: sum(
+        h.people.filter((p) => p.direction === 'take' && p.money.currency === currency),
+        (p) => outstanding(p).minor,
+      ),
+      tone: 'red',
+    },
   ].filter((p) => p.minor > 0) as Part[];
   const assetsMinor = sum(assets, (p) => p.minor);
   const liabilitiesMinor = sum(liabilities, (p) => p.minor);
@@ -120,6 +162,4 @@ export function recordHistory(history: History, today: IsoDate, totals: Partial<
 
 /** One currency's points, oldest first, for the trend chart. */
 export const series = (history: History, currency: CurrencyCode): { date: IsoDate; minor: number }[] =>
-  (Object.keys(history) as IsoDate[])
-    .sort()
-    .flatMap((d) => (history[d]![currency] !== undefined ? [{ date: d, minor: history[d]![currency]! }] : []));
+  (Object.keys(history) as IsoDate[]).sort().flatMap((d) => (history[d]![currency] !== undefined ? [{ date: d, minor: history[d]![currency]! }] : []));

@@ -21,9 +21,11 @@ const HREF: Record<string, string> = {
   sips: '/sips',
   stocks: '/stocks',
   property: '/properties',
-  metals: '/assets?group=metals', other: '/assets?group=other',
+  metals: '/assets?group=metals',
+  other: '/assets?group=other',
   lent: '/give-take',
   loans: '/properties',
+  cards: '/cards',
   owed: '/give-take',
 };
 
@@ -80,6 +82,18 @@ export default function NetWorth() {
           <Text testID="wealth.combined.value" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 34, fontWeight: '700', letterSpacing: -0.6, color: p.text, fontVariant: ['tabular-nums'] }}>
             {formatMoney(money(combined.minor, fx.base))}
           </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+            {currencies
+              .filter((x) => x !== fx.base)
+              .map((x) => {
+                const r = rateFor(fx, live, x);
+                return r ? (
+                  <Text key={x} testID={`wealth.combined.${x}`} style={{ fontSize: 20, fontWeight: '600', color: p.text, fontVariant: ['tabular-nums'] }}>
+                    {formatMoney(money(Math.round(combined.minor / r.rate), x))}
+                  </Text>
+                ) : null;
+              })}
+          </View>
           <Text style={{ fontSize: 13, color: p.sub }}>
             {currencies
               .filter((x) => x !== fx.base)
@@ -182,7 +196,16 @@ export default function NetWorth() {
           <GroupLabel>You owe</GroupLabel>
           <Card>
             {b.liabilities.map((x, i) => (
-              <Row key={x.key} icon={x.key === 'loans' ? 'home2' : 'givetake'} iconTone="red" title={x.label} value={`−${fmt(x.minor)}`} chevron onPress={() => router.push(HREF[x.key] as never)} last={i === b.liabilities.length - 1} />
+              <Row
+                key={x.key}
+                icon={x.key === 'loans' ? 'home2' : x.key === 'cards' ? 'card' : 'givetake'}
+                iconTone="red"
+                title={x.label}
+                value={`−${fmt(x.minor)}`}
+                chevron
+                onPress={() => router.push(HREF[x.key] as never)}
+                last={i === b.liabilities.length - 1}
+              />
             ))}
           </Card>
         </>
@@ -197,7 +220,7 @@ export default function NetWorth() {
             icon={a.kind === 'cash' ? 'cash' : a.kind === 'card' ? 'card' : 'bank'}
             iconTone={a.kind === 'cash' ? 'green' : 'blue'}
             title={a.kind === 'cash' ? 'Cash wallet' : a.institution}
-            meta={a.kind === 'cash' ? 'Cash' : a.last4 ? `Bank ••${a.last4}` : 'Bank'}
+            meta={a.kind === 'cash' ? 'Cash' : `${a.kind === 'card' ? 'Credit card' : 'Bank'}${a.last4 ? ` ••${a.last4}` : ''}`}
             trailing={
               <Text
                 testID={`wealth.account.${a.id}.balance`}
@@ -215,6 +238,8 @@ export default function NetWorth() {
           />
         ))}
         <Row icon="givetake" iconTone="orange" title="Give & Take" meta="Money you lent or owe" chevron onPress={() => router.push('/give-take')} />
+        <Row testID="wealth.cards" icon="card" iconTone="purple" title="Credit cards" meta="Bills, limits and due dates" chevron onPress={() => router.push('/cards')} />
+        <Row testID="wealth.add-card" icon="plus" iconTone="purple" title="Add a credit card" meta="Track what you owe on it" chevron onPress={() => router.push({ pathname: '/bank', params: { kind: 'card' } })} />
         <Row icon="bank" iconTone="blue" title="Banks & accounts" meta="Add a bank or change one" chevron onPress={() => router.push('/banks')} last />
       </Card>
     </Screen>

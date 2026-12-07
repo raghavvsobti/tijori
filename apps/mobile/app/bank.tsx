@@ -10,18 +10,25 @@ import { balanceAsOf, nowLocal } from '../lib/clock';
 import { useTheme } from '../lib/theme';
 
 const CURRENCIES: CurrencyCode[] = ['AED', 'USD', 'INR'];
-const splitSenders = (t: string) => [...new Set(t.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean))];
+const splitSenders = (t: string) => [
+  ...new Set(
+    t
+      .split(/[,\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean),
+  ),
+];
 
 /** Add an account (no id) or edit one (?id=). For a bank Tijori knows, picking it fills in the
  *  SMS senders; for any other bank, the user types the sender name from their SMS app. */
 export default function BankSheet() {
   const router = useRouter();
   const { p } = useTheme();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, kind: kindParam } = useLocalSearchParams<{ id?: string; kind?: string }>();
   const { accounts, saveAccount, removeAccount, addEntry, store } = useAppState();
   const existing = accounts.find((a) => a.id === id);
   const [name, setName] = useState(existing?.institution ?? '');
-  const [kind, setKind] = useState<AccountKind>(existing?.kind ?? 'bank');
+  const [kind, setKind] = useState<AccountKind>(existing?.kind ?? (kindParam === 'card' || kindParam === 'cash' ? kindParam : 'bank'));
   const [currency, setCurrency] = useState<CurrencyCode>(existing?.currency ?? accounts[0]?.currency ?? 'AED');
   const [last4, setLast4] = useState(existing?.last4 ?? '');
   const [senders, setSenders] = useState(existing?.smsSenders.join(', ') ?? '');
@@ -83,19 +90,16 @@ export default function BankSheet() {
   const input = { ...noOutline, flex: 1, minWidth: 0, fontSize: 17, color: p.text, textAlign: 'right' as const, paddingVertical: 10 };
   const field = (label: string, el: React.ReactNode, last?: boolean) => (
     <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: p.sep }}>
-      <Text numberOfLines={1} style={{ fontSize: 17, color: p.text, width: 118, flexShrink: 0 }}>{label}</Text>
+      <Text numberOfLines={1} style={{ fontSize: 17, color: p.text, width: 118, flexShrink: 0 }}>
+        {label}
+      </Text>
       {el}
     </View>
   );
   const matched = !isCash && senders ? splitSenders(senders).some((s) => findProfile(s, BANK_PROFILES)) : false;
 
   return (
-    <SheetScreen
-      testID="bank.screen"
-      title={existing ? 'Edit account' : 'New account'}
-      left={<NavLink label="Cancel" onPress={close} />}
-      right={<NavLink testID="bank.save" label="Save" bold onPress={save} />}
-    >
+    <SheetScreen testID="bank.screen" title={existing ? 'Edit account' : 'New account'} left={<NavLink label="Cancel" onPress={close} />} right={<NavLink testID="bank.save" label="Save" bold onPress={save} />}>
       <Segmented<AccountKind>
         testID="bank.kind"
         options={[
@@ -123,11 +127,7 @@ export default function BankSheet() {
 
       <Card>
         {field('Name', <TextInput testID="bank.name" value={name} onChangeText={setName} placeholder={isCash ? 'Cash wallet' : 'SBI, ADCB, Citi…'} placeholderTextColor={p.chev} style={input} />)}
-        {field(
-          'Balance now',
-          <TextInput testID="bank.balance" value={balanceText} onChangeText={setBalanceText} placeholder="0.00" placeholderTextColor={p.chev} keyboardType="numbers-and-punctuation" style={input} />,
-          isCash,
-        )}
+        {field('Balance now', <TextInput testID="bank.balance" value={balanceText} onChangeText={setBalanceText} placeholder="0.00" placeholderTextColor={p.chev} keyboardType="numbers-and-punctuation" style={input} />, isCash)}
         {!isCash ? field('Last 4 digits', <TextInput testID="bank.last4" value={last4} onChangeText={setLast4} placeholder="Optional" placeholderTextColor={p.chev} keyboardType="number-pad" maxLength={4} style={input} />) : null}
         {!isCash ? field('SMS from', <TextInput testID="bank.senders" value={senders} onChangeText={setSenders} placeholder="e.g. SBIINB" placeholderTextColor={p.chev} autoCapitalize="characters" style={input} />, true) : null}
       </Card>
