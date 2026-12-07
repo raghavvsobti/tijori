@@ -27,13 +27,15 @@ export default function Cards() {
     <SheetScreen testID="cards.screen" title="Credit cards" left={<NavLink testID="cards.back" label="Wealth" onPress={close} />}>
       {cards.length === 0 ? (
         <Card>
-          <Empty testID="cards.empty" title="No credit cards" body="Add a card account in Wealth to see its bill, limit and due date here." />
+          <Empty testID="cards.empty" title="No credit cards" body="Add a card to see its bill, limit and due date here." />
+          <View style={{ padding: 16, paddingTop: 0 }}>
+            <PrimaryButton testID="cards.add" label="Add a credit card" onPress={() => router.push({ pathname: '/bank', params: { kind: 'card' } })} />
+          </View>
         </Card>
       ) : (
-        cards.map((a) => (
-          <CardBlock key={a.id} account={a} setting={all[a.id] ?? {}} onSave={(s) => setAll({ ...all, [a.id]: s })} owedMinor={outstandingOf(balanceOf(a.id, a.currency, entries, balanceAsOf()).minor)} entries={entries} />
-        ))
+        cards.map((a) => <CardBlock key={a.id} account={a} setting={all[a.id] ?? {}} onSave={(s) => setAll({ ...all, [a.id]: s })} owedMinor={outstandingOf(balanceOf(a.id, a.currency, entries, balanceAsOf()).minor)} entries={entries} />)
       )}
+      {cards.length ? <PrimaryButton testID="cards.add-another" tone="plain" label="Add another card" onPress={() => router.push({ pathname: '/bank', params: { kind: 'card' } })} /> : null}
     </SheetScreen>
   );
 }
