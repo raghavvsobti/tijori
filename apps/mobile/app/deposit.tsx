@@ -15,21 +15,23 @@ import { useTheme } from '../lib/theme';
 export default function DepositSheet() {
   const router = useRouter();
   const { p } = useTheme();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, copy } = useLocalSearchParams<{ id?: string; copy?: string }>();
   const { settings, accounts } = useAppState();
   const [deposits, setDeposits] = usePersisted<Deposit[]>(settings, DEPOSITS_KEY, []);
   const ex = deposits.find((d) => d.id === id);
+  // Duplicate: the form starts from another deposit and saves as a new one
+  const src = ex ?? (copy ? deposits.find((d) => d.id === copy) : undefined);
   const currencies = [...new Set<CurrencyCode>(['INR', ...accounts.map((a) => a.currency)])];
-  const [kind, setKind] = useState<'FD' | 'RD'>(ex?.kind ?? 'FD');
-  const [type, setType] = useState<DepositType>(ex?.type ?? 'Local');
-  const [currency, setCurrency] = useState<CurrencyCode>(ex?.currency ?? 'INR');
-  const [bank, setBank] = useState(ex?.bank ?? '');
-  const [amount, setAmount] = useState(ex ? String(ex.amountMinor / 100) : '');
-  const [rate, setRate] = useState(ex ? String(ex.ratePct) : '');
-  const [start, setStart] = useState(ex?.startOn ?? todayIso());
-  const [months, setMonths] = useState(ex ? String(ex.termMonths) : '12');
-  const [autoRenew, setAutoRenew] = useState(ex?.autoRenew ?? false);
-  const [remind, setRemind] = useState(ex ? String(ex.remindDays) : '7');
+  const [kind, setKind] = useState<'FD' | 'RD'>(src?.kind ?? 'FD');
+  const [type, setType] = useState<DepositType>(src?.type ?? 'Local');
+  const [currency, setCurrency] = useState<CurrencyCode>(src?.currency ?? 'INR');
+  const [bank, setBank] = useState(src?.bank ?? '');
+  const [amount, setAmount] = useState(src ? String(src.amountMinor / 100) : '');
+  const [rate, setRate] = useState(src ? String(src.ratePct) : '');
+  const [start, setStart] = useState(src?.startOn ?? todayIso());
+  const [months, setMonths] = useState(src ? String(src.termMonths) : '12');
+  const [autoRenew, setAutoRenew] = useState(src?.autoRenew ?? false);
+  const [remind, setRemind] = useState(src ? String(src.remindDays) : '7');
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/deposits'));
 
@@ -43,13 +45,14 @@ export default function DepositSheet() {
   const save = () => {
     if (!bank.trim()) return setError('Add the bank name');
     if (!draft) return setError('Fill amount, rate, start date (YYYY-MM-DD) and months');
-    const d = { ...draft, id: ex?.id ?? newId('dep'), bank: bank.trim() };
+    // editing keeps fields the form does not show (like the bank's FD number); a copy starts clean
+    const d: Deposit = { ...(ex ?? {}), ...draft, id: ex?.id ?? newId('dep'), bank: bank.trim() };
     setDeposits(ex ? deposits.map((x) => (x.id === ex.id ? d : x)) : [...deposits, d]);
     close();
   };
 
   return (
-    <SheetScreen testID="deposit.screen" title={ex ? 'Edit deposit' : 'New deposit'} left={<NavLink label="Cancel" onPress={close} />} right={<NavLink testID="deposit.save" label="Save" bold onPress={save} />}>
+    <SheetScreen testID="deposit.screen" title={ex ? 'Edit deposit' : src ? 'Copy of deposit' : 'New deposit'} left={<NavLink label="Cancel" onPress={close} />} right={<NavLink testID="deposit.save" label="Save" bold onPress={save} />}>
       <Segmented<'FD' | 'RD'> options={[{ key: 'FD', label: 'Fixed (FD)' }, { key: 'RD', label: 'Recurring (RD)' }]} value={kind} onChange={setKind} />
       <Segmented<CurrencyCode> options={currencies.map((c) => ({ key: c, label: c }))} value={currency} onChange={setCurrency} />
       {currency === 'INR' ? <Segmented<DepositType> options={[{ key: 'NRE', label: 'NRE' }, { key: 'NRO', label: 'NRO' }, { key: 'Local', label: 'Resident' }]} value={type} onChange={setType} /> : null}
@@ -104,6 +107,16 @@ export default function DepositSheet() {
         </>
       ) : null}
       {error ? <Text testID="deposit.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>{error}</Text> : null}
+      {src && !ex ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>A copy of {src.bank}. Change what differs, then Save. The original stays as it is.</Text> : null}
+      {ex ? (
+        <Pressable
+          testID="deposit.duplicate"
+          onPress={() => router.replace({ pathname: '/deposit', params: { copy: ex.id } })}
+          style={{ height: 44, borderRadius: 14, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}
+        >
+          <Text style={{ fontSize: 17, color: p.accent }}>Duplicate deposit</Text>
+        </Pressable>
+      ) : null}
       {ex ? (
         <Pressable
           onPress={() => {

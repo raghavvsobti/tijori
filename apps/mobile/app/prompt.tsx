@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Candidate } from '@tijori/capture';
 import type { Account, Category } from '@tijori/core';
-import { Icon, PrimaryButton } from '../components/ui';
+import { Icon, PrimaryButton, useKeyboardRoom } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { formatAbs } from '../lib/format';
 import { accountLabel, whenLabel } from '../lib/present';
@@ -85,6 +85,7 @@ function CandidatePrompt({
 }) {
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardRoom();
   const [categoryId, setCategoryId] = useState(candidate.suggestedCategoryId ?? categories[0]?.id ?? '');
   const [alwaysUse, setAlwaysUse] = useState(false);
   const picked = categories.find((c) => c.id === categoryId)?.name ?? 'Other';
@@ -93,7 +94,7 @@ function CandidatePrompt({
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 16 + kb.room, gap: 12 }} {...kb.scrollProps}>
         <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: p.chev }} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
           <Pressable testID="prompt.later" onPress={onLater} hitSlop={10}>
