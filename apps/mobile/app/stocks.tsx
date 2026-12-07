@@ -43,9 +43,10 @@ export default function Stocks() {
         <>
           <HoldingsView
             testID="stocks"
-            rows={list.map(stockRow)}
+            title="Holdings"
+            rows={list.map((x) => ({ ...stockRow(x), tags: x.source && x.source !== 'manual' ? [x.source === 'cas' ? 'CAS' : x.source === 'zerodha' ? 'Zerodha' : 'Groww'] : [] }))}
             currency={c}
-            sub={(r) => `${r.units} shares · Avg ${fmt(r.avgMinor)} · LTP ${fmt(r.ltpMinor)}`}
+            sub={(r) => `${r.units} shares · Avg ${fmt(r.avgMinor)}`}
             onRow={(r) => router.push({ pathname: '/holding', params: { kind: 'stock', id: r.id } })}
           />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 4, gap: 12 }}>

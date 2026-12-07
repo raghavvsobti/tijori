@@ -3,7 +3,8 @@ import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, CircleButton, Empty, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
 import { HoldingsView } from '../components/holdings';
-import { fundRow } from '../lib/portfolio';
+import { foldRows, fundRow, type HoldingRow } from '../lib/portfolio';
+import { fundKey } from '../lib/holdings';
 import { useAppState } from '../lib/app-state';
 import { SIPS_KEY, nextSipDate, type Sip } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
@@ -11,6 +12,8 @@ import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
 
 /** SIPs: value, gain, monthly amount and the next instalment date. */
+const SOURCE_TAG = { cas: 'CAS', zerodha: 'Zerodha', groww: 'Groww', manual: '' } as const;
+
 export default function Sips() {
   const router = useRouter();
   const { p } = useTheme();
@@ -42,15 +45,19 @@ export default function Sips() {
               {currencies.length > 1 ? <Text style={{ marginHorizontal: 4, fontSize: 13, fontWeight: '600', color: p.sub }}>{c}</Text> : null}
               <HoldingsView
                 testID="sips"
-                rows={list.map(fundRow)}
+                title="Holdings"
+                rows={foldRows(
+                  list.map((f): HoldingRow => ({ ...fundRow(f), tags: [...(f.monthlyMinor > 0 ? ['SIP'] : []), ...(f.source && f.source !== 'manual' ? [SOURCE_TAG[f.source]] : [])] })),
+                  (r) => fundKey(r.name),
+                )}
                 currency={c}
                 sub={(r) => {
-                  const f = byId.get(r.id)!;
-                  const sip = f.monthlyMinor > 0 ? `SIP ${fmt(f.monthlyMinor, c)} on the ${ord(f.day)}` : '';
-                  const units = f.units ? `${Number(f.units.toFixed(3))} units${f.nav ? ` · NAV ${f.nav}` : ''}` : f.valueMinor === undefined ? 'Tap to add its value' : 'Lump sum';
-                  return [sip, units].filter(Boolean).join(' · ');
+                  const parts = (r.ids ?? [r.id]).map((id) => byId.get(id)!).filter(Boolean);
+                  const sip = parts.filter((f) => f.monthlyMinor > 0).map((f) => `${fmt(f.monthlyMinor, c)} on the ${ord(f.day)}`);
+                  const units = r.units ? `${Number(r.units.toFixed(3))} units` : parts.some((f) => f.valueMinor === undefined) ? 'Tap to add its value' : '';
+                  return [...sip, units, parts.length > 1 ? `${parts.length} folios` : ''].filter(Boolean).join(' · ');
                 }}
-                onRow={(r) => router.push({ pathname: '/holding', params: { kind: 'fund', id: r.id } })}
+                onRow={(r) => router.push({ pathname: '/holding', params: { kind: 'fund', id: r.id, ...(r.ids && r.ids.length > 1 ? { ids: r.ids.join(',') } : {}) } })}
               />
               {monthly > 0 ? (
                 <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>

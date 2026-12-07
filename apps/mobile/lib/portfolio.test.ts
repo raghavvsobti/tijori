@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Sip, Stock } from './investments';
-import { fundRow, seriesChange, stockRow, summarize, viewRows } from './portfolio';
+import { foldRows, fundRow, seriesChange, stockRow, summarize, viewRows } from './portfolio';
 
 const infy: Stock = { id: 'a', symbol: 'INFY.NS', market: 'India', units: 10, investedMinor: 1_500_000, priceMinor: 180_000, prevCloseMinor: 175_000, source: 'zerodha', name: 'Infosys' };
 const tcs: Stock = { id: 'b', symbol: 'TCS', market: 'India', units: 2, investedMinor: 900_000, priceMinor: 400_000 };
@@ -32,5 +32,15 @@ describe('portfolio', () => {
   it('measures a series', () => {
     expect(seriesChange([100, 90, 110])).toBe(10);
     expect(seriesChange([5])).toBeNull();
+  });
+});
+
+describe('foldRows', () => {
+  it('adds up the same scheme from two places', () => {
+    const a = { ...fundRow(fund), id: 'a', name: 'PARAG PARIKH FLEXI CAP', tags: ['Zerodha'] };
+    const b = { ...fundRow(fund), id: 'b', name: 'Parag Parikh Flexi Cap', tags: ['CAS'] };
+    const [r] = foldRows([a, b], () => 'pp');
+    expect(r).toMatchObject({ name: 'Parag Parikh Flexi Cap', units: 2000, current: 12_300_000, invested: 10_000_000, returns: 2_300_000, ids: ['a', 'b'], tags: ['Zerodha', 'CAS'], day: 300_000 });
+    expect(r!.returnsPct).toBeCloseTo(23, 6);
   });
 });
