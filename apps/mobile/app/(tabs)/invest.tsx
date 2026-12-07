@@ -165,6 +165,10 @@ export default function Invest() {
       </Card>
 
       <Card>
+        <Row testID="invest.calc" icon="insights" iconTone="purple" title="Return calculator" meta="SIP, one-time, FD and RD. Find the amount, rate or time." chevron onPress={() => router.push('/calculator')} last />
+      </Card>
+
+      <Card>
         <Row testID="invest.connect" icon="link" iconTone="green" title="Connect Zerodha, Groww or CAS" meta="Bring in shares and funds on their own" chevron onPress={() => router.push('/connect')} last />
       </Card>
 
