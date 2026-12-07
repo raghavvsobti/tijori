@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Card, GroupLabel, Icon, NavLink, SheetScreen, noOutline } from '../components/ui';
+import { Card, GroupLabel, Icon, NavLink, SettingRow, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
-import { CALENDAR_COLORS_KEY, SWATCHES, cleanColors, normalizeHex, withColor, type CalendarColorKey } from '../lib/calendar-colors';
+import { BAND_NAMES, CALENDAR_COLORS_KEY, CALENDAR_SCALE_KEY, SWATCHES, cleanColors, cleanScale, limitsFor, normalizeHex, withColor, type CalendarColorKey } from '../lib/calendar-colors';
 import { usePersisted } from '../lib/persisted';
 import { HEAT_LABELS } from '../lib/spend-calendar';
 import { tone, useTheme } from '../lib/theme';
@@ -20,7 +20,19 @@ const ROWS: { key: CalendarColorKey; label: string; hint: string }[] = [
 export default function CalendarColors() {
   const router = useRouter();
   const { p } = useTheme();
-  const { settings } = useAppState();
+  const { settings, accounts } = useAppState();
+  const [storedScale, saveScale] = usePersisted<unknown>(settings, CALENDAR_SCALE_KEY, null);
+  const scale = cleanScale(storedScale);
+  const currencies = [...new Set(accounts.map((a) => a.currency))].sort((a, b) => (a === 'INR' ? -1 : b === 'INR' ? 1 : a.localeCompare(b)));
+  const [limitDraft, setLimitDraft] = useState<Record<string, string>>({});
+  const setLimit = (cur: string, i: 0 | 1, text: string) => {
+    setLimitDraft((d) => ({ ...d, [`${cur}${i}`]: text }));
+    const n = Number(text.replace(',', '.'));
+    if (text.trim() === '' || !Number.isFinite(n) || n < 0) return;
+    const [a, b] = limitsFor(scale, cur);
+    const next: [number, number] = i === 0 ? [n, Math.max(b, n)] : [Math.min(a, n), n];
+    saveScale({ ...scale, limits: { ...scale.limits, [cur]: next } });
+  };
   const [stored, save] = usePersisted<unknown>(settings, CALENDAR_COLORS_KEY, {});
   const colors = cleanColors(stored);
   const [typing, setTyping] = useState<Record<string, string>>({});
@@ -30,6 +42,82 @@ export default function CalendarColors() {
 
   return (
     <SheetScreen testID="calendar-colors.screen" title="Calendar colors" left={<NavLink testID="calendar-colors.back" label="Settings" onPress={close} />}>
+      <GroupLabel>Colors by amount</GroupLabel>
+      <Card>
+        <SettingRow
+          testID="calendar-colors.scale"
+          icon="calendar"
+          iconTone="green"
+          label="Use my limits"
+          hint="Spending view only. Pick a color for each daily amount"
+          switchValue={scale.on}
+          onSwitch={(v) => saveScale({ ...scale, on: v })}
+          last
+        />
+      </Card>
+      {scale.on ? (
+        <View style={{ gap: 8 }}>
+          <Card style={{ padding: 14, gap: 14 }}>
+            {BAND_NAMES.map((name, i) => (
+              <View key={name} style={{ gap: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ width: 18, height: 18, borderRadius: 5, backgroundColor: scale.colors[i] }} />
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>{name}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                  {SWATCHES.map((s) => {
+                    const on = scale.colors[i] === normalizeHex(s.hex);
+                    return (
+                      <Pressable
+                        key={s.hex}
+                        testID={`calendar-colors.band${i}.${s.name.toLowerCase()}`}
+                        accessibilityLabel={`${name} ${s.name}`}
+                        onPress={() => saveScale({ ...scale, colors: scale.colors.map((c, j) => (j === i ? s.hex.toUpperCase() : c)) as typeof scale.colors })}
+                        style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: s.hex, alignItems: 'center', justifyContent: 'center', borderWidth: on ? 3 : 0, borderColor: p.text }}
+                      >
+                        {on ? <Icon name="check" size={12} color="#FFFFFF" /> : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+          </Card>
+          <GroupLabel>Daily limits</GroupLabel>
+          <Card style={{ padding: 14, gap: 14 }}>
+            {(currencies.length ? currencies : ['INR']).map((cur) => {
+              const [a, b] = limitsFor(scale, cur);
+              const box = (i: 0 | 1, label: string, val: number) => (
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: p.sub }}>{label}</Text>
+                  <TextInput
+                    testID={`calendar-colors.limit.${cur}.${i}`}
+                    value={limitDraft[`${cur}${i}`] ?? String(val)}
+                    onChangeText={(t) => setLimit(cur, i, t)}
+                    onBlur={() => setLimitDraft((d) => ({ ...d, [`${cur}${i}`]: undefined as never }))}
+                    keyboardType="decimal-pad"
+                    style={{ ...noOutline, fontSize: 16, color: p.text, backgroundColor: p.fill, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 }}
+                  />
+                </View>
+              );
+              return (
+                <View key={cur} style={{ gap: 6 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>{cur} a day</Text>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    {box(0, `${BAND_NAMES[1]} up to`, a)}
+                    {box(1, `${BAND_NAMES[2]} up to`, b)}
+                  </View>
+                  <Text style={{ fontSize: 12, color: p.sub }}>
+                    0 is {BAND_NAMES[0].toLowerCase()}. Above {b} is {BAND_NAMES[3].toLowerCase()}.
+                  </Text>
+                </View>
+              );
+            })}
+          </Card>
+        </View>
+      ) : null}
+
+      <GroupLabel>Other views</GroupLabel>
       {ROWS.map((r) => {
         const cur = colors[r.key] ?? fallback(r.key);
         const draft = typing[r.key];

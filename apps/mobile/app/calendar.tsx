@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, Icon, NavLink, PrimaryButton, Row, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
-import { CALENDAR_COLORS_KEY, cleanColors } from '../lib/calendar-colors';
+import { CALENDAR_COLORS_KEY, CALENDAR_SCALE_KEY, bandOf, cleanColors, cleanScale, limitsFor } from '../lib/calendar-colors';
 import { anchorLabel, shiftAnchor } from '../lib/cashflow';
 import { formatSigned } from '../lib/format';
 import { usePersisted } from '../lib/persisted';
@@ -57,6 +57,8 @@ export default function SpendingCalendar() {
   const [notes, setNotes] = usePersisted<DayNotes>(settings, DAY_NOTES_KEY, {});
   const [stored] = usePersisted<unknown>(settings, CALENDAR_COLORS_KEY, {});
   const colors = cleanColors(stored);
+  const [storedScale] = usePersisted<unknown>(settings, CALENDAR_SCALE_KEY, null);
+  const scale = cleanScale(storedScale);
   const c = cur && currencies.includes(cur) ? cur : (currencies[0] ?? 'INR');
   const entries = store.entries();
   const totals = useMemo(() => dayTotals(store.entries(), c), [store, version, c]);
@@ -67,6 +69,11 @@ export default function SpendingCalendar() {
   const sum = monthSummary(totals, month, scope, today);
   const quiet = noSpendDays(totals, month, today, firstDay(entries, c));
   const fmt = (minor: number) => formatMoney(money(minor, c));
+  const useScale = scale.on && scope === 'out';
+  const [lowLim, highLim] = limitsFor(scale, c);
+  const lowMinor = Math.round(lowLim * 100);
+  const highMinor = Math.round(highLim * 100);
+  const start = firstDay(entries, c);
   const heat = colors[scope] ?? tone(p, scope === 'out' ? 'red' : scope === 'in' ? 'green' : 'blue').fg;
   const ring = colors.today ?? p.accent;
   const thisMonth = today.slice(0, 7);
@@ -106,13 +113,25 @@ export default function SpendingCalendar() {
       </ScrollView>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 }}>
-        <Pressable testID="calendar.prev" accessibilityLabel="Previous month" onPress={() => setMonth(shiftAnchor('month', month, -1))} hitSlop={12} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable
+          testID="calendar.prev"
+          accessibilityLabel="Previous month"
+          onPress={() => setMonth(shiftAnchor('month', month, -1))}
+          hitSlop={12}
+          style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' }}
+        >
           <Icon name="back" size={18} color={p.accent} />
         </Pressable>
         <Text testID="calendar.month" style={{ fontSize: 17, fontWeight: '600', color: p.text }}>
           {anchorLabel('month', month)}
         </Text>
-        <Pressable testID="calendar.next" accessibilityLabel="Next month" onPress={() => !atEnd && setMonth(shiftAnchor('month', month, 1))} hitSlop={12} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', opacity: atEnd ? 0.35 : 1 }}>
+        <Pressable
+          testID="calendar.next"
+          accessibilityLabel="Next month"
+          onPress={() => !atEnd && setMonth(shiftAnchor('month', month, 1))}
+          hitSlop={12}
+          style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', opacity: atEnd ? 0.35 : 1 }}
+        >
           <Icon name="chevron" size={18} color={p.accent} />
         </Pressable>
       </View>
@@ -151,6 +170,9 @@ export default function SpendingCalendar() {
               if (!day) return <View key={di} style={{ flex: 1, aspectRatio: 1 }} />;
               const amount = amountFor(totals.get(day), scope);
               const level = heatLevel(amount, typical);
+              const band = useScale && day <= today && (!start || day >= start) ? bandOf(amount, lowMinor, highMinor) : null;
+              const fill = band !== null ? scale.colors[band] : level ? `${heat}${ALPHA[level]}` : p.fill;
+              const strong = band !== null || level >= 3;
               const future = day > today;
               const isToday = day === today;
               const noted = !!notes[day];
@@ -166,30 +188,43 @@ export default function SpendingCalendar() {
                     borderRadius: 8,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: level ? `${heat}${ALPHA[level]}` : p.fill,
+                    backgroundColor: fill,
                     opacity: future ? 0.4 : 1,
                     borderWidth: isToday ? 2 : 0,
                     borderColor: ring,
                   }}
                 >
-                  <Text style={{ fontSize: 14, fontWeight: isToday ? '700' : '500', color: level >= 3 ? '#FFFFFF' : p.text }}>{Number(day.slice(8, 10))}</Text>
-                  {noted ? <View style={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: level >= 3 ? '#FFFFFF' : ring }} /> : null}
+                  <Text style={{ fontSize: 14, fontWeight: isToday ? '700' : '500', color: strong ? '#FFFFFF' : p.text }}>{Number(day.slice(8, 10))}</Text>
+                  {noted ? <View style={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: strong ? '#FFFFFF' : ring }} /> : null}
                 </Pressable>
               );
             })}
           </View>
         ))}
         <View style={{ marginTop: 6, gap: 6 }}>
-          <Text testID="calendar.typical" style={{ fontSize: 12, color: p.sub }}>
-            Compared with your typical {scope === 'in' ? 'income' : 'spending'} day: {typical ? fmt(typical) : 'not enough days yet'}
-          </Text>
+          {useScale ? (
+            <Text testID="calendar.limits" style={{ fontSize: 12, color: p.sub }}>
+              Your limits: up to {fmt(lowMinor)} low, up to {fmt(highMinor)} high
+            </Text>
+          ) : (
+            <Text testID="calendar.typical" style={{ fontSize: 12, color: p.sub }}>
+              Compared with your typical {scope === 'in' ? 'income' : 'spending'} day: {typical ? fmt(typical) : 'not enough days yet'}
+            </Text>
+          )}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {([1, 2, 3, 4] as const).map((l) => (
-              <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: `${heat}${ALPHA[l]}` }} />
-                <Text style={{ fontSize: 11, color: p.sub }}>{HEAT_LABELS[l]}</Text>
-              </View>
-            ))}
+            {useScale
+              ? ([0, 1, 2, 3] as const).map((b) => (
+                  <View key={b} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: scale.colors[b] }} />
+                    <Text style={{ fontSize: 11, color: p.sub }}>{b === 0 ? 'Nothing' : b === 1 ? `Up to ${lowLim}` : b === 2 ? `Up to ${highLim}` : `Over ${highLim}`}</Text>
+                  </View>
+                ))
+              : ([1, 2, 3, 4] as const).map((l) => (
+                  <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: `${heat}${ALPHA[l]}` }} />
+                    <Text style={{ fontSize: 11, color: p.sub }}>{HEAT_LABELS[l]}</Text>
+                  </View>
+                ))}
           </View>
         </View>
       </Card>
