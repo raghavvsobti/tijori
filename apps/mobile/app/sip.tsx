@@ -37,9 +37,7 @@ export default function SipSheet() {
     if (!(d >= 1 && d <= 28)) return setError('SIP date is a day from 1 to 28');
     if (!isDate(start)) return setError('Start date as YYYY-MM-DD');
     const sip: Sip = {
-      ...(ex?.isin ? { isin: ex.isin } : {}),
-      ...(ex?.units !== undefined ? { units: ex.units } : {}),
-      ...(ex?.source ? { source: ex.source } : {}),
+      ...ex,
       id: ex?.id ?? newId('sip'),
       name: name.trim(),
       currency,
@@ -87,7 +85,11 @@ export default function SipSheet() {
           <FormInput testID="sip.value" value={value} onChange={setValue} placeholder="From your app" keyboard="decimal-pad" />
         </FormRow>
       </Card>
-      {error ? <Text testID="sip.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>{error}</Text> : null}
+      {error ? (
+        <Text testID="sip.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>
+          {error}
+        </Text>
+      ) : null}
       {ex ? (
         <Pressable
           onPress={() => {
