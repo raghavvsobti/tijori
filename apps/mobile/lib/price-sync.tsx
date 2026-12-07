@@ -68,14 +68,14 @@ export function revalueMetals(list: readonly OtherAsset[], rates: MetalRates | n
   });
 }
 
-/** Fetches gold and silver rates once a day (force skips that), then revalues metal holdings. */
+/** Fetches gold, silver and currency rates at most every 30 minutes (force skips that), then revalues metal holdings. */
 export async function syncMetals(settings: Settings, currencies: readonly CurrencyCode[], force = false, fetcher: Fetcher = fetch as unknown as Fetcher): Promise<MetalRates | null> {
   const last = readJson<MetalRates | null>(settings, METAL_RATES_KEY, null);
   const now = nowLocal();
   const wanted = [...new Set<CurrencyCode>([...currencies, 'INR', 'AED'])];
   const missing = wanted.some((c) => c !== 'USD' && !last?.fx[c]);
   if (metalsRunning) return last;
-  if (!force && !missing && last && last.at.slice(0, 10) === now.slice(0, 10)) return last;
+  if (!force && !missing && last && minutesBetween(last.at, now) < 30) return last;
   metalsRunning = true;
   try {
     const rates = await fetchMetalRates(wanted, last, fetcher, now);
@@ -88,7 +88,7 @@ export async function syncMetals(settings: Settings, currencies: readonly Curren
   }
 }
 
-/** Once a day: on launch, and when the app comes back on a new day. */
+/** On launch and each time the app comes back. Each source keeps its own minimum gap. */
 export function PriceSync() {
   const { settings, onboarded, accounts } = useAppState();
   const currencies = [...new Set(accounts.map((a) => a.currency))].sort().join(',');

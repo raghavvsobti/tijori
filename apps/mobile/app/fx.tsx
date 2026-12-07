@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { CurrencyCode } from '@tijori/core';
 import { FormInput, FormRow, num } from '../components/form';
-import { Card, GroupLabel, NavLink, Segmented, SheetScreen } from '../components/ui';
+import { Card, GroupLabel, NavLink, PrimaryButton, Segmented, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { DEFAULT_FX, FX_KEY, liveRate, type FxConfig } from '../lib/fx';
 import { METAL_RATES_KEY, type MetalRates } from '../lib/metals';
@@ -23,6 +23,12 @@ export default function Fx() {
   const [base, setBase] = useState<CurrencyCode>(cfg.base);
   const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(cfg.rates).map(([k, v]) => [k, String(v)])));
   const others = held.filter((c) => c !== base);
+  const [busy, setBusy] = useState(false);
+  const refresh = async () => {
+    setBusy(true);
+    await syncMetals(settings, held, true);
+    setBusy(false);
+  };
   const close = () => (router.canGoBack() ? router.back() : router.replace('/settings'));
 
   useEffect(() => {
@@ -65,8 +71,10 @@ export default function Fx() {
         </>
       ) : null}
       <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>
-        Leave a rate empty to use the live rate, updated every day{live ? ` (last ${live.at.slice(0, 10)})` : ''}. Type your own rate, like what your bank gives you, to use that instead.
+        Leave a rate empty to use the live market rate{live ? `, last updated ${live.at.slice(0, 10)} ${live.at.slice(11, 16)}` : ''}. Tijori refreshes it when you open the app, at most every 30 minutes. Type your own rate, like what your
+        bank gives you, to use that instead.
       </Text>
+      <PrimaryButton testID="fx.refresh" label={busy ? 'Updating...' : 'Update rates now'} disabled={busy} onPress={() => void refresh()} />
     </SheetScreen>
   );
 }
