@@ -58,6 +58,7 @@ export default function Settings() {
   const { trackingOn, setTracking, catchup, catchupTotal, accounts, settings } = useAppState();
   const [lockOn, setLockOn] = usePersisted<boolean>(settings, APP_LOCK_KEY, true);
   const [lockable, setLockable] = useState(false);
+  const [simple, setSimple] = usePersisted<boolean>(settings, 'simpleMode', false);
   useEffect(() => {
     void canLock().then(setLockable);
   }, []);
@@ -101,6 +102,22 @@ export default function Settings() {
         <SettingRow testID="settings.upi" icon="bell" iconTone="purple" label="UPI apps" hint="Google Pay, PhonePe, Paytm" value={upiAccount(accounts) ? 'On' : 'Off'} onPress={() => router.push('/upi')} />
         <SettingRow testID="settings.connect" icon="link" iconTone="green" label="Investments" hint="Zerodha, Groww, CAS statement" onPress={() => router.push('/connect')} />
         <SettingRow testID="settings.bank-messages" icon="message" iconTone="orange" label="Bank messages" hint="FD names and messages you teach Tijori" onPress={() => router.push('/bank-messages')} />
+        <SettingRow testID="settings.notifications" icon="bell" iconTone="red" label="Notifications" hint="Which alerts, and quiet hours" onPress={() => router.push('/notifications')} />
+        <SettingRow testID="settings.backup" icon="backup" iconTone="green" label="Backup & export" hint="JSON backup, CSV export, restore" onPress={() => router.push('/backup')} />
+        <SettingRow
+          testID="settings.simple"
+          icon="home2"
+          iconTone="orange"
+          label="Simple mode"
+          hint="Big buttons for family. Balance, spends and Give & Take"
+          switchValue={simple}
+          onSwitch={(v) => {
+            setSimple(v);
+            if (v) router.replace('/simple');
+          }}
+        />
+        <SettingRow testID="settings.tax" icon="tax" iconTone="red" label="Tax" hint="India, NRI, new regime" onPress={() => router.push('/tax')} />
+        <SettingRow testID="settings.categories" icon="tag" iconTone="orange" label="Categories" hint="Names, budgets and auto-assign words" onPress={() => router.push('/categories')} />
         <SettingRow testID="settings.fx" icon="transfer" iconTone="blue" label="Conversion rates" hint="For one total net worth" onPress={() => router.push('/fx')} />
         <SettingRow testID="settings.banks" icon="bank" iconTone="teal" label="Banks & accounts" value={`${currencies}${banks ? ` · ${banks} bank${banks === 1 ? '' : 's'}` : ''}`} onPress={() => router.push('/banks')} last />
       </Card>

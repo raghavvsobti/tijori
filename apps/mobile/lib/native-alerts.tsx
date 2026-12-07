@@ -1,16 +1,26 @@
-import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Platform } from 'react-native';
+import type { Settings } from '@tijori/capture';
 import type { InjectResult } from './app-state';
 import { useAppState } from './app-state';
 import { alertFor, watchedSenders } from './alerts';
+import { nowLocal } from './clock';
+import { NOTIFY_SETTINGS_KEY, msToQuietChange, shouldAlert, withDefaults, type NotifySettings } from './notify-settings';
+import { readJson, usePersisted } from './persisted';
 import { canNotify, notify, requestNotifyPermission, setWatch } from '../modules/sms-reader';
 
+// Set by NativeAlertWatch, so alertIfAway can read the user's alert choices without a hook.
+let alertSettings: Settings | null = null;
+const notifyChoices = (): NotifySettings => withDefaults(alertSettings ? readJson<Partial<NotifySettings> | null>(alertSettings, NOTIFY_SETTINGS_KEY, null) : null);
+
 /** Alerts for every detected transaction the running app captures, foreground or background.
- *  (With the app closed, the native receivers alert on their own.) */
+ *  (With the app closed, the native receivers alert on their own.) Respects the Notifications
+ *  screen: nothing when that kind is off, and nothing in quiet hours (the payment still waits in Review). */
 export function alertIfAway(result: InjectResult): void {
   if (Platform.OS !== 'android') return;
-  if (result.notice) return notify(result.notice.title, result.notice.text);
-  if (!result.candidate) return;
+  const choices = notifyChoices();
+  if (result.notice) return shouldAlert('fdSip', choices, nowLocal()) ? notify(result.notice.title, result.notice.text) : undefined;
+  if (!result.candidate || !shouldAlert('detected', choices, nowLocal())) return;
   const { title, text } = alertFor(result.candidate);
   notify(title, text);
 }
@@ -19,6 +29,24 @@ export function alertIfAway(result: InjectResult): void {
  *  background receivers alert only for real accounts, and never while tracking is off. */
 export function NativeAlertWatch() {
   const { accounts, trackingOn, settings, onboarded } = useAppState();
+  alertSettings = settings;
+  const [stored] = usePersisted<Partial<NotifySettings> | null>(settings, NOTIFY_SETTINGS_KEY, null);
+  const choices = withDefaults(stored);
+  // Re-checks at each quiet-hours boundary and whenever the app comes back, so the background
+  // receivers go silent at night and speak up again in the morning.
+  const [tick, setTick] = useState(0);
+  const wait = msToQuietChange(choices, nowLocal());
+  useEffect(() => {
+    if (wait === null) return;
+    const t = setTimeout(() => setTick((n) => n + 1), wait + 1000);
+    return () => clearTimeout(t);
+  }, [wait, tick]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setTick((n) => n + 1));
+    return () => sub.remove();
+  }, []);
+  void tick;
+  const alertsNow = shouldAlert('detected', choices, nowLocal());
   // Android 13+ shows no alert without this permission. Ask once, right after setup.
   useEffect(() => {
     if (Platform.OS !== 'android' || !onboarded || canNotify() || settings.get('askedNotify') === '1') return;
@@ -27,7 +55,8 @@ export function NativeAlertWatch() {
   }, [onboarded, settings]);
   const key = watchedSenders(accounts).join('|');
   useEffect(() => {
-    if (Platform.OS === 'android') setWatch(key ? key.split('|') : [], trackingOn);
-  }, [key, trackingOn]);
+    // The native flag only gates background alerts; messages are still queued and read either way.
+    if (Platform.OS === 'android') setWatch(key ? key.split('|') : [], trackingOn && alertsNow);
+  }, [key, trackingOn, alertsNow]);
   return null;
 }
