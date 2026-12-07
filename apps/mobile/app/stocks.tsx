@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
-import { Card, CircleButton, Empty, NavLink, PrimaryButton, Row, Segmented, SheetScreen } from '../components/ui';
+import { Card, CircleButton, Empty, NavLink, PrimaryButton, Segmented, SheetScreen } from '../components/ui';
+import { HoldingsView } from '../components/holdings';
+import { stockRow } from '../lib/portfolio';
 import { useAppState } from '../lib/app-state';
-import { MARKET_CURRENCY, STOCKS_KEY, stockValue, type Market, type Stock } from '../lib/investments';
+import { MARKET_CURRENCY, STOCKS_KEY, type Market, type Stock } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
 import { PRICE_STATUS_KEY, syncPrices, type PriceStatus } from '../lib/price-sync';
 import { whenLabel } from '../lib/present';
@@ -25,14 +27,11 @@ export default function Stocks() {
   const list = stocks.filter((s) => s.market === market);
   const c = MARKET_CURRENCY[market];
   const fmt = (minor: number) => formatMoney(money(minor, c));
-  const value = list.reduce((s, x) => s + stockValue(x).value.minor, 0);
-  const invested = list.reduce((s, x) => s + x.investedMinor, 0);
-  const gain = value - invested;
   const close = () => (router.canGoBack() ? router.back() : router.replace('/invest'));
 
   return (
     <SheetScreen testID="stocks.screen" title="Stocks" left={<NavLink label="Close" onPress={close} />} right={<CircleButton testID="stocks.add" icon="plus" label="Add stock" onPress={() => router.push({ pathname: '/stock', params: { market } })} />}>
-      <Segmented<Market> options={MARKETS.map((m) => ({ key: m, label: `${m} · ${MARKET_CURRENCY[m]}` }))} value={market} onChange={setMarket} />
+      {held.length > 1 ? <Segmented<Market> options={held.map((m) => ({ key: m, label: `${m} · ${MARKET_CURRENCY[m]}` }))} value={market} onChange={setMarket} /> : null}
       {list.length === 0 ? (
         <Card>
           <Empty title={`No ${market} stocks yet`} body="Add shares with what you paid. Update the price whenever you like." />
@@ -42,41 +41,13 @@ export default function Stocks() {
         </Card>
       ) : (
         <>
-          <Card style={{ padding: 16, gap: 4 }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Value · {c}</Text>
-            <Text style={{ fontSize: 30, fontWeight: '700', letterSpacing: -0.5, color: p.text }}>{fmt(value)}</Text>
-            <Text style={{ fontSize: 15, fontWeight: '600', color: gain >= 0 ? p.pos : p.neg }}>
-              {gain >= 0 ? '+' : '−'}
-              {fmt(Math.abs(gain))} · {invested ? ((Math.abs(gain) / invested) * 100).toFixed(1) : '0.0'}%
-            </Text>
-            <Text style={{ fontSize: 13, color: p.sub }}>{fmt(invested)} invested</Text>
-          </Card>
-          <Card>
-            {list.map((s, i) => {
-              const v = stockValue(s);
-              return (
-                <Row
-                  key={s.id}
-                  testID={`stocks.row.${s.symbol}`}
-                  icon="insights"
-                  iconTone={v.gain.minor >= 0 ? 'green' : 'red'}
-                  title={s.symbol}
-                  meta={`${s.units} shares · ${fmt(s.priceMinor)} each${s.priceAt ? '' : ' · typed'}`}
-                  trailing={
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>{fmt(v.value.minor)}</Text>
-                      <Text style={{ fontSize: 12, fontWeight: '600', color: v.gain.minor >= 0 ? p.pos : p.neg }}>
-                        {v.gain.minor >= 0 ? '+' : '−'}
-                        {Math.abs(v.gainPct).toFixed(1)}%
-                      </Text>
-                    </View>
-                  }
-                  onPress={() => router.push({ pathname: '/stock', params: { id: s.id } })}
-                  last={i === list.length - 1}
-                />
-              );
-            })}
-          </Card>
+          <HoldingsView
+            testID="stocks"
+            rows={list.map(stockRow)}
+            currency={c}
+            sub={(r) => `${r.units} shares · Avg ${fmt(r.avgMinor)} · LTP ${fmt(r.ltpMinor)}`}
+            onRow={(r) => router.push({ pathname: '/holding', params: { kind: 'stock', id: r.id } })}
+          />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 4, gap: 12 }}>
             <Text testID="stocks.status" style={{ flex: 1, fontSize: 13, lineHeight: 18, color: p.sub }}>
               {busy
@@ -85,7 +56,7 @@ export default function Stocks() {
                   ? `Prices from Yahoo Finance, updated ${whenLabel(status.at, new Date())}. NSE prices run about 15 minutes late.`
                   : status
                     ? 'Could not reach the price service. Showing the last prices.'
-                    : 'Prices update once a day when you open Tijori.'}
+                    : 'Prices update when you open Tijori, every 15 minutes at most.'}
             </Text>
             <Pressable
               testID="stocks.refresh"

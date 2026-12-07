@@ -1,3 +1,4 @@
+import { withoutLock } from './lock-hold';
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -20,25 +21,31 @@ function keep(uri: string, name: string): Attachment {
 }
 
 export async function pickPhotos(): Promise<Attachment[]> {
-  if (Platform.OS === 'web') return [];
-  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 0.7 });
-  if (r.canceled) return [];
-  return r.assets.map((a, i) => keep(a.uri, a.fileName ?? `photo-${i + 1}.jpg`));
+  return withoutLock(async () => {
+    if (Platform.OS === 'web') return [];
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 0.7 });
+    if (r.canceled) return [];
+    return r.assets.map((a, i) => keep(a.uri, a.fileName ?? `photo-${i + 1}.jpg`));
+  });
 }
 
 export async function pickDocument(): Promise<Attachment | null> {
-  if (Platform.OS === 'web') return null;
-  const picked = await File.pickFileAsync();
-  const f = Array.isArray(picked) ? picked[0] : picked;
-  if (!f || (f as { canceled?: boolean }).canceled) return null;
-  const file = (f as { result?: File }).result ?? (f as File);
-  return keep(file.uri, file.name ?? 'document');
+  return withoutLock(async () => {
+    if (Platform.OS === 'web') return null;
+    const picked = await File.pickFileAsync();
+    const f = Array.isArray(picked) ? picked[0] : picked;
+    if (!f || (f as { canceled?: boolean }).canceled) return null;
+    const file = (f as { result?: File }).result ?? (f as File);
+    return keep(file.uri, file.name ?? 'document');
+  });
 }
 
 /** Opens a photo or document in another app (PDF viewer, gallery) through the share sheet. */
 export async function openAttachment(a: Attachment): Promise<void> {
-  if (Platform.OS === 'web') return;
-  await Sharing.shareAsync(a.uri, { dialogTitle: a.name });
+  return withoutLock(async () => {
+    if (Platform.OS === 'web') return;
+    await Sharing.shareAsync(a.uri, { dialogTitle: a.name });
+  });
 }
 
 export function removeAttachment(a: Attachment): void {
@@ -52,15 +59,17 @@ export function removeAttachment(a: Attachment): void {
 
 /** One bill photo, from the camera or the gallery, copied into Tijori's folder. Null if cancelled. */
 export async function takeBillPhoto(from: 'camera' | 'gallery'): Promise<Attachment | null> {
-  if (Platform.OS === 'web') return null;
-  if (from === 'camera') {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) throw new Error('Camera access is off. Turn it on for Tijori in Android settings.');
-  }
-  const opts = { mediaTypes: ['images'] as ImagePicker.MediaType[], quality: 0.8 };
-  const r = from === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-  if (r.canceled || !r.assets[0]) return null;
-  return keep(r.assets[0].uri, r.assets[0].fileName ?? 'bill.jpg');
+  return withoutLock(async () => {
+    if (Platform.OS === 'web') return null;
+    if (from === 'camera') {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) throw new Error('Camera access is off. Turn it on for Tijori in Android settings.');
+    }
+    const opts = { mediaTypes: ['images'] as ImagePicker.MediaType[], quality: 0.8 };
+    const r = from === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    if (r.canceled || !r.assets[0]) return null;
+    return keep(r.assets[0].uri, r.assets[0].fileName ?? 'bill.jpg');
+  });
 }
 
 /** Bill photos by entry id. */

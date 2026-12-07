@@ -38,6 +38,11 @@ export interface Sip {
   isin?: string;
   units?: number;
   source?: HoldingSource;
+  /** AMFI scheme code, NAV and its date, and the NAV before it (for the day's change). */
+  schemeCode?: string;
+  nav?: number;
+  navDate?: string;
+  prevNav?: number;
 }
 
 /** Where a holding came from. Manual ones the user typed; the rest each sync replaces. */
@@ -57,6 +62,8 @@ export interface Stock {
   /** When priceMinor was last fetched (local YYYY-MM-DDTHH:mm); absent for a typed price. */
   priceAt?: string;
   isin?: string;
+  /** Yesterday's close in minor units, for the day's change. */
+  prevCloseMinor?: number;
   /** Company name, when it came from a statement or a broker. */
   name?: string;
   source?: HoldingSource;

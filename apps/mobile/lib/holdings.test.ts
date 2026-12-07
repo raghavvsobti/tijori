@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Sip, Stock } from './investments';
-import { mergeFunds, mergeStocks, parseAmfi, parseCas, revalueFunds, symbolFromSearch, unitsPriceValue } from './holdings';
+import { applyNavs, parseAmfiFull, parseMfapi, mergeFunds, mergeStocks, parseAmfi, parseCas, revalueFunds, symbolFromSearch, unitsPriceValue } from './holdings';
 
 const CDSL = `
 CONSOLIDATED ACCOUNT STATEMENT
@@ -78,5 +78,24 @@ describe('merge', () => {
     const r = mergeFunds([sip], [{ kind: 'fund', isin: 'INF846K01DP8', name: 'Axis Bluechip', units: 100, valueMinor: 620_000, investedMinor: 500_000 }], 'cas', '2026-12-06');
     expect(r).toEqual([{ id: 'f1', name: 'My Axis', currency: 'INR', monthlyMinor: 500_000, day: 5, startOn: '2025-01-05', investedMinor: 500_000, valueMinor: 620_000, isin: 'INF846K01DP8', units: 100, source: 'cas' }]);
     expect(revalueFunds(r, new Map([['INF846K01DP8', 65]]))[0]!.valueMinor).toBe(650_000);
+  });
+});
+
+describe('NAV', () => {
+  const sip: Sip = { id: 'f', name: 'Axis', currency: 'INR', monthlyMinor: 0, day: 1, startOn: '2026-01-01', investedMinor: 1, isin: 'INF846K01DP8', units: 10 };
+  it('keeps the old NAV as previous when the date moves', () => {
+    const d1 = applyNavs([sip], parseAmfiFull('120465;INF846K01DP8;-;Axis;60;04-Dec-2026'));
+    expect(d1[0]).toMatchObject({ schemeCode: '120465', nav: 60, navDate: '04-Dec-2026', valueMinor: 60_000 });
+    expect(d1[0]!.prevNav).toBeUndefined();
+    const same = applyNavs(d1, parseAmfiFull('120465;INF846K01DP8;-;Axis;60;04-Dec-2026'));
+    expect(same[0]!.prevNav).toBeUndefined();
+    const d2 = applyNavs(d1, parseAmfiFull('120465;INF846K01DP8;-;Axis;61.5;05-Dec-2026'));
+    expect(d2[0]).toMatchObject({ nav: 61.5, prevNav: 60, valueMinor: 61_500 });
+  });
+  it('reads mfapi history oldest first', () => {
+    expect(parseMfapi({ data: [{ date: '05-12-2026', nav: '61.5' }, { date: '04-12-2026', nav: '60' }, { date: 'x', nav: '1' }] })).toEqual([
+      ['2026-12-04', 60],
+      ['2026-12-05', 61.5],
+    ]);
   });
 });
