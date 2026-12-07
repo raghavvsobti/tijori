@@ -110,7 +110,7 @@ export async function importCas(settings: Settings, list: readonly ImportedHoldi
 /** Daily: today's NAV from AMFI for every fund with units. */
 export async function syncNav(settings: Settings, force = false, get: HttpFetch = http): Promise<SyncResult | null> {
   const sips = readJson<Sip[]>(settings, SIPS_KEY, []);
-  if (!sips.some((s) => s.isin)) return null;
+  if (!sips.some((s) => s.isin || s.units)) return null;
   const last = readJson<SyncStatus>(settings, SYNC_STATUS_KEY, {}).nav;
   const now = nowLocal();
   if (!force && last && !last.error && (new Date(`${now}:00`).getTime() - new Date(`${last.at}:00`).getTime()) / 60_000 < 180) return last;

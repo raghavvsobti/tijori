@@ -46,10 +46,71 @@ const clean = (s: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+const AMOUNT = String.raw`-?\d[\d,]*\.\d+`;
+// Folio or demat client id, the scheme name (may be empty), invested, units, NAV date (SoA only),
+// NAV, market value. Gain sits on the lines around it.
+const SUMMARY_ROW = new RegExp(String.raw`^([A-Z0-9][A-Z0-9/-]{4,})\s+(.*?)\s*(${AMOUNT})\s+(${AMOUNT})\s+(?:(\d{2}-[A-Za-z]{3}-\d{4})\s+)?(${AMOUNT})\s+(${AMOUNT})$`);
+const ONLY_NUMBERS = /^[\s\d,.()+%-]*$/;
+const HEADER = /\(INR\)|Scheme Details|Folio No|Client Id|NAV Date|Invested Value|Balance|Market Value|Gain\/Loss|Holdings|Total\b/i;
+
+/** Drops the AMC prefix demat lines carry ("NIPPON INDIA MF-...") and tidies spaces and dashes. */
+function tidyScheme(name: string): string {
+  return name
+    .replace(/^[A-Z ]+ MF\s*-\s*/i, '')
+    .replace(/\s+-\s*|\s*-\s+/g, ' - ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*-\s*$/, '')
+    .trim();
+}
+
+/** MF Central's "Consolidated Account Summary": one row per folio (SoA) or demat line, with no ISINs.
+ *  Long scheme names wrap onto the line above and below the numbers. */
+export function parseCasSummary(text: string): ImportedHolding[] {
+  const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trim());
+  const textOf = (l: string | undefined) => {
+    if (!l || ONLY_NUMBERS.test(l) || HEADER.test(l)) return '';
+    return l.replace(/\s+\(?[+-]?[\d,]+\.\d+%?\)?$/, '').trim();
+  };
+  const out = new Map<string, ImportedHolding>();
+  lines.forEach((line, i) => {
+    const m = SUMMARY_ROW.exec(line.replace(/\s+/g, ' '));
+    if (!m) return;
+    const [, , inline, invested, units, , nav, value] = m;
+    const u = toNum(units!);
+    const v = toNum(value!);
+    if (!(u > 0) || !(v > 0)) return;
+    const name = tidyScheme([textOf(lines[i - 1]), inline!.trim(), textOf(lines[i + 1])].filter(Boolean).join(' '));
+    if (!name) return;
+    const navNum = toNum(nav!);
+    const inv = toNum(invested!);
+    // the same scheme in two demat accounts adds up into one holding
+    const key = name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const prev = out.get(key);
+    const units2 = (prev?.units ?? 0) + u;
+    const value2 = (prev?.valueMinor ?? 0) + paise(v);
+    const inv2 = (prev?.investedMinor ?? 0) + (inv > 0 ? paise(inv) : 0);
+    out.set(key, {
+      kind: 'fund',
+      name: prev?.name ?? name,
+      units: Number(units2.toFixed(4)),
+      valueMinor: value2,
+      priceMinor: navNum > 0 ? paise(navNum) : Math.round(value2 / units2),
+      ...(inv2 > 0 ? { investedMinor: inv2 } : {}),
+    });
+  });
+  return [...out.values()];
+}
+
 /** Reads holdings out of a Consolidated Account Statement's text (CDSL, NSDL or MF Central).
  *  Every ISIN starts a holding; its numbers give units, price and value. Lines it cannot make
  *  sense of are skipped, and the same ISIN in two demat accounts adds up. */
 export function parseCas(text: string): ImportedHolding[] {
+  if (/Consolidated Account Summary/i.test(text) || !ISIN.test(text)) {
+    ISIN.lastIndex = 0;
+    const summary = parseCasSummary(text);
+    if (summary.length) return summary;
+  }
+  ISIN.lastIndex = 0;
   const flat = text.replace(/\r/g, '');
   const hits = [...flat.matchAll(ISIN)];
   const out = new Map<string, ImportedHolding>();
@@ -98,6 +159,7 @@ export function parseCas(text: string): ImportedHolding[] {
 
 export interface AmfiNav {
   code: string;
+  name?: string;
   nav: number;
   /** As AMFI writes it: 05-Dec-2026. */
   date: string;
@@ -111,7 +173,7 @@ export function parseAmfiFull(text: string): Map<string, AmfiNav> {
     if (parts.length < 6) continue;
     const nav = Number(parts[4]);
     if (!(nav > 0)) continue;
-    const row = { code: parts[0]!.trim(), nav, date: parts[5]!.trim() };
+    const row = { code: parts[0]!.trim(), name: parts[3]!.trim(), nav, date: parts[5]!.trim() };
     for (const isin of [parts[1], parts[2]]) if (isin && /^INF[0-9A-Z]{9}$/.test(isin.trim())) navs.set(isin.trim(), row);
   }
   return navs;
@@ -125,7 +187,10 @@ export function parseAmfi(text: string): Map<string, number> {
 /** Today's NAV on every fund with an ISIN. When the NAV date moves on, the old NAV becomes the
  *  previous one, which gives the day's change. */
 export function applyNavs(list: readonly Sip[], navs: Map<string, AmfiNav>): Sip[] {
-  return list.map((s) => {
+  return list.map((f) => {
+    // a fund imported by name gets its ISIN the first time its name matches AMFI's list
+    const found = !f.isin && f.units ? matchScheme(f.name, navs) : null;
+    const s = found ? { ...f, isin: found.isin } : f;
     const n = s.isin ? navs.get(s.isin) : undefined;
     if (!n) return s;
     const moved = s.navDate !== undefined && s.navDate !== n.date && s.nav !== undefined;
@@ -138,6 +203,35 @@ export function applyNavs(list: readonly Sip[], navs: Map<string, AmfiNav>): Sip
       ...(s.units ? { valueMinor: Math.round(n.nav * s.units * 100) } : {}),
     };
   });
+}
+
+const STOP = new Set(['fund', 'plan', 'option', 'the', 'of', 'mf', 'mutual', 'scheme', 'india', 'ltd', 'limited', 'and', '&']);
+const words = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w && !STOP.has(w));
+
+/** Finds the AMFI scheme for a fund known only by name (MF Central summary, demat lines). The plan
+ *  (direct or regular) and the option (growth or IDCW) must agree; then the closest word match wins. */
+export function matchScheme(name: string, navs: Map<string, AmfiNav>): { isin: string; nav: AmfiNav } | null {
+  const want = new Set(words(name));
+  const direct = want.has('direct');
+  const growth = !/idcw|dividend|payout|reinvest/i.test(name);
+  let best: { isin: string; nav: AmfiNav; score: number } | null = null;
+  for (const [isin, nav] of navs) {
+    if (!nav.name) continue;
+    const lower = nav.name.toLowerCase();
+    if (lower.includes('direct') !== direct) continue;
+    if (/idcw|dividend|payout|reinvest|bonus/.test(lower) === growth) continue;
+    const have = new Set(words(nav.name));
+    let both = 0;
+    for (const w of want) if (have.has(w)) both++;
+    const score = both / (want.size + have.size - both);
+    if (!best || score > best.score) best = { isin, nav, score };
+  }
+  return best && best.score >= 0.6 ? { isin: best.isin, nav: best.nav } : null;
 }
 
 export const mfapiUrl = (code: string) => `https://api.mfapi.in/mf/${encodeURIComponent(code)}`;
