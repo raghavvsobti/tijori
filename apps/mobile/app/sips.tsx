@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, CircleButton, Empty, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
 import { HoldingsView } from '../components/holdings';
-import { foldRows, fundRow, type HoldingRow } from '../lib/portfolio';
+import { foldRows, fundGroups, fundRow, type HoldingRow } from '../lib/portfolio';
 import { fundKey } from '../lib/holdings';
 import { useAppState } from '../lib/app-state';
 import { SIPS_KEY, nextSipDate, type Sip } from '../lib/investments';
@@ -39,6 +39,7 @@ export default function Sips() {
           const monthly = list.reduce((s, x) => s + x.monthlyMinor, 0);
           const next = list.filter((x) => x.monthlyMinor > 0).map((x) => nextSipDate(x, today)).sort()[0];
           const byId = new Map(list.map((x) => [x.id, x]));
+          const groups = fundGroups(list, fundKey);
           const ord = (d: number) => `${d}${['th', 'st', 'nd', 'rd'][d % 10 > 3 || [11, 12, 13].includes(d) ? 0 : d % 10]}`;
           return (
             <View key={c} style={{ gap: 10 }}>
@@ -48,7 +49,7 @@ export default function Sips() {
                 title="Holdings"
                 rows={foldRows(
                   list.map((f): HoldingRow => ({ ...fundRow(f), tags: [...(f.monthlyMinor > 0 ? ['SIP'] : []), ...(f.source && f.source !== 'manual' ? [SOURCE_TAG[f.source]] : [])] })),
-                  (r) => fundKey(r.name),
+                  (r) => groups.get(r.id) ?? r.id,
                 )}
                 currency={c}
                 sub={(r) => {

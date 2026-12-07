@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Sip, Stock } from './investments';
-import { foldRows, fundRow, seriesChange, stockRow, summarize, viewRows } from './portfolio';
+import { foldRows, fundGroups, fundRow, seriesChange, stockRow, summarize, viewRows } from './portfolio';
 
 const infy: Stock = { id: 'a', symbol: 'INFY.NS', market: 'India', units: 10, investedMinor: 1_500_000, priceMinor: 180_000, prevCloseMinor: 175_000, source: 'zerodha', name: 'Infosys' };
 const tcs: Stock = { id: 'b', symbol: 'TCS', market: 'India', units: 2, investedMinor: 900_000, priceMinor: 400_000 };
@@ -42,5 +42,22 @@ describe('foldRows', () => {
     const [r] = foldRows([a, b], () => 'pp');
     expect(r).toMatchObject({ name: 'Parag Parikh Flexi Cap', units: 2000, current: 12_300_000, invested: 10_000_000, returns: 2_300_000, ids: ['a', 'b'], tags: ['Zerodha', 'CAS'], day: 300_000 });
     expect(r!.returnsPct).toBeCloseTo(23, 6);
+  });
+});
+
+describe('fundGroups', () => {
+  it('joins by ISIN or by name, transitively', () => {
+    const g = fundGroups(
+      [
+        { id: 'soa', name: 'Nippon India Nifty Next 50 Junior BeES FoF Direct Growth', isin: 'INF204KB1882' },
+        { id: 'demat', name: 'NIPPON INDIA JUNIOR BEES FOF DIRECT GROWTH', isin: 'INF204KB1882' },
+        { id: 'z', name: 'Nippon India Junior BeES FoF - Direct' },
+        { id: 'other', name: 'HDFC Mid Cap' },
+      ],
+      (n) => n.toLowerCase().replace(/[^a-z]/g, '').replace(/direct|growth|nifty|next|50/g, ''),
+    );
+    expect(g.get('soa')).toBe(g.get('demat'));
+    expect(g.get('z')).toBe(g.get('soa'));
+    expect(g.get('other')).not.toBe(g.get('soa'));
   });
 });

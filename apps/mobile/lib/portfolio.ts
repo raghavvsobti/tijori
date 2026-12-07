@@ -152,3 +152,30 @@ export function foldRows(rows: readonly HoldingRow[], keyOf: (r: HoldingRow) => 
   }
   return [...out.values()];
 }
+
+/** Groups funds that are one scheme: the same ISIN, or the same name once plan and option words
+ *  go (see fundKey). Returns a group key per fund id. A fund linked to another by either rule joins its group. */
+export function fundGroups(list: readonly { id: string; isin?: string; name: string }[], nameKey: (name: string) => string): Map<string, string> {
+  const parent = new Map<string, string>();
+  const find = (x: string): string => {
+    const p = parent.get(x) ?? x;
+    if (p === x) return x;
+    const r = find(p);
+    parent.set(x, r);
+    return r;
+  };
+  const join = (a: string, b: string) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(rb, ra);
+  };
+  const firstBy = new Map<string, string>();
+  for (const f of list) {
+    for (const k of [f.isin ? `isin:${f.isin}` : '', `name:${nameKey(f.name)}`].filter(Boolean)) {
+      const seen = firstBy.get(k);
+      if (seen) join(seen, f.id);
+      else firstBy.set(k, f.id);
+    }
+  }
+  return new Map(list.map((f) => [f.id, find(f.id)]));
+}
