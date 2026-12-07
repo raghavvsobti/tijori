@@ -6,7 +6,7 @@ import { FormInput, FormRow, FormSwitch, isDate, num } from '../components/form'
 import { Card, GroupLabel, NavLink, Segmented, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { newId } from '../lib/ids';
-import { DEPOSITS_KEY, depositMaturity, type Deposit } from '../lib/investments';
+import { DEPOSITS_KEY, depositMaturity, splitMonths, type Deposit } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
@@ -29,33 +29,70 @@ export default function DepositSheet() {
   const [amount, setAmount] = useState(src ? String(src.amountMinor / 100) : '');
   const [rate, setRate] = useState(src ? String(src.ratePct) : '');
   const [start, setStart] = useState(src?.startOn ?? todayIso());
-  const [months, setMonths] = useState(src ? String(src.termMonths) : '12');
+  const split = splitMonths(src ? src.termMonths : 12);
+  const [years, setYears] = useState(src ? String(split.years) : '1');
+  const [months, setMonths] = useState(src ? String(split.months) : '0');
+  const [days, setDays] = useState(src?.termDays ? String(src.termDays) : '0');
   const [autoRenew, setAutoRenew] = useState(src?.autoRenew ?? false);
   const [remind, setRemind] = useState(src ? String(src.remindDays) : '7');
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/deposits'));
 
+  const termMonths = Math.max(0, Math.round(num(years))) * 12 + Math.max(0, Math.round(num(months)));
+  const termDays = kind === 'FD' ? Math.max(0, Math.round(num(days))) : 0;
   const draft: Deposit | null =
-    num(amount) > 0 && num(rate) >= 0 && num(months) > 0 && isDate(start)
-      ? { id: ex?.id ?? 'draft', bank, kind, type, currency, amountMinor: Math.round(num(amount) * 100), ratePct: num(rate), startOn: start, termMonths: Math.round(num(months)), autoRenew, remindDays: Math.max(0, Math.round(num(remind) || 0)) }
+    num(amount) > 0 && num(rate) >= 0 && (termMonths > 0 || termDays > 0) && isDate(start)
+      ? {
+          id: ex?.id ?? 'draft',
+          bank,
+          kind,
+          type,
+          currency,
+          amountMinor: Math.round(num(amount) * 100),
+          ratePct: num(rate),
+          startOn: start,
+          termMonths,
+          ...(termDays ? { termDays } : {}),
+          autoRenew,
+          remindDays: Math.max(0, Math.round(num(remind) || 0)),
+        }
       : null;
   const m = draft ? depositMaturity(draft) : null;
   const fmt = (minor: number) => formatMoney(money(minor, currency));
 
   const save = () => {
     if (!bank.trim()) return setError('Add the bank name');
-    if (!draft) return setError('Fill amount, rate, start date (YYYY-MM-DD) and months');
+    if (!draft) return setError('Fill amount, rate, start date (YYYY-MM-DD) and the term');
     // editing keeps fields the form does not show (like the bank's FD number); a copy starts clean
-    const d: Deposit = { ...(ex ?? {}), ...draft, id: ex?.id ?? newId('dep'), bank: bank.trim() };
+    const kept: Partial<Deposit> = { ...ex };
+    delete kept.termDays;
+    const d: Deposit = { ...kept, ...draft, id: ex?.id ?? newId('dep'), bank: bank.trim() };
     setDeposits(ex ? deposits.map((x) => (x.id === ex.id ? d : x)) : [...deposits, d]);
     close();
   };
 
   return (
     <SheetScreen testID="deposit.screen" title={ex ? 'Edit deposit' : src ? 'Copy of deposit' : 'New deposit'} left={<NavLink label="Cancel" onPress={close} />} right={<NavLink testID="deposit.save" label="Save" bold onPress={save} />}>
-      <Segmented<'FD' | 'RD'> options={[{ key: 'FD', label: 'Fixed (FD)' }, { key: 'RD', label: 'Recurring (RD)' }]} value={kind} onChange={setKind} />
+      <Segmented<'FD' | 'RD'>
+        options={[
+          { key: 'FD', label: 'Fixed (FD)' },
+          { key: 'RD', label: 'Recurring (RD)' },
+        ]}
+        value={kind}
+        onChange={setKind}
+      />
       <Segmented<CurrencyCode> options={currencies.map((c) => ({ key: c, label: c }))} value={currency} onChange={setCurrency} />
-      {currency === 'INR' ? <Segmented<DepositType> options={[{ key: 'NRE', label: 'NRE' }, { key: 'NRO', label: 'NRO' }, { key: 'Local', label: 'Resident' }]} value={type} onChange={setType} /> : null}
+      {currency === 'INR' ? (
+        <Segmented<DepositType>
+          options={[
+            { key: 'NRE', label: 'NRE' },
+            { key: 'NRO', label: 'NRO' },
+            { key: 'Local', label: 'Resident' },
+          ]}
+          value={type}
+          onChange={setType}
+        />
+      ) : null}
 
       <Card>
         <FormRow label="Bank">
@@ -70,8 +107,17 @@ export default function DepositSheet() {
         <FormRow label="Started on">
           <FormInput testID="deposit.start" value={start} onChange={setStart} placeholder="YYYY-MM-DD" keyboard="numbers-and-punctuation" />
         </FormRow>
-        <FormRow label="Term in months" last>
-          <FormInput testID="deposit.months" value={months} onChange={setMonths} placeholder="12" keyboard="number-pad" />
+        <FormRow label="Term" last>
+          <View style={{ flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            {[{ id: 'years', value: years, set: setYears, label: 'Years' }, { id: 'months', value: months, set: setMonths, label: 'Months' }, ...(kind === 'FD' ? [{ id: 'days', value: days, set: setDays, label: 'Days' }] : [])].map(
+              ({ id, value, set, label }) => (
+                <View key={id} style={{ flex: 1, minWidth: 0 }}>
+                  <FormInput testID={`deposit.${id}`} value={value} onChange={set} placeholder="0" keyboard="number-pad" />
+                  <Text style={{ fontSize: 11, color: p.sub, textAlign: 'right' }}>{label}</Text>
+                </View>
+              ),
+            )}
+          </View>
         </FormRow>
       </Card>
 
@@ -106,7 +152,11 @@ export default function DepositSheet() {
           </Card>
         </>
       ) : null}
-      {error ? <Text testID="deposit.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>{error}</Text> : null}
+      {error ? (
+        <Text testID="deposit.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>
+          {error}
+        </Text>
+      ) : null}
       {src && !ex ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>A copy of {src.bank}. Change what differs, then Save. The original stays as it is.</Text> : null}
       {ex ? (
         <Pressable

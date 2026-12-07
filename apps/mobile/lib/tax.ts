@@ -1,5 +1,5 @@
-import { NEW_REGIME, TDS_PCT, addMonths, daysBetween, incomeTax, taxZone, type Account, type Category, type DepositType, type Entry, type IsoDate, type TaxZone } from '@tijori/core';
-import type { Deposit } from './investments';
+import { NEW_REGIME, TDS_PCT, daysBetween, incomeTax, taxZone, type Account, type Category, type DepositType, type Entry, type IsoDate, type TaxZone } from '@tijori/core';
+import { depositEnd, termYears, type Deposit } from './investments';
 
 /*
  * India tax for an NRI, new regime. Verified with web search on 2026-12-07:
@@ -115,11 +115,11 @@ export const hasSlabs = (fy: string): boolean => !!NEW_REGIME[fy] || !!(SLABS_OF
 
 /** Years from the start: scaled so that at maturity the interest matches depositMaturity exactly. */
 function yearsAt(d: Deposit, date: IsoDate): number {
-  const maturesOn = addMonths(d.startOn, d.termMonths);
+  const maturesOn = depositEnd(d);
   const termDays = Math.max(1, daysBetween(d.startOn, maturesOn));
   const days = daysBetween(d.startOn, date);
-  if (days <= termDays) return (days / termDays) * (d.termMonths / 12);
-  return d.termMonths / 12 + (days - termDays) / 365;
+  if (days <= termDays) return (days / termDays) * termYears(d);
+  return termYears(d) + (days - termDays) / 365;
 }
 
 /** Interest earned from the start up to (not including) `date`, in minor units. Quarterly compounding,
@@ -127,7 +127,7 @@ function yearsAt(d: Deposit, date: IsoDate): number {
  *  the same rate, a fair guess for a renewal). */
 export function accruedInterest(d: Deposit, date: IsoDate): number {
   if (date <= d.startOn) return 0;
-  const term = d.termMonths / 12;
+  const term = termYears(d);
   const t = d.autoRenew ? yearsAt(d, date) : Math.min(term, yearsAt(d, date));
   const q = 1 + d.ratePct / 400;
   if (d.kind === 'FD') return Math.round(d.amountMinor * (q ** (4 * t) - 1));
@@ -268,8 +268,7 @@ export function taxYear(input: GatherInput): TaxYear {
     src('savings', 'Savings interest', savingsInterest, savingsTdsEst, savTaxable.length ? `${plural(savTaxable.length, 'credit')} · NRO savings, taxable` : 'No interest credits found'),
     { id: 'nreFd', label: 'NRE FD interest', amount: nreInterest, taxable: false, tds: 0, tdsEstimate: 0, tdsTyped: false, note: 'Tax-free for NRIs · not counted' },
   ];
-  if (other > 0 || (y.otherTdsMinor ?? 0) > 0)
-    sources.push({ id: 'other', label: 'Other taxable income', amount: other, taxable: true, tds: y.otherTdsMinor ?? 0, tdsEstimate: 0, tdsTyped: true, note: 'Added by you' });
+  if (other > 0 || (y.otherTdsMinor ?? 0) > 0) sources.push({ id: 'other', label: 'Other taxable income', amount: other, taxable: true, tds: y.otherTdsMinor ?? 0, tdsEstimate: 0, tdsTyped: true, note: 'Added by you' });
 
   const taxable = sources.filter((s) => s.taxable).reduce((s, x) => s + x.amount, 0);
   const t = nriTax(taxable, fy);

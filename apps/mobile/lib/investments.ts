@@ -15,6 +15,8 @@ export interface Deposit {
   ratePct: number;
   startOn: IsoDate;
   termMonths: number;
+  /** Extra days on top of the months (FD only), for terms like 1 year 5 months 10 days. */
+  termDays?: number;
   autoRenew: boolean;
   /** Days before maturity to send a reminder. */
   remindDays: number;
@@ -69,10 +71,27 @@ export interface Stock {
   source?: HoldingSource;
 }
 
+/** The day the deposit matures. */
+export const depositEnd = (d: Deposit): IsoDate => addDays(addMonths(d.startOn, d.termMonths), d.kind === 'FD' ? (d.termDays ?? 0) : 0);
+
+/** The term in years, for interest maths. */
+export const termYears = (d: Deposit): number => d.termMonths / 12 + (d.kind === 'FD' ? (d.termDays ?? 0) / 365 : 0);
+
+/** Split a count of months into years and months. */
+export const splitMonths = (total: number): { years: number; months: number } => ({ years: Math.floor(total / 12), months: total % 12 });
+
+/** "1 year 5 months 10 days", leaving out parts that are zero. */
+export function termLabel(d: Pick<Deposit, 'termMonths' | 'termDays'>): string {
+  const { years, months } = splitMonths(d.termMonths);
+  const days = d.termDays ?? 0;
+  const part = (n: number, w: string) => (n ? `${n} ${w}${n === 1 ? '' : 's'}` : '');
+  return [part(years, 'year'), part(months, 'month'), part(days, 'day')].filter(Boolean).join(' ') || '0 days';
+}
+
 export function depositMaturity(d: Deposit): Maturity {
   return d.kind === 'RD'
     ? rdMaturity({ monthly: money(d.amountMinor, d.currency), ratePct: d.ratePct, startOn: d.startOn, termMonths: d.termMonths, type: d.type })
-    : fdMaturity({ principal: money(d.amountMinor, d.currency), ratePct: d.ratePct, compoundingPerYear: 4, startOn: d.startOn, termMonths: d.termMonths, type: d.type });
+    : fdMaturity({ principal: money(d.amountMinor, d.currency), ratePct: d.ratePct, compoundingPerYear: 4, startOn: d.startOn, termMonths: d.termMonths, ...(d.termDays ? { termDays: d.termDays } : {}), type: d.type });
 }
 
 /** What the deposit holds today: FD principal, or RD instalments paid so far. */
@@ -83,7 +102,7 @@ export function depositHeld(d: Deposit, today: IsoDate): number {
 }
 
 export function depositProgress(d: Deposit, today: IsoDate): { pct: number; daysLeft: number; maturesOn: IsoDate } {
-  const maturesOn = addMonths(d.startOn, d.termMonths);
+  const maturesOn = depositEnd(d);
   const total = Math.max(1, daysBetween(d.startOn, maturesOn));
   const done = Math.min(total, Math.max(0, daysBetween(d.startOn, today)));
   return { pct: Math.round((done / total) * 100), daysLeft: daysBetween(today, maturesOn), maturesOn };
@@ -141,7 +160,12 @@ export function remindersFor(deposits: readonly Deposit[], sips: readonly Sip[],
     const what = `${d.bank} ${d.kind} of ${fmt(d.amountMinor, d.currency)}${d.kind === 'RD' ? '/month' : ''}`;
     const verb = d.autoRenew ? 'renews' : 'matures';
     if (d.remindDays > 0)
-      out.push({ id: `dep-${d.id}-early`, at: `${addDays(m.maturesOn, -d.remindDays)}T09:00`, title: `${d.kind} ${verb} in ${d.remindDays} day${d.remindDays === 1 ? '' : 's'}`, text: `${what} ${verb} on ${m.maturesOn}. ${fmt(m.maturityValue.minor, d.currency)} at maturity.` });
+      out.push({
+        id: `dep-${d.id}-early`,
+        at: `${addDays(m.maturesOn, -d.remindDays)}T09:00`,
+        title: `${d.kind} ${verb} in ${d.remindDays} day${d.remindDays === 1 ? '' : 's'}`,
+        text: `${what} ${verb} on ${m.maturesOn}. ${fmt(m.maturityValue.minor, d.currency)} at maturity.`,
+      });
     out.push({ id: `dep-${d.id}-day`, at: `${m.maturesOn}T09:00`, title: `${d.kind} ${verb} today`, text: `${what}: ${fmt(m.maturityValue.minor, d.currency)}. ${d.autoRenew ? 'Check the new rate.' : 'Decide where the money goes.'}` });
   }
   for (const s of sips) {
