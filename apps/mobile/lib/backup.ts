@@ -34,6 +34,7 @@ export const KNOWN_SETTING_KEYS = [
   'bankConfigs',
   'brokerKeys',
   'budgets',
+  'calendarColors',
   'categoryLooks',
   'dayNotes',
   'deposits',
