@@ -33,7 +33,6 @@ export default function CasImport() {
 
   const pick = async () => {
     setError('');
-    if (!password.trim()) return setError('Type the PDF password. It is your PAN in capitals.');
     const r = await withoutLock(() => DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true }));
     if (r.canceled || !r.assets?.[0]) return;
     setBusy(true);
@@ -43,11 +42,11 @@ export default function CasImport() {
       const list = parseCas(text);
       setFound(list);
       setOff(new Set());
-      setKeys({ ...keys, casPassword: password.trim() });
-      if (list.length === 0) setError('No holdings found in this PDF. Is it a CAS from CDSL, NSDL or MF Central?');
+      if (password.trim()) setKeys({ ...keys, casPassword: password.trim() });
+      if (list.length === 0) setError('No holdings found in this PDF. Tap Show PDF text below and send a screenshot.');
     } catch (e) {
       const code = (e as { code?: string }).code;
-      setError(code === 'BAD_PASSWORD' || /password/i.test(String(e)) ? 'Wrong password. Use your PAN in capitals, like ABCDE1234F.' : e instanceof Error ? e.message : String(e));
+      setError(code === 'BAD_PASSWORD' || /password/i.test(String(e)) ? password.trim() ? 'Wrong password. Use your PAN in capitals, like ABCDE1234F.' : 'This PDF has a password. Type your PAN in capitals above, then pick it again.' : e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -111,10 +110,10 @@ export default function CasImport() {
       {Platform.OS === 'web' ? <Text style={{ fontSize: 15, color: p.sub }}>Reading PDFs works in the Android app.</Text> : null}
       <Card>
         <FormRow label="PDF password" last>
-          <FormInput testID="cas.password" value={password} onChange={setPassword} placeholder="Your PAN" caps secure />
+          <FormInput testID="cas.password" value={password} onChange={setPassword} placeholder="If it has one, your PAN" caps secure />
         </FormRow>
       </Card>
-      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Download the CAS from cdslindia.com, nsdl.co.in or mfcentral.com. Tijori reads it on your phone. Nothing is uploaded.</Text>
+      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Works with the MF Central summary or detailed CAS, and the CDSL or NSDL CAS. Tijori reads it on your phone. Nothing is uploaded.</Text>
       <PrimaryButton testID="cas.pick" label={busy ? 'Reading…' : found ? 'Pick another PDF' : 'Pick CAS PDF'} onPress={() => void pick()} disabled={busy} />
       {busy ? <ActivityIndicator /> : null}
       {error ? <Text testID="cas.error" style={{ marginHorizontal: 16, fontSize: 15, color: p.neg }}>{error}</Text> : null}

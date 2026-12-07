@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Sip, Stock } from './investments';
-import { applyNavs, parseAmfiFull, parseMfapi, mergeFunds, mergeStocks, parseAmfi, parseCas, revalueFunds, symbolFromSearch, unitsPriceValue } from './holdings';
+import { applyNavs, matchScheme, parseAmfiFull, parseCasSummary, parseMfapi, mergeFunds, mergeStocks, parseAmfi, parseCas, revalueFunds, symbolFromSearch, unitsPriceValue } from './holdings';
 
 const CDSL = `
 CONSOLIDATED ACCOUNT STATEMENT
@@ -97,5 +97,70 @@ describe('NAV', () => {
       ['2026-12-04', 60],
       ['2026-12-05', 61.5],
     ]);
+  });
+});
+
+// Shape of MF Central's "Consolidated Account Summary" (made-up folios), as the PDF reader lays it out.
+const SUMMARY = `Consolidated Account Summary
+( As on Date: 07-Dec-2026 )
+SoA Holdings Demat Holdings
+Invested Value Balance Market Value Gain/Loss
+Folio No. Scheme Details NAV Date NAV
+(INR) Units (INR) (Absolute)
+42,807.90
+11111111111 Motilal Oswal Midcap Fund - Direct Plan Growth 5,29,000.00 4,675.690 04-Dec-2026 122.2938 5,71,807.90
+(+8.10%)
+NIPPON INDIA SMALL CAP FUND - DIRECT GROWTH PLAN 15,096.99
+222222222222 1,45,500.00 780.638 04-Dec-2026 205.7253 1,60,596.99
+GROWTH OPTION (+10.40%)
+Groww Nifty Non-Cyclical Consumer Index Fund - Direct Plan - 307.09
+3333333333 18,500.00 1,753.395 04-Dec-2026 10.7261 18,807.09
+Growth (+1.70%)
+0.00
+11111111111 quant Mid Cap Fund - Direct Plan 0.00 0.000 04-Dec-2026 243.6717 0.00
+(+0.00%)
+Total 7,51,211.98
+Client Id Scheme Details NAV Date NAV
+(INR) Units (INR) (Absolute)
+0.00
+12345678-87654321 NIPPON INDIA MF-NIPPON INDIA ETF NIFTY 50 BEES 0.00 2,227.0000 0.0000 6,54,893.89
+(+0.00%)
+PPFAS MF-PARAG PARIKH FLEXI CAP FUND-DIRECT 0.00
+12345678-11111111 0.00 1,595.4590 0.0000 1,53,737.79
+PLAN-GROWTH OPTION (+0.00%)
+0.00
+12345678-11111111 NIPPON INDIA MF-NIPPON INDIA ETF NIFTY 50 BEES 0.00 67.0000 0.0000 19,702.69
+(+0.00%)
+Total 8,28,334.37`;
+
+describe('MF Central summary', () => {
+  it('reads SoA and demat rows, wrapped names and all', () => {
+    const r = parseCasSummary(SUMMARY);
+    expect(r.map((h) => h.name)).toEqual([
+      'Motilal Oswal Midcap Fund - Direct Plan Growth',
+      'NIPPON INDIA SMALL CAP FUND - DIRECT GROWTH PLAN GROWTH OPTION',
+      'Groww Nifty Non-Cyclical Consumer Index Fund - Direct Plan - Growth',
+      'NIPPON INDIA ETF NIFTY 50 BEES',
+      'PARAG PARIKH FLEXI CAP FUND-DIRECT PLAN-GROWTH OPTION',
+    ]);
+    expect(r[0]).toEqual({ kind: 'fund', name: 'Motilal Oswal Midcap Fund - Direct Plan Growth', units: 4675.69, valueMinor: 57_180_790, priceMinor: 12_229, investedMinor: 52_900_000 });
+    expect(r[3]).toMatchObject({ units: 2294, valueMinor: 65_489_389 + 1_970_269 });
+    expect(r[3]!.investedMinor).toBeUndefined();
+    expect(parseCas(SUMMARY)).toHaveLength(5);
+  });
+  it('matches a fund to AMFI by name, plan and option', () => {
+    const navs = parseAmfiFull(
+      [
+        '1;INF247L01445;-;Motilal Oswal Midcap Fund - Direct Plan - Growth Option;122.29;04-Dec-2026',
+        '2;INF247L01452;-;Motilal Oswal Midcap Fund - Regular Plan - Growth Option;110;04-Dec-2026',
+        '3;INF247L01460;-;Motilal Oswal Midcap Fund - Direct Plan - IDCW;20;04-Dec-2026',
+        '4;INF204KB14I2;-;Nippon India ETF Nifty 50 BeES;290;04-Dec-2026',
+      ].join('\n'),
+    );
+    expect(matchScheme('Motilal Oswal Midcap Fund - Direct Plan Growth', navs)?.isin).toBe('INF247L01445');
+    expect(matchScheme('NIPPON INDIA ETF NIFTY 50 BEES', navs)?.isin).toBe('INF204KB14I2');
+    expect(matchScheme('Some Other Fund - Direct', navs)).toBeNull();
+    const sip: Sip = { id: 'x', name: 'Motilal Oswal Midcap Fund - Direct Plan Growth', currency: 'INR', monthlyMinor: 0, day: 1, startOn: '2026-01-01', investedMinor: 1, units: 10 };
+    expect(applyNavs([sip], navs)[0]).toMatchObject({ isin: 'INF247L01445', schemeCode: '1', valueMinor: 122_290 });
   });
 });
