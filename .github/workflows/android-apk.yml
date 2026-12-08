@@ -3,6 +3,9 @@ name: Android APK
 # Manual only. Each build uses 9 to 15 of the 2,000 free Actions minutes a month,
 # so it runs when an APK is wanted, not on every push.
 on:
+  # A push to main builds only when its message holds [apk]. Other pushes skip the job and use no minutes.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -15,6 +18,7 @@ concurrency:
 
 jobs:
   apk:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
