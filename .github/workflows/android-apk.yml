@@ -1,8 +1,8 @@
 name: Android APK
 
+# Manual only. Each build uses 9 to 15 of the 2,000 free Actions minutes a month,
+# so it runs when an APK is wanted, not on every push.
 on:
-  push:
-    branches: [feat/15-native-sms-inbox]
   workflow_dispatch:
 
 permissions:
