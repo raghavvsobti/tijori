@@ -32,6 +32,8 @@ export const KNOWN_SETTING_KEYS = [
   'appearance',
   'audits',
   'bankConfigs',
+  'bankDetails',
+  'reports',
   'brokerKeys',
   'budgets',
   'loans',
@@ -59,7 +61,7 @@ export const KNOWN_SETTING_KEYS = [
 ] as const;
 
 /** Device facts that must not travel to another phone or overwrite the current one on restore. */
-export const DEVICE_ONLY_KEYS = new Set(['signedIn', 'onboarded', 'askedNotify', 'scheduledReminders', LAST_BACKUP_KEY]);
+export const DEVICE_ONLY_KEYS = new Set(['reports', 'signedIn', 'onboarded', 'askedNotify', 'scheduledReminders', LAST_BACKUP_KEY]);
 
 export function settingKeys(settings: Settings, extra: readonly string[] = []): string[] {
   const listed = (settings as Settings & { keys?: () => string[] }).keys?.() ?? [];

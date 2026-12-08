@@ -1,0 +1,112 @@
+import { createElement, useEffect, useState } from 'react';
+import { Platform, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
+import { WebView } from 'react-native-webview';
+import { Card, GroupLabel, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
+import { useAppState } from '../lib/app-state';
+import { usePersisted } from '../lib/persisted';
+import { REPORTS_KEY, type SavedReport } from '../lib/report';
+import { MIME, niceName, readFile, removeFiles, shareText, sharePdf } from '../lib/report-files';
+import { useTheme } from '../lib/theme';
+
+/** A report as made: a preview, and the ways to send it. */
+export default function ReportView() {
+  const router = useRouter();
+  const { p } = useTheme();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { settings } = useAppState();
+  const [saved, setSaved] = usePersisted<SavedReport[]>(settings, REPORTS_KEY, []);
+  const rec = saved.find((s) => s.id === id);
+  const [html, setHtml] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/report'));
+
+  useEffect(() => {
+    if (rec) void readFile(rec.id, 'html').then((h) => setHtml(h ?? ''));
+  }, [rec?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!rec) {
+    return (
+      <SheetScreen testID="reportview.screen" title="Report" left={<NavLink label="Close" onPress={close} />}>
+        <Text style={{ color: p.sub, fontSize: 15 }}>This report is not on the phone any more.</Text>
+      </SheetScreen>
+    );
+  }
+  const base = `Tijori ${rec.label}`;
+  const run = async (what: string, fn: () => Promise<void>) => {
+    setBusy(true);
+    setMsg('');
+    try {
+      await fn();
+    } catch {
+      setMsg(`Could not ${what}. Try again.`);
+    }
+    setBusy(false);
+  };
+  const file = async (ext: 'html' | 'txt' | 'csv') => {
+    const t = await readFile(rec.id, ext);
+    if (t === null) throw new Error('missing');
+    return t;
+  };
+
+  return (
+    <SheetScreen testID="reportview.screen" title="Report" left={<NavLink label="Close" onPress={close} />}>
+      <Text style={{ fontSize: 15, color: p.sub }}>{rec.label}</Text>
+      <Card>
+        <View style={{ height: 420, overflow: 'hidden', borderRadius: 14 }}>
+          {html === null ? null : html === '' ? (
+            <Text style={{ padding: 16, color: p.sub }}>The report file is gone from this phone. Make it again from Report.</Text>
+          ) : Platform.OS === 'web' ? (
+            createElement('iframe', { srcDoc: html, style: { width: '100%', height: '100%', border: 0 }, title: 'Report preview' })
+          ) : (
+            <WebView originWhitelist={['*']} source={{ html }} style={{ flex: 1 }} />
+          )}
+        </View>
+      </Card>
+
+      <GroupLabel>Send</GroupLabel>
+      <PrimaryButton testID="reportview.pdf" label={busy ? 'Working…' : 'Share as PDF'} disabled={busy || !html} onPress={() => run('make the PDF', async () => sharePdf(niceName(base, 'pdf'), await file('html')))} />
+      <PrimaryButton testID="reportview.html" tone="plain" label="Share as web page (HTML)" disabled={busy || !html} onPress={() => run('share the page', async () => shareText(niceName(base, 'html'), await file('html'), MIME.html))} />
+      <PrimaryButton
+        testID="reportview.claude"
+        tone="plain"
+        label="Copy text for Claude"
+        disabled={busy || !html}
+        onPress={() =>
+          run('copy the text', async () => {
+            await Clipboard.setStringAsync(await file('txt'));
+            setMsg('Copied. Paste it into Claude.');
+          })
+        }
+      />
+      <PrimaryButton testID="reportview.txt" tone="plain" label="Share text file" disabled={busy || !html} onPress={() => run('share the text', async () => shareText(niceName(base, 'md'), await file('txt'), MIME.txt))} />
+      <PrimaryButton testID="reportview.csv" tone="plain" label="Share CSV for CA" disabled={busy || !html} onPress={() => run('share the CSV', async () => shareText(niceName(base, 'csv'), await file('csv'), MIME.csv))} />
+      {msg ? (
+        <Text testID="reportview.msg" style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>
+          {msg}
+        </Text>
+      ) : null}
+      <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>Keep this file private. It holds your balances and holdings.</Text>
+
+      {confirmDelete ? (
+        <View style={{ gap: 8, marginTop: 12 }}>
+          <PrimaryButton
+            testID="reportview.delete.confirm"
+            label="Delete this report"
+            onPress={() => {
+              removeFiles(rec.id);
+              setSaved(saved.filter((s) => s.id !== rec.id));
+              close();
+            }}
+          />
+          <PrimaryButton tone="plain" label="Keep it" onPress={() => setConfirmDelete(false)} />
+        </View>
+      ) : (
+        <PrimaryButton testID="reportview.delete" tone="plain" label="Delete report" onPress={() => setConfirmDelete(true)} />
+      )}
+    </SheetScreen>
+  );
+}
