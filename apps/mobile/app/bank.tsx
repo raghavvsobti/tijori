@@ -141,7 +141,9 @@ export default function BankSheet() {
       <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
         {isCard
           ? existing
-            ? `Tijori shows ${formatMoney({ minor: Math.max(0, -current), currency })} owed. Type the outstanding your card app shows and Tijori logs the difference. A card is not part of your balance or net worth.`
+            ? current > 0
+              ? `Tijori has ${formatMoney({ minor: current, currency })} as credit on this card, so it shows nothing owed. If you owe an amount, type it as a plain number like 2019.87, without a minus sign.`
+              : `Tijori shows ${formatMoney({ minor: Math.max(0, -current), currency })} owed. Type the outstanding your card app shows and Tijori logs the difference. A card is not part of your balance or net worth.`
             : 'What you owe on this card today. Leave empty for zero. A card is not part of your balance or net worth.'
           : existing
             ? `Tijori has ${formatMoney({ minor: current, currency })}. Type what your bank shows and Tijori logs the difference as a balance update.`
