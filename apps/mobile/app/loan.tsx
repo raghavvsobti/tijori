@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
-import { FormInput, FormRow, num } from '../components/form';
+import { FormInput, FormRow, isDate, num } from '../components/form';
 import { Card, Empty, GroupLabel, NavLink, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { shortDate } from '../lib/bills';
 import { newId } from '../lib/ids';
-import { LOANS_KEY, emiFor, endsOn, nextEmi, totalPayable, type Loan } from '../lib/loans';
+import { addDays } from '@tijori/core';
+import { LOANS_KEY, emiFor, emisLeft, endsOn, nextEmi, totalPayable, type Loan } from '../lib/loans';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
@@ -28,22 +29,24 @@ export default function LoanSheet() {
   const [name, setName] = useState(ex?.name ?? '');
   const [amount, setAmount] = useState(ex?.principalMinor ? String(ex.principalMinor / 100) : '');
   const [rate, setRate] = useState(ex?.ratePct !== undefined ? String(ex.ratePct) : '0');
-  const [tenure, setTenure] = useState(ex?.tenure ? String(ex.tenure) : '');
+  const today = todayIso();
+  // A loan saved before first EMI dates existed starts from its next EMI, with what is left as the months.
+  const exFirst = ex ? (ex.firstOn ?? nextEmi(ex, today) ?? '') : '';
+  const [tenure, setTenure] = useState(ex ? String(ex.firstOn ? (ex.tenure ?? ex.left) : emisLeft(ex, today)) : '');
   const [fee, setFee] = useState(ex?.feeMinor ? String(ex.feeMinor / 100) : '');
+  const [vat, setVat] = useState('');
   const [emiText, setEmiText] = useState(ex ? String(ex.emiMinor / 100) : '');
   const [emiTouched, setEmiTouched] = useState(!!ex);
-  const [day, setDay] = useState(String(ex?.day ?? 5));
-  const [paid, setPaid] = useState(ex ? String(Math.max(0, (ex.tenure ?? ex.left) - ex.left)) : '0');
+  const [first, setFirst] = useState(exFirst);
   const [error, setError] = useState('');
-  const today = todayIso();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/cards'));
 
   const months = Math.round(num(tenure));
   const autoEmi = emiFor(Math.round(num(amount) * 100), num(rate), months);
   const emiMinor = emiTouched ? Math.round(num(emiText) * 100) : autoEmi;
-  const d = Math.round(num(day));
-  const paidN = Math.max(0, Math.round(num(paid)));
-  const valid = !!acc && name.trim().length > 0 && num(amount) > 0 && months >= 1 && emiMinor > 0 && d >= 1 && d <= 28 && paidN < months;
+  const firstOk = isDate(first);
+  const d = firstOk ? Math.min(28, Number(first.slice(8, 10))) : 0;
+  const valid = !!acc && name.trim().length > 0 && num(amount) > 0 && months >= 1 && emiMinor > 0 && firstOk;
   const draft: Loan | null = valid
     ? {
         id: ex?.id ?? newId('loan'),
@@ -51,13 +54,14 @@ export default function LoanSheet() {
         currency,
         emiMinor,
         day: d,
-        left: months - paidN,
-        asOf: today,
+        left: months,
+        asOf: addDays(first, -1),
+        firstOn: first,
         cardId,
         principalMinor: Math.round(num(amount) * 100),
         ratePct: Math.max(0, num(rate)),
         tenure: months,
-        ...(num(fee) > 0 ? { feeMinor: Math.round(num(fee) * 100) } : {}),
+        ...(num(fee) + num(vat) > 0 ? { feeMinor: Math.round((num(fee) + num(vat)) * 100) } : {}),
       }
     : null;
   const next = draft ? nextEmi(draft, today) : null;
@@ -65,7 +69,7 @@ export default function LoanSheet() {
   const fmt = (m: number) => formatMoney(money(m, currency));
 
   const save = () => {
-    if (!draft) return setError('Fill the name, loan amount, months, EMI date from 1 to 28 and keep paid below the months');
+    if (!draft) return setError('Fill the name, loan amount, months and the first EMI date as YYYY-MM-DD');
     setLoans(ex ? loans.map((l) => (l.id === ex.id ? draft : l)) : [...loans, draft]);
     close();
   };
@@ -113,6 +117,9 @@ export default function LoanSheet() {
         <FormRow label="Processing charges">
           <FormInput testID="loan.fee" value={fee} onChange={setFee} placeholder="0.00" keyboard="decimal-pad" />
         </FormRow>
+        <FormRow label="VAT on charges">
+          <FormInput testID="loan.vat" value={vat} onChange={setVat} placeholder="0.00" keyboard="decimal-pad" />
+        </FormRow>
         <FormRow label="EMI each month">
           <FormInput
             testID="loan.emi"
@@ -125,17 +132,14 @@ export default function LoanSheet() {
             keyboard="decimal-pad"
           />
         </FormRow>
-        <FormRow label="EMI date">
-          <FormInput testID="loan.day" value={day} onChange={setDay} placeholder="1 to 28" keyboard="number-pad" />
-        </FormRow>
-        <FormRow label="EMIs already paid" last>
-          <FormInput testID="loan.paid" value={paid} onChange={setPaid} placeholder="0" keyboard="number-pad" />
+        <FormRow label="First EMI date" last>
+          <FormInput testID="loan.first" value={first} onChange={setFirst} placeholder="YYYY-MM-DD" />
         </FormRow>
       </Card>
 
       {draft ? (
         <Text testID="loan.summary" style={{ marginHorizontal: 16, fontSize: 13, lineHeight: 19, color: p.sub }}>
-          {`${fmt(draft.emiMinor)} a month for ${draft.left} more months. Next EMI ${next ? shortDate(next) : '-'}, last one ${end ? shortDate(end) : '-'}. You pay ${fmt(totalPayable(draft))} in all, with charges. About ${fmt(draft.emiMinor * draft.left)} of it is still ahead and ${fmt(draft.principalMinor ?? 0)} of the card limit is blocked until you repay.`}
+          {`${fmt(draft.emiMinor)} a month for ${emisLeft(draft, today)} more months. Next EMI ${next ? shortDate(next) : '-'}, last one ${end ? shortDate(end) : '-'}. You pay ${fmt(totalPayable(draft))} in all, with charges. About ${fmt(draft.emiMinor * draft.left)} of it is still ahead and ${fmt(draft.principalMinor ?? 0)} of the card limit is blocked until you repay.`}
         </Text>
       ) : null}
       {emiTouched && !ex ? (
