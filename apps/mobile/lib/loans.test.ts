@@ -58,3 +58,17 @@ describe('card loans', () => {
     expect(owed).toBeLessThan(101_000);
   });
 });
+
+describe('a loan whose first EMI is set by the statement', () => {
+  // Emirates NBD: booked 16 Nov 2026, AED 2,591 over 12 months at 0%, first EMI 27 Jan 2027, last 27 Dec 2027
+  const enbd: Loan = { id: 'x', name: 'Trip', currency: 'AED', emiMinor: emiFor(259100, 0, 12), day: 27, left: 12, asOf: '2027-01-26', cardId: 'c', principalMinor: 259100, ratePct: 0, feeMinor: 5441, tenure: 12, firstOn: '2027-01-27' };
+  it('matches the statement', () => {
+    expect(enbd.emiMinor).toBe(21592);
+    expect(nextEmi(enbd, '2026-12-08')).toBe('2027-01-27');
+    expect(endsOn(enbd, '2026-12-08')).toBe('2027-12-27');
+    expect(emisLeft(enbd, '2027-01-27')).toBe(12);
+    expect(emisLeft(enbd, '2027-01-28')).toBe(11);
+    expect(totalPayable(enbd)).toBe(264541);
+    expect(blockedOn([enbd], 'c', '2026-12-08')).toBe(12 * 21592);
+  });
+});

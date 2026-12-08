@@ -25,6 +25,8 @@ export interface Loan {
   feeMinor?: number;
   /** Instalments in the whole loan. */
   tenure?: number;
+  /** The date of the first EMI, as the bank's statement gives it. */
+  firstOn?: IsoDate;
 }
 
 /** The EMI for a loan: the usual reducing-balance formula, or principal over months when there is no interest. */
@@ -37,7 +39,7 @@ export function emiFor(principalMinor: number, ratePct: number, months: number):
 }
 
 /** What the loan costs in all: every EMI plus the processing charges. */
-export const totalPayable = (l: Loan): number => l.emiMinor * (l.tenure ?? l.left) + (l.feeMinor ?? 0);
+export const totalPayable = (l: Loan): number => ((l.ratePct ?? 0) === 0 && l.principalMinor ? l.principalMinor : l.emiMinor * (l.tenure ?? l.left)) + (l.feeMinor ?? 0);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayOf = (l: Pick<Loan, 'day'>) => Math.min(28, Math.max(1, Math.round(l.day)));
