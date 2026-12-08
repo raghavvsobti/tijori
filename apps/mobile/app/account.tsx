@@ -1,0 +1,146 @@
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
+import { balanceOf, formatMoney, money } from '@tijori/core';
+import { Card, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
+import { detailLines, flowOf, transferText } from '../lib/account-view';
+import { useAppState } from '../lib/app-state';
+import { CARD_SETTINGS_KEY, cardDueDate, outstandingOf, type CardSettings } from '../lib/cards';
+import { balanceAsOf } from '../lib/clock';
+import { LOANS_KEY, blockedOn, type Loan } from '../lib/loans';
+import { readJson } from '../lib/persisted';
+import { todayIso } from '../lib/plans';
+import { BANK_DETAILS_KEY, hasDetail, rangeFor, type BankDetails } from '../lib/report';
+import { useTheme } from '../lib/theme';
+
+/** One account: its balance, this and last month, its transfer details with copy buttons. */
+export default function AccountScreen() {
+  const router = useRouter();
+  const { p } = useTheme();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { accounts, store, settings, version } = useAppState();
+  void version;
+  const [copied, setCopied] = useState('');
+  const a = accounts.find((x) => x.id === id);
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/banks'));
+  if (!a) {
+    return (
+      <SheetScreen testID="account.screen" title="Account" left={<NavLink label="Close" onPress={close} />}>
+        <Text style={{ color: p.sub, fontSize: 15 }}>This account is gone.</Text>
+      </SheetScreen>
+    );
+  }
+  const today = todayIso();
+  const entries = store.entries();
+  const fm = (minor: number) => formatMoney(money(minor, a.currency));
+  const balance = balanceOf(a.id, a.currency, entries, balanceAsOf()).minor;
+  const isCard = a.kind === 'card';
+  const owed = outstandingOf(balance);
+  const det = readJson<BankDetails>(settings, BANK_DETAILS_KEY, {})[a.id] ?? {};
+  const month = flowOf(entries, a.id, rangeFor('month', today, today).from, today);
+  const lastR = rangeFor('last', today, today);
+  const last = flowOf(entries, a.id, lastR.from, lastR.to);
+  const cs = readJson<CardSettings>(settings, CARD_SETTINGS_KEY, {})[a.id] ?? {};
+  const blocked = isCard ? blockedOn(readJson<Loan[]>(settings, LOANS_KEY, []), a.id, today) : 0;
+  const due = isCard ? cardDueDate(cs, today) : null;
+  const lines = detailLines(a, det);
+  const recent = entries
+    .filter((e) => e.accountId === a.id && e.kind !== 'opening')
+    .sort((x, y) => y.occurredAt.localeCompare(x.occurredAt))
+    .slice(0, 5);
+
+  const copy = (key: string, text: string) => {
+    void Clipboard.setStringAsync(text);
+    setCopied(key);
+  };
+  const CopyLink = ({ k, text }: { k: string; text: string }) => (
+    <Pressable testID={`account.copy.${k}`} onPress={() => copy(k, text)} hitSlop={8}>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: p.accent }}>{copied === k ? 'Copied' : 'Copy'}</Text>
+    </Pressable>
+  );
+  const stat = (label: string, value: string, color?: string, last_?: boolean) => <Row key={label} title={label} value={value} {...(color ? { valueColor: color } : {})} last={!!last_} />;
+
+  return (
+    <SheetScreen
+      testID="account.screen"
+      title={a.institution}
+      left={<NavLink label="Close" onPress={close} />}
+      right={<NavLink testID="account.edit" label="Edit" bold onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })} />}
+    >
+      <Card style={{ padding: 18, gap: 2 }}>
+        <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
+          {a.kind === 'cash' ? 'Cash' : isCard ? 'Credit card' : 'Bank account'}
+          {a.last4 ? ` ••${a.last4}` : ''}
+        </Text>
+        <Text testID="account.balance" style={{ fontSize: 32, fontWeight: '700', letterSpacing: -0.5, color: isCard ? (owed > 0 ? p.neg : p.text) : p.text }}>
+          {isCard ? (owed > 0 ? fm(owed) : 'Nothing owed') : fm(balance)}
+        </Text>
+        <Text style={{ fontSize: 13, color: p.sub }}>{isCard ? (owed > 0 ? 'You owe' : balance > 0 ? `Credit of ${fm(balance)}` : a.currency) : `Balance in ${a.currency}`}</Text>
+      </Card>
+
+      {isCard ? (
+        <>
+          <GroupLabel>Card</GroupLabel>
+          <Card>
+            {stat('Owed now', fm(owed))}
+            {cs.limitMinor ? stat('Limit', fm(cs.limitMinor)) : null}
+            {blocked ? stat('Blocked by card loans', fm(blocked)) : null}
+            {cs.limitMinor ? stat('Available', fm(Math.max(0, cs.limitMinor - owed - blocked))) : null}
+            {due ? stat('Next due', due) : null}
+            {cs.minDueMinor ? stat('Minimum due', fm(cs.minDueMinor), undefined, true) : null}
+            {!cs.limitMinor && !due && !cs.minDueMinor ? <Row title="Limit and dates" meta="Set them on the Credit cards screen" chevron onPress={() => router.push('/cards')} last /> : null}
+          </Card>
+        </>
+      ) : null}
+
+      <GroupLabel>This month</GroupLabel>
+      <Card>
+        {stat('Money in', fm(month.earned), p.pos)}
+        {stat('Spent', fm(month.spent), month.spent ? p.neg : undefined)}
+        {stat('Transfers in', fm(month.transfersIn))}
+        {stat('Transfers out', fm(month.transfersOut))}
+        {stat('Entries', String(month.count), undefined, true)}
+      </Card>
+      <GroupLabel>Last month</GroupLabel>
+      <Card>
+        {stat('Money in', fm(last.earned), p.pos)}
+        {stat('Spent', fm(last.spent), last.spent ? p.neg : undefined)}
+        {stat('Net', fm(last.earned - last.spent), undefined, true)}
+      </Card>
+
+      {a.kind !== 'cash' ? (
+        <>
+          <GroupLabel>Details</GroupLabel>
+          <Card>
+            {lines.map((l, i) => (
+              <Row key={l.label} title={l.label} value={l.value} trailing={<CopyLink k={l.label} text={l.value} />} last={i === lines.length - 1} />
+            ))}
+          </Card>
+          {a.kind === 'bank' && hasDetail(det) ? (
+            <PrimaryButton testID="account.copyAll" label={copied === 'all' ? 'Copied' : 'Copy all details'} onPress={() => copy('all', transferText(a, det, false))} />
+          ) : a.kind === 'bank' ? (
+            <>
+              <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>Add the holder name, account number, IBAN or IFSC to copy them all at once.</Text>
+              <PrimaryButton testID="account.addDetails" tone="plain" label="Add transfer details" onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })} />
+            </>
+          ) : null}
+        </>
+      ) : null}
+
+      {a.smsSenders.length ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>SMS from {a.smsSenders.join(', ')}</Text> : null}
+
+      <GroupLabel>Latest entries</GroupLabel>
+      {recent.length ? (
+        <Card>
+          {recent.map((e, i) => (
+            <Row key={e.id} title={e.merchant ?? e.kind} meta={e.occurredAt.slice(0, 10)} value={formatMoney(e.money, { signed: true })} valueColor={e.money.minor < 0 ? p.text : p.pos} last={i === recent.length - 1} />
+          ))}
+        </Card>
+      ) : (
+        <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>No entries yet.</Text>
+      )}
+      <View style={{ height: 8 }} />
+    </SheetScreen>
+  );
+}

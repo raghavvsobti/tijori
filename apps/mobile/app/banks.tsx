@@ -5,7 +5,7 @@ import { Card, CircleButton, GroupLabel, NavLink, Row, SheetScreen } from '../co
 import { useAppState } from '../lib/app-state';
 import { CURRENCY_NAME } from '../lib/present';
 
-/** Every account, grouped by currency. Tap one to edit it, + to add a bank, card or wallet. */
+/** Every account, grouped by currency. Tap one for its balance and details, + to add a bank, card or wallet. */
 export default function Banks() {
   const router = useRouter();
   const { accounts } = useAppState();
@@ -14,12 +14,7 @@ export default function Banks() {
   for (const a of accounts) byCurrency.set(a.currency, [...(byCurrency.get(a.currency) ?? []), a]);
 
   return (
-    <SheetScreen
-      testID="banks.screen"
-      title="Banks & accounts"
-      left={<NavLink label="Close" onPress={close} />}
-      right={<CircleButton testID="banks.add" icon="plus" label="Add account" onPress={() => router.push('/bank')} />}
-    >
+    <SheetScreen testID="banks.screen" title="Banks & accounts" left={<NavLink label="Close" onPress={close} />} right={<CircleButton testID="banks.add" icon="plus" label="Add account" onPress={() => router.push('/bank')} />}>
       {[...byCurrency.entries()].map(([code, list]) => (
         <View key={code} style={{ gap: 6 }}>
           <GroupLabel>{CURRENCY_NAME[code] ?? code}</GroupLabel>
@@ -33,7 +28,7 @@ export default function Banks() {
                 title={a.institution}
                 meta={a.kind === 'cash' ? 'Cash' : `${a.kind === 'card' ? 'Card' : 'Bank'}${a.last4 ? ` ••${a.last4}` : ''} · SMS from ${a.smsSenders.join(', ') || 'none'}`}
                 chevron
-                onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })}
+                onPress={() => router.push({ pathname: '/account', params: { id: a.id } })}
                 last={i === list.length - 1}
               />
             ))}
