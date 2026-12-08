@@ -48,7 +48,7 @@ export interface OtherAsset {
   purity?: string;
 }
 
-export type PartKey = 'accounts' | 'deposits' | 'sips' | 'stocks' | 'property' | 'metals' | 'other' | 'lent' | 'loans' | 'owed' | 'cards';
+export type PartKey = 'accounts' | 'deposits' | 'sips' | 'stocks' | 'property' | 'metals' | 'other' | 'lent' | 'loans' | 'owed';
 
 export interface Part {
   key: PartKey;
@@ -76,9 +76,9 @@ export interface Holdings {
 }
 
 /** Net worth for one currency, split by type. Bank and cash come from the ledger; everything
- *  else from what the user tracks. Parts that are zero are left out. `accountsMinor` is the ledger total with
- *  credit card bills added back, and `cardsOwedMinor` shows those bills as what you owe. */
-export function breakdown(currency: CurrencyCode, accountsMinor: number, h: Holdings, today: IsoDate, cardsOwedMinor = 0): Breakdown {
+ *  else from what the user tracks. Parts that are zero are left out. Credit cards are left out on
+ *  purpose: they are not money you hold, so `accountsMinor` counts bank and cash only. */
+export function breakdown(currency: CurrencyCode, accountsMinor: number, h: Holdings, today: IsoDate): Breakdown {
   const sum = <T>(list: readonly T[], f: (x: T) => number) => list.reduce((s, x) => s + f(x), 0);
   const mine = <T extends { currency: CurrencyCode }>(list: readonly T[]) => list.filter((x) => x.currency === currency);
   const deposits = mine(h.deposits).filter((d) => depositProgress(d, today).daysLeft >= 0 || d.autoRenew);
@@ -126,7 +126,6 @@ export function breakdown(currency: CurrencyCode, accountsMinor: number, h: Hold
   ].filter((p) => p.minor !== 0) as Part[];
   const liabilities: Part[] = [
     { key: 'loans', label: 'Property loans', minor: sum(mine(h.properties), (p) => p.loanMinor ?? 0), tone: 'red' },
-    { key: 'cards', label: 'Credit card bills', minor: cardsOwedMinor, tone: 'red' },
     {
       key: 'owed',
       label: 'You owe',

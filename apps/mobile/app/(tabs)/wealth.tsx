@@ -25,7 +25,6 @@ const HREF: Record<string, string> = {
   other: '/assets?group=other',
   lent: '/give-take',
   loans: '/properties',
-  cards: '/cards',
   owed: '/give-take',
 };
 
@@ -196,16 +195,7 @@ export default function NetWorth() {
           <GroupLabel>You owe</GroupLabel>
           <Card>
             {b.liabilities.map((x, i) => (
-              <Row
-                key={x.key}
-                icon={x.key === 'loans' ? 'home2' : x.key === 'cards' ? 'card' : 'givetake'}
-                iconTone="red"
-                title={x.label}
-                value={`−${fmt(x.minor)}`}
-                chevron
-                onPress={() => router.push(HREF[x.key] as never)}
-                last={i === b.liabilities.length - 1}
-              />
+              <Row key={x.key} icon={x.key === 'loans' ? 'home2' : 'givetake'} iconTone="red" title={x.label} value={`−${fmt(x.minor)}`} chevron onPress={() => router.push(HREF[x.key] as never)} last={i === b.liabilities.length - 1} />
             ))}
           </Card>
         </>
@@ -230,7 +220,7 @@ export default function NetWorth() {
                   color: bal.minor < 0 ? p.neg : p.text,
                 }}
               >
-                {formatMoney(bal)}
+                {a.kind === 'card' ? (bal.minor < 0 ? `Owed ${formatMoney(money(-bal.minor, a.currency))}` : 'Nothing owed') : formatMoney(bal)}
               </Text>
             }
             onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })}

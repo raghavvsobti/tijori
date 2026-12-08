@@ -56,14 +56,3 @@ describe('net worth breakdown', () => {
     expect(Object.keys(long)).toHaveLength(400);
   });
 });
-
-describe('credit card bills in net worth', () => {
-  it('lists the bills as owed and keeps the total the same', () => {
-    const h = { deposits: [], sips: [], stocks: [], properties: [], assets: [], people: [] };
-    const plain = breakdown('INR', 100_000, h, '2026-12-08');
-    const withCard = breakdown('INR', 130_000, h, '2026-12-08', 30_000);
-    expect(withCard.liabilities.find((x) => x.key === 'cards')?.minor).toBe(30_000);
-    expect(withCard.total).toBe(plain.total);
-    expect(breakdown('INR', 100_000, h, '2026-12-08').liabilities.some((x) => x.key === 'cards')).toBe(false);
-  });
-});

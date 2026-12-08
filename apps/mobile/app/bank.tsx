@@ -33,11 +33,12 @@ export default function BankSheet() {
   const [last4, setLast4] = useState(existing?.last4 ?? '');
   const [senders, setSenders] = useState(existing?.smsSenders.join(', ') ?? '');
   const current = existing ? balanceOf(existing.id, existing.currency, store.entries(), balanceAsOf()).minor : 0;
-  const [balanceText, setBalanceText] = useState(existing ? (current / 100).toFixed(2) : '');
+  const [balanceText, setBalanceText] = useState(existing ? ((existing.kind === 'card' ? -current : current) / 100).toFixed(2) : '');
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/banks'));
   const isCash = kind === 'cash';
+  const isCard = kind === 'card';
   const used = existing ? store.entries().filter((e) => e.accountId === existing.id).length : 0;
   const known = BANK_PROFILES.filter((b) => b.currency === currency);
 
@@ -70,7 +71,9 @@ export default function BankSheet() {
       const neg = balanceText.trim().startsWith('-');
       const parsed = tryParseAmount(balanceText.replace('-', ''), currency);
       if (!parsed) return setError('Balance should be a number, like 12,480.50');
-      target = neg ? -parsed.minor : parsed.minor;
+      // A card is typed as what you owe, so owing 5,000 is a ledger balance of minus 5,000.
+      const typed = neg ? -parsed.minor : parsed.minor;
+      target = isCard ? -typed : typed;
     }
     saveAccount(account);
     if (target !== null && target !== current) {
@@ -127,12 +130,22 @@ export default function BankSheet() {
 
       <Card>
         {field('Name', <TextInput testID="bank.name" value={name} onChangeText={setName} placeholder={isCash ? 'Cash wallet' : 'SBI, ADCB, Citi…'} placeholderTextColor={p.chev} style={input} />)}
-        {field('Balance now', <TextInput testID="bank.balance" value={balanceText} onChangeText={setBalanceText} placeholder="0.00" placeholderTextColor={p.chev} keyboardType="numbers-and-punctuation" style={input} />, isCash)}
+        {field(
+          isCard ? 'Owed now' : 'Balance now',
+          <TextInput testID="bank.balance" value={balanceText} onChangeText={setBalanceText} placeholder="0.00" placeholderTextColor={p.chev} keyboardType="numbers-and-punctuation" style={input} />,
+          isCash,
+        )}
         {!isCash ? field('Last 4 digits', <TextInput testID="bank.last4" value={last4} onChangeText={setLast4} placeholder="Optional" placeholderTextColor={p.chev} keyboardType="number-pad" maxLength={4} style={input} />) : null}
         {!isCash ? field('SMS from', <TextInput testID="bank.senders" value={senders} onChangeText={setSenders} placeholder="e.g. SBIINB" placeholderTextColor={p.chev} autoCapitalize="characters" style={input} />, true) : null}
       </Card>
       <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
-        {existing ? `Tijori has ${formatMoney({ minor: current, currency })}. Type what your bank shows and Tijori logs the difference as a balance update.` : 'What this account holds today. Leave empty for zero.'}
+        {isCard
+          ? existing
+            ? `Tijori shows ${formatMoney({ minor: Math.max(0, -current), currency })} owed. Type the outstanding your card app shows and Tijori logs the difference. A card is not part of your balance or net worth.`
+            : 'What you owe on this card today. Leave empty for zero. A card is not part of your balance or net worth.'
+          : existing
+            ? `Tijori has ${formatMoney({ minor: current, currency })}. Type what your bank shows and Tijori logs the difference as a balance update.`
+            : 'What this account holds today. Leave empty for zero.'}
       </Text>
       {!isCash ? (
         <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>

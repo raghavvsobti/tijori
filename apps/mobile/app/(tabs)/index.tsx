@@ -18,7 +18,7 @@ export default function Home() {
   const router = useRouter();
   const { p, setAppearance } = useTheme();
   const { width } = useWindowDimensions();
-  const { netWorthByCurrency, candidates, trackingOn, accounts, store, categories, settings, version } = useAppState();
+  const { netWorthByCurrency, cardOwedByCurrency, candidates, trackingOn, accounts, store, categories, settings, version } = useAppState();
   const [budgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
   const [people] = usePersisted<Person[]>(settings, PEOPLE_KEY, []);
   const [deposits] = usePersisted<Deposit[]>(settings, DEPOSITS_KEY, []);
@@ -82,10 +82,16 @@ export default function Home() {
             contentContainerStyle={{ gap: 10 }}
           >
             {currencies.map((code) => {
-              const held = accounts.filter((a) => a.currency === code);
+              const held = accounts.filter((a) => a.currency === code && a.kind !== 'card');
+              const cardCount = accounts.filter((a) => a.currency === code && a.kind === 'card').length;
               const budget = budgetTotal(budgetRows(budgets, entries, code, now));
               return (
-                <Pressable key={code} testID={`home.networth.${code}`} onPress={() => (view === 'balance' ? router.push('/banks') : router.replace('/wealth'))} style={{ width: cardWidth, backgroundColor: p.card, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 18, gap: 6 }}>
+                <Pressable
+                  key={code}
+                  testID={`home.networth.${code}`}
+                  onPress={() => (view === 'balance' ? router.push('/banks') : router.replace('/wealth'))}
+                  style={{ width: cardWidth, backgroundColor: p.card, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 18, gap: 6 }}
+                >
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
                       {CURRENCY_NAME[code] ?? code} · {view === 'balance' ? 'Total balance' : 'Net worth'}
@@ -102,6 +108,14 @@ export default function Home() {
                         ? `Balance ${formatMoney(money(netWorthByCurrency[code] ?? 0, code))} · Other ${formatMoney(money((byCurrency[code]?.total ?? 0) - (netWorthByCurrency[code] ?? 0), code))}`
                         : `${held.length} account${held.length === 1 ? '' : 's'} · ${held.map((a) => (a.kind === 'cash' ? 'Cash' : a.institution)).join(' · ')}`}
                   </Text>
+                  {cardCount ? (
+                    <Pressable testID={`home.cards.${code}`} onPress={() => router.push('/cards')} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                      <Text style={{ fontSize: 13, color: p.sub }}>Credit cards · {cardCount}</Text>
+                      <Text testID={`home.cards.${code}.owed`} style={{ fontSize: 15, fontWeight: '600', color: (cardOwedByCurrency[code] ?? 0) > 0 ? p.neg : p.text }}>
+                        {(cardOwedByCurrency[code] ?? 0) > 0 ? `Owed ${formatMoney(money(cardOwedByCurrency[code] ?? 0, code))}` : 'Nothing owed'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                     <Text style={{ fontSize: 13, color: p.sub }}>Spent this month</Text>
                     <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>
