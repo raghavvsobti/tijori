@@ -62,7 +62,7 @@ export default function Invest() {
   const router = useRouter();
   const { p } = useTheme();
   useAppState();
-  const { holdings: h, currencies } = useNetWorth();
+  const { holdings: h, currencies, off } = useNetWorth();
   const today = todayIso();
   const [cur, setCur] = useState<CurrencyCode | null>(null);
   const counts: Record<Kind, number> = {
@@ -85,18 +85,32 @@ export default function Invest() {
     sips: mine(h.sips).reduce((s, x) => s + sipValue(x).value, 0),
     stocks: stocks.reduce((s, x) => s + stockValue(x).value.minor, 0),
     property: mine(h.properties).reduce((s, x) => s + x.valueMinor, 0),
-    metals: mine(h.assets).filter((a) => isMetal(a.kind)).reduce((s, x) => s + x.valueMinor, 0),
-    other: mine(h.assets).filter((a) => !isMetal(a.kind)).reduce((s, x) => s + x.valueMinor, 0),
+    metals: mine(h.assets)
+      .filter((a) => isMetal(a.kind))
+      .reduce((s, x) => s + x.valueMinor, 0),
+    other: mine(h.assets)
+      .filter((a) => !isMetal(a.kind))
+      .reduce((s, x) => s + x.valueMinor, 0),
   };
+  const counted = (k: Kind) => !off.includes(k);
   const paid =
-    deposits.reduce((s, d) => s + depositHeld(d, today), 0) +
-    mine(h.sips).reduce((s, x) => s + x.investedMinor, 0) +
-    stocks.reduce((s, x) => s + x.investedMinor, 0) +
-    mine(h.properties).reduce((s, x) => s + (x.boughtMinor ?? x.valueMinor), 0) +
-    mine(h.assets).reduce((s, x) => s + (x.investedMinor ?? x.valueMinor), 0);
-  const total = Object.values(value).reduce((s, x) => s + x, 0);
+    (counted('deposits') ? deposits.reduce((s, d) => s + depositHeld(d, today), 0) : 0) +
+    (counted('sips') ? mine(h.sips).reduce((s, x) => s + x.investedMinor, 0) : 0) +
+    (counted('stocks') ? stocks.reduce((s, x) => s + x.investedMinor, 0) : 0) +
+    (counted('property') ? mine(h.properties).reduce((s, x) => s + (x.boughtMinor ?? x.valueMinor), 0) : 0) +
+    (counted('metals')
+      ? mine(h.assets)
+          .filter((a) => isMetal(a.kind))
+          .reduce((s, x) => s + (x.investedMinor ?? x.valueMinor), 0)
+      : 0) +
+    (counted('other')
+      ? mine(h.assets)
+          .filter((a) => !isMetal(a.kind))
+          .reduce((s, x) => s + (x.investedMinor ?? x.valueMinor), 0)
+      : 0);
+  const total = KINDS.reduce((s, k) => s + (counted(k.key) ? value[k.key] : 0), 0);
   const gain = total - paid;
-  const parts = KINDS.filter((k) => value[k.key] > 0).map((k) => ({
+  const parts = KINDS.filter((k) => value[k.key] > 0 && counted(k.key)).map((k) => ({
     minor: value[k.key],
     tone: k.tone,
   }));
@@ -155,7 +169,7 @@ export default function Invest() {
             icon={k.icon}
             iconTone={k.tone}
             title={k.label}
-            meta={counts[k.key] ? `${counts[k.key]} · ${total ? Math.round((value[k.key] / total) * 100) : 0}% of ${c}` : 'Tap to add'}
+            meta={counts[k.key] ? (counted(k.key) ? `${counts[k.key]} · ${total ? Math.round((value[k.key] / total) * 100) : 0}% of ${c}` : `${counts[k.key]} · Not in total`) : 'Tap to add'}
             {...(value[k.key] ? { value: fmt(value[k.key]) } : {})}
             chevron
             onPress={() => router.push((counts[k.key] ? k.href : k.add) as never)}

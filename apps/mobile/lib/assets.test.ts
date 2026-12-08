@@ -67,3 +67,23 @@ describe('credit cards in net worth', () => {
     expect(plain.liabilities.some((x) => x.key === 'cards')).toBe(false);
   });
 });
+
+describe('leaving parts out of the total', () => {
+  const h = {
+    deposits: [],
+    sips: [],
+    stocks: [],
+    properties: [{ id: 'p', name: 'Flat', currency: 'INR', valueMinor: 500_000, loanMinor: 200_000 }],
+    assets: [{ id: 'g', name: 'Gold', kind: 'Gold', currency: 'INR', valueMinor: 80_000 }],
+    people: [],
+  } as never;
+  it('counts everything by default', () => {
+    expect(breakdown('INR', 100_000, h, '2026-12-08').total).toBe(100_000 + 500_000 + 80_000 - 200_000);
+  });
+  it('drops the parts that are switched off', () => {
+    const b = breakdown('INR', 100_000, h, '2026-12-08', 0, ['property', 'metals', 'loans']);
+    expect(b.total).toBe(100_000);
+    expect(b.assets.map((x) => x.key)).toEqual(['accounts']);
+    expect(b.liabilities).toEqual([]);
+  });
+});
