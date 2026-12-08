@@ -47,7 +47,10 @@ export function receiptTotal(text: string): string | undefined {
     if (!best || rank > best.rank || (rank === best.rank && idx > best.idx)) best = { rank, idx, value };
   });
   if (best) return best.value.replace(/,/g, '');
-  const decimals = lines.flatMap((l) => numbers(l)).filter((s) => /\.\d{2}$/.test(s)).map((s) => Number(s.replace(/,/g, '')));
+  const decimals = lines
+    .flatMap((l) => numbers(l))
+    .filter((s) => /\.\d{2}$/.test(s))
+    .map((s) => Number(s.replace(/,/g, '')));
   return decimals.length ? String(Math.max(...decimals.filter((n) => n < 10_000_000))) : undefined;
 }
 

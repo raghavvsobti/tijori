@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { blockedOn, emiFor, monthlyOn, totalPayable, emisLeft, endsOn, loanRows, nextEmi, outstandingMinor, type Loan } from './loans';
+
+const loan: Loan = { id: 'l1', name: 'Phone EMI', currency: 'AED', emiMinor: 20000, day: 5, left: 10, asOf: '2026-12-08' };
+
+describe('loans and EMIs', () => {
+  it('counts instalments left and what is owed', () => {
+    expect(emisLeft(loan, '2026-12-08')).toBe(10);
+    expect(emisLeft(loan, '2027-01-05')).toBe(10);
+    expect(emisLeft(loan, '2027-01-06')).toBe(9);
+    expect(outstandingMinor(loan, '2027-03-10')).toBe(7 * 20000);
+    expect(emisLeft(loan, '2030-01-01')).toBe(0);
+  });
+
+  it('finds the next EMI and the last one', () => {
+    expect(nextEmi(loan, '2026-12-08')).toBe('2027-01-05');
+    expect(nextEmi(loan, '2027-01-05')).toBe('2027-01-05');
+    expect(nextEmi(loan, '2027-01-06')).toBe('2027-02-05');
+    expect(endsOn(loan, '2026-12-08')).toBe('2027-10-05');
+    expect(nextEmi({ ...loan, day: 20 }, '2026-12-08')).toBe('2026-12-20');
+    expect(nextEmi(loan, '2030-01-01')).toBeNull();
+    expect(endsOn(loan, '2030-01-01')).toBeNull();
+  });
+
+  it('crosses the year end', () => {
+    expect(nextEmi(loan, '2026-12-20')).toBe('2027-01-05');
+    expect(nextEmi({ ...loan, asOf: '2026-11-20', day: 25 }, '2026-12-26')).toBe('2027-01-25');
+  });
+
+  it('lists EMIs due in the window', () => {
+    expect(loanRows([loan], '2026-12-08', '2027-01-07').map((r) => r.on)).toEqual(['2027-01-05']);
+    expect(loanRows([loan], '2026-12-08', '2026-12-30')).toEqual([]);
+    expect(loanRows([loan], '2026-12-08', '2027-01-07')[0]).toMatchObject({ tag: 'EMI', amountMinor: 20000, direction: 'out' });
+  });
+});
+
+describe('card loans', () => {
+  it('works out the EMI', () => {
+    expect(emiFor(120_000, 0, 12)).toBe(10_000);
+    expect(emiFor(100_000, 12, 12)).toBe(8885);
+    expect(emiFor(0, 12, 12)).toBe(0);
+  });
+
+  it('blocks the limit with what is left to repay', () => {
+    const on: Loan = { ...loan, cardId: 'c1', tenure: 10, principalMinor: 200_000, ratePct: 0, feeMinor: 5000 };
+    expect(blockedOn([on], 'c1', '2026-12-08')).toBe(10 * 20000);
+    expect(blockedOn([on], 'c1', '2027-03-10')).toBe(7 * 20000);
+    expect(blockedOn([on], 'c2', '2026-12-08')).toBe(0);
+    expect(monthlyOn([on], 'c1', '2026-12-08')).toBe(20000);
+    expect(monthlyOn([on], 'c1', '2030-01-01')).toBe(0);
+    expect(totalPayable(on)).toBe(10 * 20000 + 5000);
+  });
+
+  it('counts less than the EMIs when there is interest', () => {
+    const on: Loan = { ...loan, emiMinor: emiFor(100_000, 12, 12), left: 12, cardId: 'c1', ratePct: 12 };
+    const owed = blockedOn([on], 'c1', '2026-12-08');
+    expect(owed).toBeGreaterThan(99_000);
+    expect(owed).toBeLessThan(101_000);
+  });
+});

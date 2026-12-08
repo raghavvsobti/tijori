@@ -55,7 +55,12 @@ describe('backup', () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     restoreBackup(parsed.backup, { reset: (sd) => void to.replace(sd), settings: to.settings });
-    expect(to.store.entries().map((x) => x.id).sort()).toEqual(['1', '2', '3']);
+    expect(
+      to.store
+        .entries()
+        .map((x) => x.id)
+        .sort(),
+    ).toEqual(['1', '2', '3']);
     expect(JSON.parse(to.settings.get('budgets')!)).toEqual([{ categoryId: 'fuel', currency: 'INR', limitMinor: 100 }]);
     expect(to.settings.get('lastScanAt')).toBe('2026-12-01T00:00:00Z');
     expect(to.settings.get('deposits')).toBe('');

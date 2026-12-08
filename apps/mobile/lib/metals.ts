@@ -34,7 +34,7 @@ export function perGramMinor(rates: MetalRates | null, metal: Metal, currency: C
   const fx = currency === 'USD' ? 1 : rates?.fx[currency];
   const oz = rates?.usdPerOz[metal];
   if (!oz || !fx) return null;
-  return Math.round(((oz / GRAMS_PER_OZ) * fx) * 100);
+  return Math.round((oz / GRAMS_PER_OZ) * fx * 100);
 }
 
 /** What some grams at a purity are worth, in minor units. */
@@ -49,7 +49,7 @@ async function quote(symbol: string, fetcher: Fetcher): Promise<number | null> {
       headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
     });
     if (!res.ok) return null;
-    const price = (await res.json() as { chart?: { result?: { meta?: { regularMarketPrice?: number } }[] } })?.chart?.result?.[0]?.meta?.regularMarketPrice;
+    const price = ((await res.json()) as { chart?: { result?: { meta?: { regularMarketPrice?: number } }[] } })?.chart?.result?.[0]?.meta?.regularMarketPrice;
     return typeof price === 'number' && Number.isFinite(price) && price > 0 ? price : null;
   } catch {
     return null;

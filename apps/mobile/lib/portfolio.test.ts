@@ -54,7 +54,11 @@ describe('fundGroups', () => {
         { id: 'z', name: 'Nippon India Junior BeES FoF - Direct' },
         { id: 'other', name: 'HDFC Mid Cap' },
       ],
-      (n) => n.toLowerCase().replace(/[^a-z]/g, '').replace(/direct|growth|nifty|next|50/g, ''),
+      (n) =>
+        n
+          .toLowerCase()
+          .replace(/[^a-z]/g, '')
+          .replace(/direct|growth|nifty|next|50/g, ''),
     );
     expect(g.get('soa')).toBe(g.get('demat'));
     expect(g.get('z')).toBe(g.get('soa'));

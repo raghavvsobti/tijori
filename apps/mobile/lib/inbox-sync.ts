@@ -12,12 +12,7 @@ const advance = (settings: Settings, millis: number): void => {
 /** Reads only what arrived since the last scan, so a restart does not re-import the whole inbox.
  *  The scan start time is saved after the messages are handed over, so an interrupted scan reads
  *  the same messages again (the pipeline drops duplicates) instead of skipping any. */
-export async function scanBacklog(deps: {
-  settings: Settings;
-  scan: (sinceMillis: number) => Promise<SmsMessage[]>;
-  inject: (m: SmsMessage) => void;
-  now: () => number;
-}): Promise<number> {
+export async function scanBacklog(deps: { settings: Settings; scan: (sinceMillis: number) => Promise<SmsMessage[]>; inject: (m: SmsMessage) => void; now: () => number }): Promise<number> {
   const startedAt = deps.now();
   const messages = await deps.scan(lastScanAt(deps.settings));
   for (const m of messages) deps.inject(m);

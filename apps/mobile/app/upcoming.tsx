@@ -7,6 +7,7 @@ import { useAppState } from '../lib/app-state';
 import { BILLS_KEY, type Bill } from '../lib/bills';
 import { CARD_SETTINGS_KEY, isCard, outstandingOf, type CardSettings } from '../lib/cards';
 import { balanceAsOf } from '../lib/clock';
+import { LOANS_KEY, type Loan } from '../lib/loans';
 import { INSURANCE_KEY, upcomingPremiums, type Policy } from '../lib/insurance';
 import { DEPOSITS_KEY, SIPS_KEY, type Deposit, type Sip } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
@@ -14,7 +15,7 @@ import { todayIso } from '../lib/plans';
 import { groupUpcoming, premiumRows, upcomingRows, upcomingTotals, type UpcomingTag } from '../lib/upcoming';
 import { tone, useTheme, type Tone } from '../lib/theme';
 
-const TAG_TONE: Record<UpcomingTag, Tone> = { Bill: 'orange', SIP: 'purple', FD: 'blue', RD: 'teal', Card: 'red', Insurance: 'green' };
+const TAG_TONE: Record<UpcomingTag, Tone> = { Bill: 'orange', SIP: 'purple', FD: 'blue', RD: 'teal', Card: 'red', Insurance: 'green', EMI: 'red' };
 
 /** The next 30 days: bills, card dues, SIP instalments, deposits maturing and insurance premiums. */
 export default function Upcoming() {
@@ -26,6 +27,7 @@ export default function Upcoming() {
   const [deposits] = usePersisted<Deposit[]>(settings, DEPOSITS_KEY, []);
   const [sips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
   const [policies] = usePersisted<Policy[]>(settings, INSURANCE_KEY, []);
+  const [loans] = usePersisted<Loan[]>(settings, LOANS_KEY, []);
   const today = todayIso();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -33,7 +35,7 @@ export default function Upcoming() {
     void version;
     const entries = store.entries();
     const cards = accounts.filter(isCard).map((account) => ({ account, outstandingMinor: outstandingOf(balanceOf(account.id, account.currency, entries, balanceAsOf()).minor) }));
-    return upcomingRows({ bills, cards, cardSettings, deposits, sips, extra: premiumRows(upcomingPremiums(policies, today)) }, today);
+    return upcomingRows({ bills, cards, cardSettings, deposits, sips, loans, extra: premiumRows(upcomingPremiums(policies, today)) }, today);
   }, [version, store, accounts, bills, cardSettings, deposits, sips, policies, today]);
   const days = groupUpcoming(rows, today);
   const totals = upcomingTotals(rows);
@@ -77,7 +79,16 @@ export default function Upcoming() {
                     testID={`upcoming.row.${r.id}`}
                     disabled={!r.href}
                     onPress={() => r.href && router.push(r.href as Href)}
-                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: pressed ? p.fill : 'transparent', borderBottomWidth: i === d.rows.length - 1 ? 0 : 0.5, borderBottomColor: p.sep })}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 12,
+                      paddingVertical: 10,
+                      paddingHorizontal: 16,
+                      backgroundColor: pressed ? p.fill : 'transparent',
+                      borderBottomWidth: i === d.rows.length - 1 ? 0 : 0.5,
+                      borderBottomColor: p.sep,
+                    })}
                   >
                     <View style={{ width: 36, alignItems: 'center' }}>
                       <Text style={{ fontSize: 11, fontWeight: '600', color: r.overdue ? p.neg : p.sub, textTransform: 'uppercase' }}>{d.weekday}</Text>

@@ -16,14 +16,15 @@ export type BankConfigs = Record<string, BankConfig>;
 
 export const configFor = (configs: BankConfigs, a: Account): BankConfig => configs[a.id] ?? { fdWords: defaultFdWords(a.institution), templates: [] };
 
-export const accountForSender = (accounts: readonly Account[], sender: string): Account | undefined =>
-  accounts.find((a) => a.kind !== 'cash' && a.smsSenders.some((s) => senderMatches(s, sender)));
+export const accountForSender = (accounts: readonly Account[], sender: string): Account | undefined => accounts.find((a) => a.kind !== 'cash' && a.smsSenders.some((s) => senderMatches(s, sender)));
 
 /** Pipeline profiles: the usual ones, with each bank's taught spend and income messages tried first. */
 export function profilesWithTemplates(accounts: readonly Account[], configs: BankConfigs): BankProfile[] {
   const base = profilesFor(accounts);
   const taught = accounts.flatMap((a) => {
-    const patterns = configFor(configs, a).templates.map(templatePattern).filter((p) => p !== null);
+    const patterns = configFor(configs, a)
+      .templates.map(templatePattern)
+      .filter((p) => p !== null);
     if (!patterns.length || !a.smsSenders.length) return [];
     const usual = findProfile(a.smsSenders[0]!, base) ?? genericProfile(a.institution, a.smsSenders, a.currency);
     return [{ ...usual, bank: a.institution, senders: a.smsSenders, patterns: [...patterns, ...usual.patterns, ...GENERIC_PATTERNS] }];

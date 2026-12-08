@@ -47,9 +47,7 @@ const inWindow = (e: Entry, w: CycleWindow) => {
 
 /** This cycle's card entries, newest first. Opening balances and balance updates are left out. */
 export function cycleEntries(entries: readonly Entry[], accountId: string, w: CycleWindow): Entry[] {
-  return entries
-    .filter((e) => e.accountId === accountId && e.kind !== 'opening' && e.kind !== 'adjustment' && inWindow(e, w))
-    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  return entries.filter((e) => e.accountId === accountId && e.kind !== 'opening' && e.kind !== 'adjustment' && inWindow(e, w)).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 }
 
 /** Spend in the cycle, positive minor units: expenses less refunds. Payments to the card don't count. */

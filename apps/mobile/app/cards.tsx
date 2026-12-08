@@ -8,6 +8,7 @@ import { useAppState } from '../lib/app-state';
 import { shortDate } from '../lib/bills';
 import { CARD_SETTINGS_KEY, cardDueDate, cycleEntries, cycleSpend, cycleWindow, isCard, outstandingOf, utilisation, type CardSetting, type CardSettings } from '../lib/cards';
 import { balanceAsOf } from '../lib/clock';
+import { LOANS_KEY, blockedOn, loansOn, monthlyOn, type Loan } from '../lib/loans';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { entryMeta } from '../lib/present';
@@ -19,6 +20,7 @@ export default function Cards() {
   const { p } = useTheme();
   const { settings, accounts, store, version } = useAppState();
   const [all, setAll] = usePersisted<CardSettings>(settings, CARD_SETTINGS_KEY, {});
+  const [loans] = usePersisted<Loan[]>(settings, LOANS_KEY, []);
   const cards = accounts.filter(isCard);
   const entries = useMemo(() => (void version, store.entries()), [store, version]);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/wealth'));
@@ -52,7 +54,7 @@ export default function Cards() {
               const raw = balanceOf(a.id, a.currency, entries, balanceAsOf()).minor;
               const owed = outstandingOf(raw);
               const credit = raw > 0 ? raw : 0;
-              const use = utilisation(owed, (all[a.id] ?? {}).limitMinor);
+              const use = utilisation(owed + blockedOn(loans, a.id, todayIso()), (all[a.id] ?? {}).limitMinor);
               const f = (m: number) => formatMoney(money(m, a.currency));
               return (
                 <Pressable
@@ -99,6 +101,7 @@ export default function Cards() {
               setting={all[shown.id] ?? {}}
               onSave={(st) => setAll({ ...all, [shown.id]: st })}
               owedMinor={outstandingOf(balanceOf(shown.id, shown.currency, entries, balanceAsOf()).minor)}
+              loans={loans}
               entries={entries}
             />
           ) : (
@@ -110,7 +113,7 @@ export default function Cards() {
   );
 }
 
-function CardBlock({ account: a, setting: s, onSave, owedMinor, entries }: { account: Account; setting: CardSetting; onSave: (s: CardSetting) => void; owedMinor: number; entries: readonly Entry[] }) {
+function CardBlock({ account: a, setting: s, onSave, owedMinor, loans, entries }: { account: Account; setting: CardSetting; onSave: (s: CardSetting) => void; owedMinor: number; loans: readonly Loan[]; entries: readonly Entry[] }) {
   const router = useRouter();
   const { p } = useTheme();
   const { categories } = useAppState();
@@ -121,7 +124,10 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, entries }: { acc
   const w = cycleWindow(s.statementDay, today);
   const spend = cycleSpend(entries, a.id, w);
   const list = cycleEntries(entries, a.id, w);
-  const use = utilisation(owedMinor, s.limitMinor);
+  const blocked = blockedOn(loans, a.id, today);
+  const monthly = monthlyOn(loans, a.id, today);
+  const mine = loansOn(loans, a.id);
+  const use = utilisation(owedMinor + blocked, s.limitMinor);
   const due = cardDueDate(s, today);
   const usedTone = use && use.pct >= 80 ? tone(p, 'red').fg : use && use.pct >= 30 ? tone(p, 'orange').fg : tone(p, 'green').fg;
 
@@ -145,10 +151,13 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, entries }: { acc
             <PrimaryButton testID={`cards.pay.${a.id}`} tone="plain" label="Pay bill" onPress={() => router.push({ pathname: '/card-pay', params: { id: a.id } })} />
           </View>
         </View>
+        <Text testID={`cards.emi.${a.id}`} style={{ fontSize: 15, color: p.accent }} onPress={() => router.push({ pathname: '/loan', params: { card: a.id } })}>
+          Add a card loan
+        </Text>
         {use ? (
           <View style={{ gap: 6 }}>
             <Bar pct={use.pct} color={usedTone} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
               <Text testID={`cards.used.${a.id}`} style={{ fontSize: 13, color: p.sub }}>{`Used ${use.pct}% of ${fmt(s.limitMinor!)}`}</Text>
               <Text style={{ fontSize: 13, color: p.sub }}>{`Available ${fmt(use.availableMinor)}`}</Text>
             </View>
@@ -159,6 +168,10 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, entries }: { acc
       </Card>
 
       <Card>
+        {mine.map((l) => (
+          <Row key={l.id} testID={`cards.loan.${l.id}`} title={l.name} meta={`EMI ${fmt(l.emiMinor)} a month`} value={fmt(blockedOn([l], a.id, today))} chevron onPress={() => router.push({ pathname: '/loan', params: { id: l.id } })} />
+        ))}
+        {mine.length ? <Row testID={`cards.loans.${a.id}`} title="Loans on this card" meta={monthly ? `${fmt(monthly)} a month goes out as EMI` : 'All paid off'} value={`Blocks ${fmt(blocked)}`} /> : null}
         <Row title="This cycle spend" meta={`${shortDate(w.start)} to ${shortDate(w.end)}`} value={fmt(spend)} />
         <Row title="Due date" value={due ? shortDate(due) : 'Not set'} valueColor={due ? p.text : p.sub} />
         <Row title="Minimum due" value={s.minDueMinor ? fmt(s.minDueMinor) : 'Not known'} valueColor={s.minDueMinor ? p.text : p.sub} last={!editing} />

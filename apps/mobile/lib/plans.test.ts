@@ -4,8 +4,7 @@ import { budgetRows, budgetTotal, daysLeftInMonth, openTotals, parseStatement, p
 import type { Person } from './persisted';
 
 const now = new Date(2026, 10, 27, 12, 0);
-const spend = (id: string, minor: number, categoryId: string, at = '2026-11-10T10:00') =>
-  anEntry({ id, kind: 'expense', money: { minor: -minor, currency: 'AED' }, categoryId, occurredAt: at });
+const spend = (id: string, minor: number, categoryId: string, at = '2026-11-10T10:00') => anEntry({ id, kind: 'expense', money: { minor: -minor, currency: 'AED' }, categoryId, occurredAt: at });
 
 describe('budgets', () => {
   it('sums this month per category and flags warn and over', () => {

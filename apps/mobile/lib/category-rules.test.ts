@@ -38,7 +38,12 @@ describe('ruleFor', () => {
     expect(ruleFor('UBER EATS order 54.00', rules)).toBe('dining');
   });
   it('keeps the earlier rule on a tie', () => {
-    expect(ruleFor('spinneys', [{ categoryId: 'a', keywords: ['spinneys'] }, { categoryId: 'b', keywords: ['Spinneys'] }])).toBe('a');
+    expect(
+      ruleFor('spinneys', [
+        { categoryId: 'a', keywords: ['spinneys'] },
+        { categoryId: 'b', keywords: ['Spinneys'] },
+      ]),
+    ).toBe('a');
   });
   it('returns null for no match, no text or no rules', () => {
     expect(ruleFor('Noon order', rules)).toBeNull();
@@ -78,7 +83,13 @@ describe('suggestWithRules', () => {
     expect(suggestWithRules({ body: 'SALARY credited', minor: 500_000, suggested: undefined }, rules, cats)).toBe('salary');
   });
   it('keeps the pipeline pick when the rule category no longer exists', () => {
-    expect(suggestWithRules({ merchant: 'Talabat', minor: -100, suggested: 'transport' }, rules, cats.filter((c) => c.id !== 'dining'))).toBe('transport');
+    expect(
+      suggestWithRules(
+        { merchant: 'Talabat', minor: -100, suggested: 'transport' },
+        rules,
+        cats.filter((c) => c.id !== 'dining'),
+      ),
+    ).toBe('transport');
   });
 });
 

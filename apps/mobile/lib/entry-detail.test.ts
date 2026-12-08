@@ -32,8 +32,18 @@ describe('splitting', () => {
     expect(splitError(total, [{ name: ' ', minor: 10 }])).toBe('Add a name for each person');
     expect(splitError(total, [{ name: 'Sara', minor: 0 }])).toBe('Enter a share for each person');
     expect(splitError(total, [{ name: 'Sara', minor: NaN }])).toBe('Enter a share for each person');
-    expect(splitError(total, [{ name: 'Sara', minor: 6000 }, { name: 'Omar', minor: 4001 }])).toBe('Shares add up to more than the bill');
-    expect(splitError(total, [{ name: 'Sara', minor: 6000 }, { name: 'Omar', minor: 4000 }])).toBeNull();
+    expect(
+      splitError(total, [
+        { name: 'Sara', minor: 6000 },
+        { name: 'Omar', minor: 4001 },
+      ]),
+    ).toBe('Shares add up to more than the bill');
+    expect(
+      splitError(total, [
+        { name: 'Sara', minor: 6000 },
+        { name: 'Omar', minor: 4000 },
+      ]),
+    ).toBeNull();
   });
   it('makes "they owe me" records named after the bill', () => {
     let n = 0;

@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { anEntry } from '@tijori/test-kit';
 import { spendByCurrency } from './spend';
 
-const expense = (id: string, minor: number, currency: 'AED' | 'USD' | 'INR', categoryId: string) =>
-  anEntry({ id, kind: 'expense', money: { minor: -minor, currency }, categoryId });
+const expense = (id: string, minor: number, currency: 'AED' | 'USD' | 'INR', categoryId: string) => anEntry({ id, kind: 'expense', money: { minor: -minor, currency }, categoryId });
 
 describe('spendByCurrency', () => {
   it('keeps AED, USD and INR in separate groups', () => {

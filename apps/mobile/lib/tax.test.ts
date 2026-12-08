@@ -1,25 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { money, NEW_REGIME, type Account, type Entry } from '@tijori/core';
 import { depositMaturity, type Deposit } from './investments';
-import {
-  accruedInterest,
-  filingDue,
-  fyLabel,
-  fyOf,
-  fyRange,
-  guessClass,
-  hasSlabs,
-  interestInFy,
-  isInterestEntry,
-  nriTax,
-  shiftFy,
-  taxYear,
-  withAccount,
-  withYear,
-  zoneBarPos,
-  zoneOf,
-  type TaxSettings,
-} from './tax';
+import { accruedInterest, filingDue, fyLabel, fyOf, fyRange, guessClass, hasSlabs, interestInFy, isInterestEntry, nriTax, shiftFy, taxYear, withAccount, withYear, zoneBarPos, zoneOf, type TaxSettings } from './tax';
 
 const rs = (n: number) => n * 100;
 const L = rs(1_00_000);

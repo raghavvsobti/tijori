@@ -1,10 +1,7 @@
 import type { ImportedHolding } from './holdings';
 import { sha256Hex } from './sha256';
 
-export type HttpFetch = (
-  url: string,
-  init?: { method?: string; headers?: Record<string, string>; body?: string },
-) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown>; text: () => Promise<string> }>;
+export type HttpFetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown>; text: () => Promise<string> }>;
 
 const paise = (n: unknown): number => Math.round(Number(n) * 100);
 
@@ -41,7 +38,12 @@ export const kiteLoginUrl = (apiKey: string) => `https://kite.zerodha.com/connec
 export function kiteRequestToken(url: string): string | null {
   const q = url.split('?')[1];
   if (!q) return null;
-  const params = new Map(q.split('#')[0]!.split('&').map((kv) => kv.split('=').map(decodeURIComponent) as [string, string]));
+  const params = new Map(
+    q
+      .split('#')[0]!
+      .split('&')
+      .map((kv) => kv.split('=').map(decodeURIComponent) as [string, string]),
+  );
   return params.get('status') === 'success' || params.has('request_token') ? (params.get('request_token') ?? null) : null;
 }
 

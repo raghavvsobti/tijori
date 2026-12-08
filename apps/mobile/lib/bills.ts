@@ -214,8 +214,7 @@ export function billReminders(bills: readonly Bill[], now: string): Reminder[] {
     if (!next || paymentFor(b, next)) continue;
     const amount = billAmount(b);
     const what = amount > 0 ? `${b.name}: ${b.varies ? 'about ' : ''}${fmt(amount, b.currency)}` : b.name;
-    if (b.remindDays > 0)
-      out.push({ id: `bill-${b.id}-early`, at: `${addDays(next, -b.remindDays)}T09:00`, title: `Bill due in ${plural(b.remindDays)}`, text: `${what} is due on ${shortDate(next)}.` });
+    if (b.remindDays > 0) out.push({ id: `bill-${b.id}-early`, at: `${addDays(next, -b.remindDays)}T09:00`, title: `Bill due in ${plural(b.remindDays)}`, text: `${what} is due on ${shortDate(next)}.` });
     out.push({ id: `bill-${b.id}-day`, at: `${next}T09:00`, title: 'Bill due today', text: `${what}. Mark it paid in Tijori once done.` });
   }
   return out.filter((r) => r.at > now).sort((a, b) => a.at.localeCompare(b.at));

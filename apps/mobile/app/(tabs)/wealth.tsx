@@ -25,6 +25,7 @@ const HREF: Record<string, string> = {
   other: '/assets?group=other',
   lent: '/give-take',
   loans: '/properties',
+  emis: '/loans',
   owed: '/give-take',
 };
 
@@ -203,7 +204,7 @@ export default function NetWorth() {
               .map((x, i) => (
                 <Row
                   key={x.key}
-                  icon={x.key === 'loans' ? 'home2' : 'givetake'}
+                  icon={x.key === 'loans' ? 'home2' : x.key === 'emis' ? 'bills' : 'givetake'}
                   iconTone="red"
                   title={x.label}
                   value={`−${fmt(x.minor)}`}
@@ -257,6 +258,7 @@ export default function NetWorth() {
           />
         ))}
         <Row icon="givetake" iconTone="orange" title="Give & Take" meta="Money you lent or owe" chevron onPress={() => router.push('/give-take')} />
+        <Row testID="wealth.loans" icon="bills" iconTone="red" title="Card loans" meta="EMIs and what is left" chevron onPress={() => router.push('/loans')} />
         <Row testID="wealth.cards" icon="card" iconTone="purple" title="Credit cards" meta="Bills, limits and due dates" chevron onPress={() => router.push('/cards')} />
         <Row testID="wealth.add-card" icon="plus" iconTone="purple" title="Add a credit card" meta="Track what you owe on it" chevron onPress={() => router.push({ pathname: '/bank', params: { kind: 'card' } })} />
         <Row icon="bank" iconTone="blue" title="Banks & accounts" meta="Add a bank or change one" chevron onPress={() => router.push('/banks')} last />
