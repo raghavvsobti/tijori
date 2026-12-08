@@ -181,9 +181,9 @@ export default function Home() {
         )}
       </Card>
 
+      <SectionHeader testID="home.upcoming.all" title="Upcoming" onSeeAll={() => router.push('/upcoming?all=1')} />
       {soon.length + soonInvest.length > 0 ? (
         <>
-          <SectionHeader title="Upcoming" />
           <Card>
             {soonInvest.map((u, i) => (
               <Row

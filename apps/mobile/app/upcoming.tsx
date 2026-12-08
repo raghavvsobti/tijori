@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { balanceOf, formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, Empty, GroupLabel, NavLink, PrimaryButton, Segmented, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
@@ -29,7 +29,8 @@ export default function Upcoming() {
   const [policies] = usePersisted<Policy[]>(settings, INSURANCE_KEY, []);
   const [loans] = usePersisted<Loan[]>(settings, LOANS_KEY, []);
   const today = todayIso();
-  const [all, setAll] = useState(false);
+  const params = useLocalSearchParams<{ all?: string }>();
+  const [all, setAll] = useState(params.all === '1');
   const [page, setPage] = useState(0);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 

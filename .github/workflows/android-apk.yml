@@ -13,7 +13,7 @@ permissions:
 
 # A newer push makes the build in progress useless: stop it and build the latest.
 concurrency:
-  group: apk-${{ github.ref }}
+  group: apk-${{ contains(github.event.head_commit.message, '[apk]') && 'build' || github.run_id }}
   cancel-in-progress: true
 
 jobs:

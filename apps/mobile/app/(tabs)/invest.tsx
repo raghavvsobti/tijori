@@ -204,7 +204,7 @@ export default function Invest() {
       </Card>
 
       <Card>
-        <Row testID="invest.upcoming" icon="calendar" iconTone="blue" title="Upcoming" meta="Bills, SIPs, FDs and premiums in the next 30 days" chevron onPress={() => router.push('/upcoming')} />
+        <Row testID="invest.upcoming" icon="calendar" iconTone="blue" title="Upcoming" meta="Bills, SIPs, FDs, EMIs and premiums. 30 days or view all" chevron onPress={() => router.push('/upcoming')} />
         <Row testID="invest.bills" icon="bills" iconTone="orange" title="Bills" meta="Due dates, reminders, mark paid" chevron onPress={() => router.push('/bills')} />
         <Row testID="invest.cards" icon="card" iconTone="purple" title="Credit cards" meta="Outstanding, limit used, due date" chevron onPress={() => router.push('/cards')} />
         <Row testID="invest.insurance" icon="shield" iconTone="teal" title="Insurance" meta="Policies, cover, premiums and renewals" chevron onPress={() => router.push('/insurance')} />
