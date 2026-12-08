@@ -3,7 +3,10 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BANK_PROFILES, balanceOf, findProfile, formatMoney, type Account, type AccountKind, type CurrencyCode } from '@tijori/core';
 import { Card, GroupLabel, NavLink, PrimaryButton, Segmented, SheetScreen, noOutline } from '../components/ui';
+import * as Clipboard from 'expo-clipboard';
 import { useAppState } from '../lib/app-state';
+import { readJson, writeJson } from '../lib/persisted';
+import { BANK_DETAILS_KEY, hasDetail, transferText, type BankDetail, type BankDetails } from '../lib/report';
 import { newId } from '../lib/ids';
 import { tryParseAmount } from '../lib/amount';
 import { balanceAsOf, nowLocal } from '../lib/clock';
@@ -25,7 +28,7 @@ export default function BankSheet() {
   const router = useRouter();
   const { p } = useTheme();
   const { id, kind: kindParam } = useLocalSearchParams<{ id?: string; kind?: string }>();
-  const { accounts, saveAccount, removeAccount, addEntry, store } = useAppState();
+  const { accounts, saveAccount, removeAccount, addEntry, store, settings } = useAppState();
   const existing = accounts.find((a) => a.id === id);
   const [name, setName] = useState(existing?.institution ?? '');
   const [kind, setKind] = useState<AccountKind>(existing?.kind ?? (kindParam === 'card' || kindParam === 'cash' ? kindParam : 'bank'));
@@ -34,6 +37,9 @@ export default function BankSheet() {
   const [senders, setSenders] = useState(existing?.smsSenders.join(', ') ?? '');
   const current = existing ? balanceOf(existing.id, existing.currency, store.entries(), balanceAsOf()).minor : 0;
   const [balanceText, setBalanceText] = useState(existing ? ((existing.kind === 'card' ? -current : current) / 100).toFixed(2) : '');
+  const saved0 = existing ? (readJson<BankDetails>(settings, BANK_DETAILS_KEY, {})[existing.id] ?? {}) : {};
+  const [det, setDet] = useState<BankDetail>(saved0);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/banks'));
@@ -76,6 +82,18 @@ export default function BankSheet() {
       target = isCard ? -typed : typed;
     }
     saveAccount(account);
+    {
+      const all = readJson<BankDetails>(settings, BANK_DETAILS_KEY, {});
+      const clean = Object.fromEntries(
+        Object.entries(det)
+          .map(([k, v]) => [k, (v ?? '').trim()])
+          .filter(([, v]) => v),
+      ) as BankDetail;
+      const next = { ...all };
+      if (kind === 'bank' && hasDetail(clean)) next[account.id] = clean;
+      else delete next[account.id];
+      writeJson(settings, BANK_DETAILS_KEY, next);
+    }
     if (target !== null && target !== current) {
       addEntry({
         id: newId('ent'),
@@ -149,6 +167,64 @@ export default function BankSheet() {
             ? `Tijori has ${formatMoney({ minor: current, currency })}. Type what your bank shows and Tijori logs the difference as a balance update.`
             : 'What this account holds today. Leave empty for zero.'}
       </Text>
+      {kind === 'bank' ? (
+        <>
+          <GroupLabel>Transfer details</GroupLabel>
+          <Card>
+            {field('Holder name', <TextInput testID="bank.holder" value={det.holder ?? ''} onChangeText={(v) => setDet({ ...det, holder: v })} placeholder="Name on account" placeholderTextColor={p.chev} style={input} />)}
+            {field('Account no.', <TextInput testID="bank.number" value={det.number ?? ''} onChangeText={(v) => setDet({ ...det, number: v })} placeholder="Optional" placeholderTextColor={p.chev} keyboardType="number-pad" style={input} />)}
+            {field(
+              'IBAN',
+              <TextInput
+                testID="bank.iban"
+                value={det.iban ?? ''}
+                onChangeText={(v) => setDet({ ...det, iban: v.toUpperCase().replace(/\s/g, '') })}
+                placeholder="AE..."
+                placeholderTextColor={p.chev}
+                autoCapitalize="characters"
+                style={input}
+              />,
+            )}
+            {field(
+              'IFSC',
+              <TextInput
+                testID="bank.ifsc"
+                value={det.ifsc ?? ''}
+                onChangeText={(v) => setDet({ ...det, ifsc: v.toUpperCase().replace(/\s/g, '') })}
+                placeholder="Indian banks"
+                placeholderTextColor={p.chev}
+                autoCapitalize="characters"
+                style={input}
+              />,
+            )}
+            {field(
+              'SWIFT / BIC',
+              <TextInput
+                testID="bank.swift"
+                value={det.swift ?? ''}
+                onChangeText={(v) => setDet({ ...det, swift: v.toUpperCase().replace(/\s/g, '') })}
+                placeholder="Optional"
+                placeholderTextColor={p.chev}
+                autoCapitalize="characters"
+                style={input}
+              />,
+            )}
+            {field('Branch', <TextInput testID="bank.branch" value={det.branch ?? ''} onChangeText={(v) => setDet({ ...det, branch: v })} placeholder="Optional" placeholderTextColor={p.chev} style={input} />, true)}
+          </Card>
+          <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>Stays on this phone. It goes into a report or backup only when you choose to share one.</Text>
+          {name.trim() && hasDetail(det) ? (
+            <PrimaryButton
+              testID="bank.copy"
+              tone="plain"
+              label={copied ? 'Copied' : 'Copy details to share'}
+              onPress={() => {
+                void Clipboard.setStringAsync(transferText({ institution: name.trim(), currency, kind, ...(last4 ? { last4 } : {}) }, det, false));
+                setCopied(true);
+              }}
+            />
+          ) : null}
+        </>
+      ) : null}
       {!isCash ? (
         <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
           Open your SMS app and look at who sends this bank’s alerts, like “AD-SBIINB” or “ADCBAlert”. Type that name. Separate more than one with a comma.
