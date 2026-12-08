@@ -8,6 +8,7 @@ import { nowLocal } from './clock';
 import { DEPOSITS_KEY, SIPS_KEY, remindersFor, type Deposit, type Sip } from './investments';
 import { readJson, usePersisted, writeJson } from './persisted';
 import { INSURANCE_KEY, insuranceReminders, type Policy } from './insurance';
+import { LOANS_KEY, emiReminders, type Loan } from './loans';
 import { NOTIFY_SETTINGS_KEY, planReminders, withDefaults, type NotifySettings } from './notify-settings';
 
 const SCHEDULED_KEY = 'scheduledReminders';
@@ -21,6 +22,7 @@ export function ReminderSync() {
   const [bills] = usePersisted<Bill[]>(settings, BILLS_KEY, []);
   const [cardSettings] = usePersisted<CardSettings>(settings, CARD_SETTINGS_KEY, {});
   const [policies] = usePersisted<Policy[]>(settings, INSURANCE_KEY, []);
+  const [loans] = usePersisted<Loan[]>(settings, LOANS_KEY, []);
   const [notify] = usePersisted<Partial<NotifySettings> | null>(settings, NOTIFY_SETTINGS_KEY, null);
 
   useEffect(() => {
@@ -31,11 +33,15 @@ export function ReminderSync() {
     const ns = withDefaults(notify);
     const plan = [
       ...planReminders(remindersFor(deposits, sips, now), ns, 'fdSip'),
-      ...planReminders([...billReminders(bills, now), ...cardReminders(accounts, cardSettings, now), ...insuranceReminders(policies, now)], ns, 'bills'),
+      ...planReminders([...billReminders(bills, now), ...cardReminders(accounts, cardSettings, now), ...insuranceReminders(policies, now), ...emiReminders(loans, now)], ns, 'bills'),
     ];
     plan.forEach((r) => scheduleReminder(r.id, r.at, r.title, r.text));
-    writeJson(settings, SCHEDULED_KEY, plan.map((r) => r.id));
-  }, [settings, deposits, sips, bills, accounts, cardSettings, policies, notify]);
+    writeJson(
+      settings,
+      SCHEDULED_KEY,
+      plan.map((r) => r.id),
+    );
+  }, [settings, deposits, sips, bills, accounts, cardSettings, policies, loans, notify]);
 
   return null;
 }
