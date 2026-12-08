@@ -19,7 +19,6 @@ import { readImageText } from '../modules/sms-reader';
 
 type Kind = 'expense' | 'income';
 
-
 /** A manual entry for spend that never arrives by SMS: cash, a friend's transfer. */
 export default function AddLog() {
   const router = useRouter();
@@ -37,7 +36,7 @@ export default function AddLog() {
   const [categoryId, setCategoryId] = useState<string | undefined>(params.category);
   const [error, setError] = useState('');
   const [date, setDate] = useState(nowLocal().slice(0, 10));
-  const [keep, setKeep] = useState(true);
+  const [keep, setKeep] = useState(accounts.find((a) => a.id === params.account)?.kind !== 'card');
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const cats = categories.filter((c) => c.kind === kind);
   // Behind the account's last balance update? Then the bank balance the user typed likely includes it.
@@ -127,7 +126,11 @@ export default function AddLog() {
             <Icon name="camera" size={18} color={p.accent} />
             <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>Scan bill</Text>
           </Pressable>
-          <Pressable testID="add-log.bill-gallery" onPress={() => void scan('gallery')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 12, backgroundColor: p.card }}>
+          <Pressable
+            testID="add-log.bill-gallery"
+            onPress={() => void scan('gallery')}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 12, backgroundColor: p.card }}
+          >
             <Icon name="doc" size={18} color={p.accent} />
             <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>From photos</Text>
           </Pressable>
@@ -192,7 +195,15 @@ export default function AddLog() {
             style={{ ...noOutline, flex: 1, minWidth: 0, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
           />
         </View>
-        {past ? <FormSwitch label="Already in my balance" hint="Adds it to history, keeps today’s balance" value={keep} onChange={setKeep} last /> : null}
+        {past ? (
+          <FormSwitch
+            label={account?.kind === 'card' ? 'Already in what I owe' : 'Already in my balance'}
+            hint={account?.kind === 'card' ? 'Adds it to history, keeps today’s owed amount' : 'Adds it to history, keeps today’s balance'}
+            value={keep}
+            onChange={setKeep}
+            last
+          />
+        ) : null}
       </Card>
 
       <GroupLabel>Account</GroupLabel>
@@ -200,7 +211,10 @@ export default function AddLog() {
         {accounts.map((a, i) => (
           <Pressable
             key={a.id}
-            onPress={() => setAccountId(a.id)}
+            onPress={() => {
+              setAccountId(a.id);
+              setKeep(a.kind !== 'card');
+            }}
             style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: i === accounts.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}
           >
             <Text style={{ fontSize: 17, color: p.text }}>{accountLabel(a)}</Text>

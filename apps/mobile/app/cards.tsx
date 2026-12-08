@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { balanceOf, formatMoney, money, type Account, type CurrencyCode, type Entry } from '@tijori/core';
 import { FormInput, FormRow, num } from '../components/form';
-import { Bar, Card, Empty, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
+import { Bar, Card, Empty, GroupLabel, Icon, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { shortDate } from '../lib/bills';
 import { CARD_SETTINGS_KEY, cardDueDate, cycleEntries, cycleSpend, cycleWindow, isCard, outstandingOf, utilisation, type CardSetting, type CardSettings } from '../lib/cards';
@@ -22,6 +22,10 @@ export default function Cards() {
   const cards = accounts.filter(isCard);
   const entries = useMemo(() => (void version, store.entries()), [store, version]);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/wealth'));
+  const { width } = useWindowDimensions();
+  const tileW = Math.min(width - 40, 420);
+  const [sel, setSel] = useState(0);
+  const shown = cards[Math.min(sel, cards.length)];
 
   return (
     <SheetScreen testID="cards.screen" title="Credit cards" left={<NavLink testID="cards.back" label="Wealth" onPress={close} />}>
@@ -33,9 +37,73 @@ export default function Cards() {
           </View>
         </Card>
       ) : (
-        cards.map((a) => <CardBlock key={a.id} account={a} setting={all[a.id] ?? {}} onSave={(s) => setAll({ ...all, [a.id]: s })} owedMinor={outstandingOf(balanceOf(a.id, a.currency, entries, balanceAsOf()).minor)} entries={entries} />)
+        <>
+          <ScrollView
+            testID="cards.slider"
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={tileW + 10}
+            decelerationRate="fast"
+            contentContainerStyle={{ gap: 10 }}
+            style={{ marginHorizontal: -4 }}
+            onMomentumScrollEnd={(e) => setSel(Math.max(0, Math.min(cards.length, Math.round(e.nativeEvent.contentOffset.x / (tileW + 10)))))}
+          >
+            {cards.map((a, i) => {
+              const owed = outstandingOf(balanceOf(a.id, a.currency, entries, balanceAsOf()).minor);
+              const use = utilisation(owed, (all[a.id] ?? {}).limitMinor);
+              const f = (m: number) => formatMoney(money(m, a.currency));
+              return (
+                <Pressable
+                  key={a.id}
+                  testID={`cards.tile.${a.id}`}
+                  onPress={() => setSel(i)}
+                  style={{ width: tileW, height: 160, borderRadius: 18, padding: 16, backgroundColor: p.accent, justifyContent: 'space-between', opacity: i === sel ? 1 : 0.7 }}
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>{a.institution}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>{a.currency}</Text>
+                  </View>
+                  <View>
+                    <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)' }}>Owed</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 26, fontWeight: '700', color: '#fff', fontVariant: ['tabular-nums'] }}>
+                      {f(owed)}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: 15, fontWeight: '600', letterSpacing: 2, color: '#fff' }}>{`•••• ${a.last4 ?? '····'}`}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>{use ? `Available ${f(use.availableMinor)}` : 'No limit set'}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+            <Pressable
+              testID="cards.add-tile"
+              onPress={() => router.push({ pathname: '/bank', params: { kind: 'card' } })}
+              style={{ width: tileW, height: 160, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            >
+              <Icon name="plus" size={28} color={p.accent} />
+              <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>Add a card</Text>
+            </Pressable>
+          </ScrollView>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
+            {[...cards.map((a) => a.id), 'add'].map((k, j) => (
+              <View key={k} style={{ width: j === sel ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: j === sel ? p.text : p.chev }} />
+            ))}
+          </View>
+          {shown ? (
+            <CardBlock
+              key={shown.id}
+              account={shown}
+              setting={all[shown.id] ?? {}}
+              onSave={(st) => setAll({ ...all, [shown.id]: st })}
+              owedMinor={outstandingOf(balanceOf(shown.id, shown.currency, entries, balanceAsOf()).minor)}
+              entries={entries}
+            />
+          ) : (
+            <Text style={{ textAlign: 'center', fontSize: 15, color: p.sub }}>Tap Add a card to track another one.</Text>
+          )}
+        </>
       )}
-      {cards.length ? <PrimaryButton testID="cards.add-another" tone="plain" label="Add another card" onPress={() => router.push({ pathname: '/bank', params: { kind: 'card' } })} /> : null}
     </SheetScreen>
   );
 }
@@ -57,7 +125,6 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, entries }: { acc
 
   return (
     <View style={{ gap: 6 }}>
-      <GroupLabel>{`${a.institution} · ${c}`}</GroupLabel>
       <Card style={{ padding: 16, gap: 12 }}>
         <View style={{ gap: 2 }}>
           <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Outstanding</Text>
@@ -68,12 +135,12 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, entries }: { acc
             Update amount owed
           </Text>
         </View>
-        <View style={{ height: 150, borderRadius: 14, padding: 16, backgroundColor: p.accent, justifyContent: 'space-between' }}>
-          <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>{a.institution}</Text>
-          <View style={{ width: 34, height: 24, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.35)' }} />
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-            <Text style={{ fontSize: 17, fontWeight: '600', letterSpacing: 2, color: '#fff' }}>{`•••• ${a.last4 ?? '····'}`}</Text>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>Credit card</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <PrimaryButton testID={`cards.spend.${a.id}`} label="Add spend" onPress={() => router.push({ pathname: '/add-log', params: { account: a.id } })} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <PrimaryButton testID={`cards.pay.${a.id}`} tone="plain" label="Pay bill" onPress={() => router.push({ pathname: '/card-pay', params: { id: a.id } })} />
           </View>
         </View>
         {use ? (
