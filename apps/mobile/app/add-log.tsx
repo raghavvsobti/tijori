@@ -36,8 +36,10 @@ export default function AddLog() {
   const [categoryId, setCategoryId] = useState<string | undefined>(params.category);
   const [error, setError] = useState('');
   const [date, setDate] = useState(nowLocal().slice(0, 10));
-  const [keep, setKeep] = useState(accounts.find((a) => a.id === params.account)?.kind !== 'card');
+  // null until the user flips the switch: a card defaults to "not in what I owe", anything else to "already in my balance".
+  const [keepChoice, setKeep] = useState<boolean | null>(null);
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
+  const keep = keepChoice ?? account?.kind !== 'card';
   const cats = categories.filter((c) => c.kind === kind);
   // Behind the account's last balance update? Then the bank balance the user typed likely includes it.
   const past = !!account && isDate(date) && !!anchorAfter(store.entries(), account.id, `${date}T12:00`);
@@ -213,7 +215,7 @@ export default function AddLog() {
             key={a.id}
             onPress={() => {
               setAccountId(a.id);
-              setKeep(a.kind !== 'card');
+              setKeep(null);
             }}
             style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: i === accounts.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}
           >

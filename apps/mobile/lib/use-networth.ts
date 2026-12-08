@@ -16,13 +16,14 @@ export function useNetWorth(): { holdings: Holdings; currencies: CurrencyCode[];
   const [assets] = usePersisted<OtherAsset[]>(settings, ASSETS_KEY, []);
   const [people] = usePersisted<Person[]>(settings, PEOPLE_KEY, []);
   const [off] = usePersisted<string[]>(settings, COUNT_OFF_KEY, []);
-  return useMemo(() => {
+  const memo = useMemo(() => {
     const holdings: Holdings = { deposits, sips, stocks, properties, assets, people };
     const today = todayIso();
     const currencies = currenciesHeld([...new Set(accounts.map((a) => a.currency))], holdings);
     const byCurrency = Object.fromEntries(currencies.map((c) => [c, breakdown(c, netWorthByCurrency[c] ?? 0, holdings, today, cardOwedByCurrency[c] ?? 0)]));
-    return { holdings, currencies, byCurrency, off };
+    return { holdings, currencies, byCurrency };
     // version: ledger changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deposits, sips, stocks, properties, assets, people, accounts, netWorthByCurrency, cardOwedByCurrency, version]);
+  return { ...memo, off };
 }
