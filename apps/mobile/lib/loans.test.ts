@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedOn, emiFor, monthlyOn, totalPayable, emisLeft, endsOn, loanRows, nextEmi, outstandingMinor, type Loan } from './loans';
+import { emiReminders, blockedOn, emiFor, monthlyOn, totalPayable, emisLeft, endsOn, loanRows, nextEmi, outstandingMinor, type Loan } from './loans';
 
 const loan: Loan = { id: 'l1', name: 'Phone EMI', currency: 'AED', emiMinor: 20000, day: 5, left: 10, asOf: '2026-12-08' };
 
@@ -70,5 +70,17 @@ describe('a loan whose first EMI is set by the statement', () => {
     expect(emisLeft(enbd, '2027-01-28')).toBe(11);
     expect(totalPayable(enbd)).toBe(264541);
     expect(blockedOn([enbd], 'c', '2026-12-08')).toBe(12 * 21592);
+  });
+});
+
+describe('EMI reminders', () => {
+  it('rings the evening before and on the day, for the next three EMIs', () => {
+    const r = emiReminders([loan], '2026-12-08T10:00');
+    expect(r.map((x) => x.at)).toEqual(['2027-01-04T19:00', '2027-01-05T09:00', '2027-02-04T19:00', '2027-02-05T09:00', '2027-03-04T19:00', '2027-03-05T09:00']);
+    expect(r[1]!.text).toContain('Phone EMI');
+  });
+  it('skips ones already past and paid off loans', () => {
+    expect(emiReminders([loan], '2027-01-05T10:00').map((x) => x.at)[0]).toBe('2027-02-04T19:00');
+    expect(emiReminders([loan], '2030-01-01T10:00')).toEqual([]);
   });
 });

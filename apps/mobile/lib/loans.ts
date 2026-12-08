@@ -1,4 +1,5 @@
-import type { CurrencyCode, IsoDate } from '@tijori/core';
+import { addDays, formatMoney, money, type CurrencyCode, type IsoDate } from '@tijori/core';
+import type { Reminder } from './investments';
 import type { UpcomingRow } from './upcoming';
 
 /** Settings key for loans and EMIs, such as a credit card EMI or a personal loan. */
@@ -116,4 +117,22 @@ export function loanRows(loans: readonly Loan[], today: IsoDate, end: IsoDate): 
     rows.push({ id: `loan-${l.id}-${next}`, on: next, name: l.name, tag: 'EMI', meta: `${emisLeft(l, today)} left`, amountMinor: l.emiMinor, currency: l.currency, direction: 'out', href: `/loan?id=${l.id}` });
   }
   return rows;
+}
+
+/** Phone reminders for the next three EMIs of each loan: the evening before at 7pm and on the day at 9am. Only future ones. */
+export function emiReminders(loans: readonly Loan[], now: string): Reminder[] {
+  const today = now.slice(0, 10);
+  const out: Reminder[] = [];
+  for (const l of loans) {
+    const left = emisLeft(l, today);
+    let next = nextEmi(l, today);
+    const amount = formatMoney(money(l.emiMinor, l.currency));
+    for (let i = 0; i < Math.min(3, left) && next; i++) {
+      out.push({ id: `emi-${l.id}-${next}-eve`, at: `${addDays(next, -1)}T19:00`, title: 'EMI tomorrow', text: `${l.name}: ${amount} is billed tomorrow. Keep the card limit and balance ready.` });
+      out.push({ id: `emi-${l.id}-${next}-day`, at: `${next}T09:00`, title: 'EMI today', text: `${l.name}: ${amount} is billed today.` });
+      const after: Loan = { ...l, asOf: next, left: left - i - 1 };
+      next = nextEmi(after, next);
+    }
+  }
+  return out.filter((r) => r.at > now).sort((a, b) => a.at.localeCompare(b.at));
 }
