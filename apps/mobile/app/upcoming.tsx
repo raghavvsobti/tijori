@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { balanceOf, formatMoney, money, type CurrencyCode } from '@tijori/core';
-import { Card, Empty, GroupLabel, NavLink, SheetScreen } from '../components/ui';
+import { Card, Empty, GroupLabel, NavLink, PrimaryButton, Segmented, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { BILLS_KEY, type Bill } from '../lib/bills';
 import { CARD_SETTINGS_KEY, isCard, outstandingOf, type CardSettings } from '../lib/cards';
@@ -12,12 +12,12 @@ import { INSURANCE_KEY, upcomingPremiums, type Policy } from '../lib/insurance';
 import { DEPOSITS_KEY, SIPS_KEY, type Deposit, type Sip } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
-import { groupUpcoming, premiumRows, upcomingRows, upcomingTotals, type UpcomingTag } from '../lib/upcoming';
+import { allHorizon, groupUpcoming, paginate, premiumRows, upcomingRows, upcomingTotals, type UpcomingTag } from '../lib/upcoming';
 import { tone, useTheme, type Tone } from '../lib/theme';
 
 const TAG_TONE: Record<UpcomingTag, Tone> = { Bill: 'orange', SIP: 'purple', FD: 'blue', RD: 'teal', Card: 'red', Insurance: 'green', EMI: 'red' };
 
-/** The next 30 days: bills, card dues, SIP instalments, deposits maturing and insurance premiums. */
+/** The next 30 days, or everything ahead, a page at a time: bills, card dues, SIP instalments, deposits maturing and insurance premiums. */
 export default function Upcoming() {
   const router = useRouter();
   const { p } = useTheme();
@@ -29,22 +29,38 @@ export default function Upcoming() {
   const [policies] = usePersisted<Policy[]>(settings, INSURANCE_KEY, []);
   const [loans] = usePersisted<Loan[]>(settings, LOANS_KEY, []);
   const today = todayIso();
+  const [all, setAll] = useState(false);
+  const [page, setPage] = useState(0);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const rows = useMemo(() => {
     void version;
     const entries = store.entries();
     const cards = accounts.filter(isCard).map((account) => ({ account, outstandingMinor: outstandingOf(balanceOf(account.id, account.currency, entries, balanceAsOf()).minor) }));
-    return upcomingRows({ bills, cards, cardSettings, deposits, sips, loans, extra: premiumRows(upcomingPremiums(policies, today)) }, today);
-  }, [version, store, accounts, bills, cardSettings, deposits, sips, policies, today]);
-  const days = groupUpcoming(rows, today);
+    const days = all ? allHorizon({ deposits, loans }, today) : 30;
+    return upcomingRows({ bills, cards, cardSettings, deposits, sips, loans, extra: premiumRows(upcomingPremiums(policies, today, days)) }, today, days);
+  }, [version, store, accounts, bills, cardSettings, deposits, sips, policies, loans, today, all]);
+  const pg = paginate(rows, all ? page : 0, all ? undefined : Infinity);
+  const days = groupUpcoming(pg.items, today);
   const totals = upcomingTotals(rows);
   const outCur = Object.entries(totals.out) as [CurrencyCode, number][];
 
   return (
     <SheetScreen testID="upcoming.screen" title="Upcoming" left={<NavLink testID="upcoming.close" label="Close" onPress={close} />} right={<NavLink testID="upcoming.bills" label="Bills ›" onPress={() => router.push('/bills')} />}>
+      <Segmented<'soon' | 'all'>
+        testID="upcoming.mode"
+        options={[
+          { key: 'soon', label: '30 days' },
+          { key: 'all', label: 'View all' },
+        ]}
+        value={all ? 'all' : 'soon'}
+        onChange={(k) => {
+          setAll(k === 'all');
+          setPage(0);
+        }}
+      />
       <Card testID="upcoming.summary" style={{ padding: 16, gap: 2 }}>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Next 30 days · going out</Text>
+        <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>{all ? 'Everything ahead' : 'Next 30 days'} · going out</Text>
         {outCur.length ? (
           outCur.map(([c, minor]) => (
             <Text key={c} style={{ fontSize: 26, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>
@@ -64,7 +80,7 @@ export default function Upcoming() {
 
       {days.length === 0 ? (
         <Card>
-          <Empty testID="upcoming.empty" title="Nothing due" body="Bills, card dues, SIPs and deposits show here 30 days ahead." />
+          <Empty testID="upcoming.empty" title="Nothing due" body={all ? 'Bills, card dues, SIPs, EMIs and deposits show here.' : 'Bills, card dues, SIPs and deposits show here 30 days ahead.'} />
         </Card>
       ) : (
         days.map((d) => (
@@ -117,6 +133,21 @@ export default function Upcoming() {
           </View>
         ))
       )}
+      {all && pg.pages > 1 ? (
+        <View style={{ gap: 8 }}>
+          <Text testID="upcoming.page" style={{ textAlign: 'center', fontSize: 13, color: p.sub }}>
+            Page {pg.page + 1} of {pg.pages} · {rows.length} items
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <PrimaryButton testID="upcoming.prev" tone="plain" label="Previous" disabled={pg.page === 0} onPress={() => setPage(pg.page - 1)} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <PrimaryButton testID="upcoming.next" tone="plain" label="Next" disabled={pg.page >= pg.pages - 1} onPress={() => setPage(pg.page + 1)} />
+            </View>
+          </View>
+        </View>
+      ) : null}
     </SheetScreen>
   );
 }

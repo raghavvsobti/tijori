@@ -2,7 +2,7 @@ import { addDays, addMonths, daysBetween, type Account, type CurrencyCode, type 
 import { REPEAT_LABEL, billAmount, dueDatesBetween, paymentFor, prevDueDate, type Bill } from './bills';
 import { cardDueDate, cardName, isCard, type CardSettings } from './cards';
 import type { UpcomingPremium } from './insurance';
-import { loanRows, type Loan } from './loans';
+import { endsOn, loanRows, type Loan } from './loans';
 import { depositMaturity, depositProgress, nextSipDate, type Deposit, type Sip } from './investments';
 
 export type UpcomingTag = 'Bill' | 'SIP' | 'FD' | 'RD' | 'Card' | 'Insurance' | 'EMI';
@@ -88,6 +88,27 @@ export function upcomingRows(src: UpcomingSources, today: IsoDate, days = 30): U
   }
   for (const r of src.extra ?? []) if (r.on >= today && r.on <= end) rows.push(r);
   return rows.sort((a, b) => a.on.localeCompare(b.on) || a.name.localeCompare(b.name));
+}
+
+/** How far ahead "View all" looks: a year at least, further when a deposit or loan ends later, and never past five years. */
+export function allHorizon(src: Pick<UpcomingSources, 'deposits' | 'loans'>, today: IsoDate): number {
+  let days = 365;
+  for (const d of src.deposits ?? []) days = Math.max(days, daysBetween(today, depositProgress(d, today).maturesOn));
+  for (const l of src.loans ?? []) {
+    const end = endsOn(l, today);
+    if (end) days = Math.max(days, daysBetween(today, end));
+  }
+  return Math.min(days, 1825);
+}
+
+export const PAGE_SIZE = 20;
+
+/** One page of rows, with the number of pages. `page` counts from 0 and is kept inside the range. */
+export function paginate<T>(rows: readonly T[], page: number, size = PAGE_SIZE): { items: T[]; page: number; pages: number } {
+  if (!Number.isFinite(size)) return { items: [...rows], page: 0, pages: 1 };
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const at = Math.min(Math.max(0, page), pages - 1);
+  return { items: rows.slice(at * size, at * size + size), page: at, pages };
 }
 
 /** Insurance premiums from lib/insurance's upcomingPremiums, as rows for `extra`. */

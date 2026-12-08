@@ -10,7 +10,7 @@ import { useAppState } from '../../lib/app-state';
 import { usePersisted } from '../../lib/persisted';
 import { useTheme, type IconName } from '../../lib/theme';
 
-type TabKey = 'home' | 'activity' | 'flow' | 'budgets' | 'invest' | 'wealth' | 'insights' | 'settings';
+type TabKey = 'home' | 'activity' | 'flow' | 'budgets' | 'invest' | 'wealth' | 'insights' | 'docs' | 'settings';
 
 const TABS: { key: TabKey; label: string; href: string; icon: IconName }[] = [
   { key: 'home', label: 'Home', href: '/', icon: 'home' },
@@ -20,6 +20,7 @@ const TABS: { key: TabKey; label: string; href: string; icon: IconName }[] = [
   { key: 'invest', label: 'Invest', href: '/invest', icon: 'income' },
   { key: 'wealth', label: 'Net worth', href: '/wealth', icon: 'wealth' },
   { key: 'insights', label: 'Insights', href: '/insights', icon: 'insights' },
+  { key: 'docs', label: 'Docs', href: '/docs', icon: 'doc' },
   { key: 'settings', label: 'Settings', href: '/settings', icon: 'settings' },
 ];
 
@@ -61,8 +62,7 @@ export default function TabsLayout() {
   const pan = useMemo(() => {
     // iOS's standard ease (no overshoot, no bounce).
     const ease = Easing.bezier(0.25, 0.1, 0.25, 1);
-    const slide = (to: number, duration: number, done?: () => void) =>
-      Animated.timing(shift, { toValue: to, duration, easing: ease, useNativeDriver: true }).start(({ finished }) => finished && done?.());
+    const slide = (to: number, duration: number, done?: () => void) => Animated.timing(shift, { toValue: to, duration, easing: ease, useNativeDriver: true }).start(({ finished }) => finished && done?.());
     return PanResponder.create({
       // Capture phase: tappable rows would otherwise keep the touch and swallow the swipe.
       onMoveShouldSetPanResponderCapture: (_, g) => !swipeGuard.inside && isSideways(g.dx, g.dy),
@@ -117,13 +117,7 @@ export default function TabsLayout() {
           elevation: 12,
         }}
       >
-        <ScrollView
-          ref={bar}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          scrollEnabled={!fits}
-          contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: fits ? 'space-around' : 'flex-start', paddingHorizontal: 6 }}
-        >
+        <ScrollView ref={bar} horizontal showsHorizontalScrollIndicator={false} scrollEnabled={!fits} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: fits ? 'space-around' : 'flex-start', paddingHorizontal: 6 }}>
           {TABS.map((t) => {
             const on = t.key === active;
             const color = on ? p.text : p.sub;

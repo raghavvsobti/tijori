@@ -33,6 +33,7 @@ export const KNOWN_SETTING_KEYS = [
   'audits',
   'bankConfigs',
   'bankDetails',
+  'docs',
   'reports',
   'brokerKeys',
   'budgets',

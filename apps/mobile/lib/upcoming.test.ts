@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Account } from '@tijori/core';
 import { markPaid, type Bill } from './bills';
 import type { Deposit, Sip } from './investments';
-import { groupUpcoming, premiumRows, upcomingRows, upcomingTotals, type UpcomingRow } from './upcoming';
+import { allHorizon, groupUpcoming, paginate, premiumRows, upcomingRows, upcomingTotals, type UpcomingRow } from './upcoming';
 
 const today = '2026-12-07';
 const dewa: Bill = { id: 'b1', name: 'DEWA', currency: 'AED', amountMinor: 45_000, varies: true, dueOn: '2026-10-15', repeat: 'monthly', remindDays: 3, payments: [] };
@@ -60,5 +60,31 @@ describe('upcoming', () => {
       ['2026-12-15', 'Tue', 15, 'In 8 days', 2],
       ['2026-12-25', 'Fri', 25, 'In 18 days', 1],
     ]);
+  });
+});
+
+describe('view all', () => {
+  const far: Deposit = { ...fd, id: 'f2', startOn: '2026-12-01', termMonths: 36 };
+  it('looks a year ahead at least, and as far as a deposit runs', () => {
+    expect(allHorizon({}, today)).toBe(365);
+    expect(allHorizon({ deposits: [far] }, today)).toBeGreaterThan(1000);
+    expect(allHorizon({ deposits: [{ ...far, termMonths: 600 }] }, today)).toBe(1825);
+  });
+  it('lists every instalment and the far maturity, nearest first', () => {
+    const days = allHorizon({ deposits: [far] }, today);
+    const all = upcomingRows({ sips: [sip], deposits: [far] }, today, days);
+    const dates = all.map((r) => r.on);
+    expect([...dates].sort()).toEqual(dates);
+    expect(all.filter((r) => r.tag === 'SIP').length).toBeGreaterThan(30);
+    expect(all.some((r) => r.tag === 'FD' && r.on > '2029-11-30')).toBe(true);
+  });
+  it('pages the rows and keeps the page in range', () => {
+    const list = Array.from({ length: 45 }, (_, i) => i);
+    expect(paginate(list, 0)).toMatchObject({ page: 0, pages: 3 });
+    expect(paginate(list, 2).items).toHaveLength(5);
+    expect(paginate(list, 9).page).toBe(2);
+    expect(paginate(list, -1).page).toBe(0);
+    expect(paginate([], 0)).toEqual({ items: [], page: 0, pages: 1 });
+    expect(paginate(list, 0, Infinity).items).toHaveLength(45);
   });
 });
