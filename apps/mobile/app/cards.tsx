@@ -49,7 +49,9 @@ export default function Cards() {
             onMomentumScrollEnd={(e) => setSel(Math.max(0, Math.min(cards.length, Math.round(e.nativeEvent.contentOffset.x / (tileW + 10)))))}
           >
             {cards.map((a, i) => {
-              const owed = outstandingOf(balanceOf(a.id, a.currency, entries, balanceAsOf()).minor);
+              const raw = balanceOf(a.id, a.currency, entries, balanceAsOf()).minor;
+              const owed = outstandingOf(raw);
+              const credit = raw > 0 ? raw : 0;
               const use = utilisation(owed, (all[a.id] ?? {}).limitMinor);
               const f = (m: number) => formatMoney(money(m, a.currency));
               return (
@@ -64,7 +66,7 @@ export default function Cards() {
                     <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>{a.currency}</Text>
                   </View>
                   <View>
-                    <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)' }}>Owed</Text>
+                    <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)' }}>{credit ? 'Credit (nothing owed)' : 'Owed'}</Text>
                     <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 26, fontWeight: '700', color: '#fff', fontVariant: ['tabular-nums'] }}>
                       {f(owed)}
                     </Text>
