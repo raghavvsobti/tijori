@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
-import { Card, GroupLabel, Row, Screen, Segmented } from '../../components/ui';
+import { Card, CircleButton, GroupLabel, Row, Screen, Segmented, SettingRow } from '../../components/ui';
 import { Donut } from '../../components/charts';
 import { useAppState } from '../../lib/app-state';
 import { MARKET_CURRENCY, depositHeld, depositProgress, sipValue, stockValue, upcomingInvestments } from '../../lib/investments';
 import { todayIso } from '../../lib/plans';
-import { isMetal } from '../../lib/assets';
+import { COUNT_OFF_KEY, isMetal } from '../../lib/assets';
+import { usePersisted } from '../../lib/persisted';
 import { useNetWorth } from '../../lib/use-networth';
 import { tone, useTheme, type IconName, type Tone } from '../../lib/theme';
 
@@ -61,7 +62,9 @@ const KINDS: {
 export default function Invest() {
   const router = useRouter();
   const { p } = useTheme();
-  useAppState();
+  const { settings } = useAppState();
+  const [, setOff] = usePersisted<string[]>(settings, COUNT_OFF_KEY, []);
+  const [picking, setPicking] = useState(false);
   const { holdings: h, currencies, off } = useNetWorth();
   const today = todayIso();
   const [cur, setCur] = useState<CurrencyCode | null>(null);
@@ -117,8 +120,30 @@ export default function Invest() {
   const soon = upcomingInvestments(h.deposits, h.sips, today);
 
   return (
-    <Screen testID="invest.screen" title="Investments">
+    <Screen testID="invest.screen" title="Investments" actions={<CircleButton testID="invest.show" icon="filter" label="What to show" onPress={() => setPicking((v) => !v)} />}>
       {withInvest.length > 1 ? <Segmented<CurrencyCode> options={withInvest.map((x) => ({ key: x, label: x }))} value={c} onChange={setCur} /> : null}
+
+      {picking ? (
+        <>
+          <GroupLabel>What to show in the total</GroupLabel>
+          <Card testID="invest.show.list">
+            {KINDS.map((k, i) => (
+              <SettingRow
+                key={k.key}
+                testID={`invest.show.${k.key}`}
+                icon={k.icon}
+                iconTone={k.tone}
+                label={k.label}
+                hint={counts[k.key] ? `${counts[k.key]} added` : 'Nothing added yet'}
+                switchValue={counted(k.key)}
+                onSwitch={(v) => setOff(v ? off.filter((x) => x !== k.key) : [...new Set([...off, k.key])])}
+                last={i === KINDS.length - 1}
+              />
+            ))}
+          </Card>
+          <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Only changes this total. Net worth and Total balance stay the same.</Text>
+        </>
+      ) : null}
 
       <Card
         style={{
