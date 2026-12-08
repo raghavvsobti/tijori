@@ -6,7 +6,9 @@ import { PRICE_STATUS_KEY, syncPrices, type PriceStatus } from './price-sync';
 import type { Fetcher } from './prices';
 
 const stock: Stock = { id: 'a', symbol: 'TCS', market: 'India', units: 12, investedMinor: 4_440_000, priceMinor: 341_250 };
-const ok = (price: number): Fetcher => async () => ({ ok: true, json: async () => ({ chart: { result: [{ meta: { regularMarketPrice: price, currency: 'INR' } }] } }) });
+const ok =
+  (price: number): Fetcher =>
+  async () => ({ ok: true, json: async () => ({ chart: { result: [{ meta: { regularMarketPrice: price, currency: 'INR' } }] } }) });
 
 describe('daily price sync', () => {
   it('fetches once a day, saves prices and status, and runs again when forced', async () => {

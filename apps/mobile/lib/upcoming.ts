@@ -2,9 +2,10 @@ import { addDays, addMonths, daysBetween, type Account, type CurrencyCode, type 
 import { REPEAT_LABEL, billAmount, dueDatesBetween, paymentFor, prevDueDate, type Bill } from './bills';
 import { cardDueDate, cardName, isCard, type CardSettings } from './cards';
 import type { UpcomingPremium } from './insurance';
+import { loanRows, type Loan } from './loans';
 import { depositMaturity, depositProgress, nextSipDate, type Deposit, type Sip } from './investments';
 
-export type UpcomingTag = 'Bill' | 'SIP' | 'FD' | 'RD' | 'Card' | 'Insurance';
+export type UpcomingTag = 'Bill' | 'SIP' | 'FD' | 'RD' | 'Card' | 'Insurance' | 'EMI';
 
 export interface UpcomingRow {
   id: string;
@@ -29,6 +30,7 @@ export interface UpcomingSources {
   cardSettings?: CardSettings;
   deposits?: readonly Deposit[];
   sips?: readonly Sip[];
+  loans?: readonly Loan[];
   /** Rows built elsewhere, such as insurance premiums. */
   extra?: readonly UpcomingRow[];
 }
@@ -36,7 +38,7 @@ export interface UpcomingSources {
 /** Everything due from today to `days` ahead, plus bills already overdue, soonest first. */
 export function upcomingRows(src: UpcomingSources, today: IsoDate, days = 30): UpcomingRow[] {
   const end = addDays(today, days);
-  const rows: UpcomingRow[] = [];
+  const rows: UpcomingRow[] = [...loanRows(src.loans ?? [], today, end)];
   for (const b of src.bills ?? []) {
     const amount = billAmount(b);
     const base = { name: b.name, tag: 'Bill' as const, currency: b.currency, direction: 'out' as const, href: `/bill?id=${b.id}`, ...(amount > 0 ? { amountMinor: amount } : {}) };

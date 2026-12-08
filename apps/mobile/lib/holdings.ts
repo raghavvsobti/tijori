@@ -84,7 +84,10 @@ export function etfSymbol(name: string): string | undefined {
 /** MF Central's "Consolidated Account Summary": one row per folio (SoA) or demat line, with no ISINs.
  *  Long scheme names wrap onto the line above and below the numbers. */
 export function parseCasSummary(text: string): ImportedHolding[] {
-  const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trim());
+  const lines = text
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((l) => l.trim());
   const textOf = (l: string | undefined) => {
     if (!l || ONLY_NUMBERS.test(l) || HEADER.test(l)) return '';
     return l.replace(/\s+\(?[+-]?[\d,]+\.\d+%?\)?$/, '').trim();
@@ -361,8 +364,7 @@ export function mergeFunds(existing: readonly Sip[], incoming: readonly Imported
     const b = h.valueMinor ?? 0;
     return !a || !b || Math.abs(a - b) <= Math.max(a, b) * 0.25;
   };
-  const same = (s: Sip, h: ImportedHolding) =>
-    (!!s.isin && s.isin === h.isin) || (fundKey(s.name) === fundKey(h.name) && !!s.units && Math.abs(s.units - h.units) <= Math.max(0.002, h.units * 0.001)) || sameUnits(s, h);
+  const same = (s: Sip, h: ImportedHolding) => (!!s.isin && s.isin === h.isin) || (fundKey(s.name) === fundKey(h.name) && !!s.units && Math.abs(s.units - h.units) <= Math.max(0.002, h.units * 0.001)) || sameUnits(s, h);
   const funds = incoming.filter((h) => h.kind === 'fund' && !existing.some((s) => s.source !== source && RANK[s.source ?? 'manual'] > RANK[source] && same(s, h)));
   const keep = existing.filter((s) => s.source !== source && !funds.some((h) => same(s, h)));
   const byIsin = new Map(existing.filter((s) => s.isin).map((s) => [s.isin!, s]));

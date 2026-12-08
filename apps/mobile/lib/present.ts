@@ -33,14 +33,11 @@ export const categoryName = (categories: Category[], id: string | undefined): st
 
 /** Row meta in the design's "Groceries · SMS" form. */
 export function entryMeta(e: Entry, categories: Category[]): string {
-  const label =
-    categoryName(categories, e.categoryId) ??
-    (e.kind === 'transfer' ? 'Transfer' : e.kind === 'refund' ? 'Refund' : e.kind === 'income' ? 'Income' : e.kind === 'adjustment' ? 'Balance update' : 'Uncategorized');
+  const label = categoryName(categories, e.categoryId) ?? (e.kind === 'transfer' ? 'Transfer' : e.kind === 'refund' ? 'Refund' : e.kind === 'income' ? 'Income' : e.kind === 'adjustment' ? 'Balance update' : 'Uncategorized');
   return `${label} · ${SOURCE[e.source] ?? e.source}`;
 }
 
-export const accountLabel = (a: Account | undefined): string =>
-  !a ? 'Unknown account' : a.kind === 'cash' ? 'Cash wallet' : a.last4 ? `${a.institution} ••${a.last4}` : a.institution;
+export const accountLabel = (a: Account | undefined): string => (!a ? 'Unknown account' : a.kind === 'cash' ? 'Cash wallet' : a.last4 ? `${a.institution} ••${a.last4}` : a.institution);
 
 export const CURRENCY_NAME: Record<string, string> = { AED: 'UAE Dirham', USD: 'US Dollar', INR: 'Indian Rupee' };
 

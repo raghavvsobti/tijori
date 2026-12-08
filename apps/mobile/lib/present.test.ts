@@ -16,15 +16,26 @@ describe('present', () => {
 
   it('builds row meta from category and source', () => {
     expect(entryMeta(anEntry({ categoryId: 'groceries', source: 'sms' }), DEFAULT_CATEGORIES)).toBe('Groceries · SMS');
-    expect(entryMeta((() => { const { categoryId: _c, ...e } = anEntry({ kind: 'transfer', source: 'manual' }); return e; })(), DEFAULT_CATEGORIES)).toBe('Transfer · Manual');
+    expect(
+      entryMeta(
+        (() => {
+          const { categoryId: _c, ...e } = anEntry({ kind: 'transfer', source: 'manual' });
+          return e;
+        })(),
+        DEFAULT_CATEGORIES,
+      ),
+    ).toBe('Transfer · Manual');
   });
 
   it('groups consecutive entries by day', () => {
     const g = groupByDay([{ occurredAt: '2026-11-27T10:00' }, { occurredAt: '2026-11-27T09:00' }, { occurredAt: '2026-11-26T09:00' }], now);
-    expect(g.map((x) => [x.day, x.rows.length])).toEqual([['Today', 2], ['Yesterday', 1]]);
+    expect(g.map((x) => [x.day, x.rows.length])).toEqual([
+      ['Today', 2],
+      ['Yesterday', 1],
+    ]);
   });
 
-  it('sums only this month\'s expenses per currency', () => {
+  it("sums only this month's expenses per currency", () => {
     const s = spentThisMonth(
       [
         anEntry({ id: 'a', kind: 'expense', money: { minor: -100, currency: 'AED' }, occurredAt: '2026-11-02T10:00' }),

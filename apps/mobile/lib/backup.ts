@@ -34,6 +34,7 @@ export const KNOWN_SETTING_KEYS = [
   'bankConfigs',
   'brokerKeys',
   'budgets',
+  'loans',
   'countOff',
   'calendarColors',
   'calendarScale',
@@ -178,18 +179,18 @@ export interface CsvPick {
 export function entriesCsv(entries: readonly Entry[], accounts: readonly Account[], categories: readonly Category[], pick: CsvPick): string {
   const acc = new Map(accounts.map((a) => [a.id, a]));
   const cat = new Map(categories.map((c) => [c.id, c.name]));
-  const rows = entries
-    .filter((e) => (!pick.accountId || e.accountId === pick.accountId) && (!pick.currency || e.money.currency === pick.currency))
-    .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+  const rows = entries.filter((e) => (!pick.accountId || e.accountId === pick.accountId) && (!pick.currency || e.money.currency === pick.currency)).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
   const head = ['Date', 'Time', 'Account', 'Kind', 'Category', 'Merchant', 'Amount', 'Currency', 'Note', 'Source'];
   const lines = rows.map((e) => {
     const a = acc.get(e.accountId);
     const account = !a ? 'Unknown account' : a.last4 ? `${a.institution} ${a.last4}` : a.institution;
-    return [e.occurredAt.slice(0, 10), e.occurredAt.slice(11, 16), account, e.kind, (e.categoryId && cat.get(e.categoryId)) ?? '', e.merchant ?? '', decimal(e.money.minor), e.money.currency, e.note ?? '', e.source]
-      .map(csvCell)
-      .join(',');
+    return [e.occurredAt.slice(0, 10), e.occurredAt.slice(11, 16), account, e.kind, (e.categoryId && cat.get(e.categoryId)) ?? '', e.merchant ?? '', decimal(e.money.minor), e.money.currency, e.note ?? '', e.source].map(csvCell).join(',');
   });
   return [head.join(','), ...lines].join('\n') + '\n';
 }
 
-export const csvFileName = (label: string, at: string): string => `tijori-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${at.slice(0, 10)}.csv`;
+export const csvFileName = (label: string, at: string): string =>
+  `tijori-${label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}-${at.slice(0, 10)}.csv`;

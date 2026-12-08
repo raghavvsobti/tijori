@@ -1,19 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  coverLabel,
-  datesIn,
-  dueText,
-  guessCount,
-  insuranceReminders,
-  isActive,
-  nextPremiumDate,
-  parsePolicyText,
-  premiumsPerYear,
-  totalsByCurrency,
-  upcomingPremiums,
-  yearlyPremium,
-  type Policy,
-} from './insurance';
+import { coverLabel, datesIn, dueText, guessCount, insuranceReminders, isActive, nextPremiumDate, parsePolicyText, premiumsPerYear, totalsByCurrency, upcomingPremiums, yearlyPremium, type Policy } from './insurance';
 
 const pol = (over: Partial<Policy> = {}): Policy => ({
   id: 'p1',

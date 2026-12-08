@@ -1,5 +1,6 @@
 import { outstanding, type CurrencyCode, type IsoDate } from '@tijori/core';
 import { MARKET_CURRENCY, depositHeld, depositProgress, sipValue, stockValue, type Deposit, type Sip, type Stock } from './investments';
+import { outstandingMinor, type Loan } from './loans';
 import type { Person } from './persisted';
 import type { Tone } from './theme';
 
@@ -48,7 +49,7 @@ export interface OtherAsset {
   purity?: string;
 }
 
-export type PartKey = 'accounts' | 'deposits' | 'sips' | 'stocks' | 'property' | 'metals' | 'other' | 'lent' | 'loans' | 'owed' | 'cards';
+export type PartKey = 'accounts' | 'deposits' | 'sips' | 'stocks' | 'property' | 'metals' | 'other' | 'lent' | 'loans' | 'owed' | 'cards' | 'emis';
 
 /** Settings key: the kinds of investment the user chose to leave out of the Invest total. Net worth always counts everything. */
 export const COUNT_OFF_KEY = 'countOff';
@@ -76,6 +77,7 @@ export interface Holdings {
   properties: readonly Property[];
   assets: readonly OtherAsset[];
   people: readonly Person[];
+  loans?: readonly Loan[];
 }
 
 /** Net worth for one currency, split by type. Bank and cash come from the ledger; everything
@@ -128,6 +130,7 @@ export function breakdown(currency: CurrencyCode, accountsMinor: number, h: Hold
     },
   ].filter((p) => p.minor !== 0) as Part[];
   const liabilities: Part[] = [
+    { key: 'emis', label: 'Card loans', minor: sum(mine(h.loans ?? []), (l) => outstandingMinor(l, today)), tone: 'red' },
     { key: 'cards', label: 'Credit cards', minor: cardsOwedMinor, tone: 'red' },
     { key: 'loans', label: 'Property loans', minor: sum(mine(h.properties), (p) => p.loanMinor ?? 0), tone: 'red' },
     {

@@ -6,7 +6,15 @@ const dewa: Bill = { id: 'b1', name: 'DEWA electricity', currency: 'AED', amount
 const rent: Bill = { id: 'b2', name: 'Rent', currency: 'AED', amountMinor: 900_000, varies: false, dueOn: '2026-01-31', repeat: 'monthly', remindDays: 5, keywords: ['emaar'], payments: [] };
 const ins: Bill = { id: 'b3', name: 'Car insurance', currency: 'INR', amountMinor: 1_200_000, varies: false, dueOn: '2026-03-10', repeat: 'yearly', remindDays: 7, payments: [] };
 const once: Bill = { id: 'b4', name: 'Visa renewal', currency: 'AED', amountMinor: 300_000, varies: false, dueOn: '2026-12-20', repeat: 'once', remindDays: 0, payments: [] };
-const spend = (merchant: string, minor: number, at = '2026-12-14T10:00', currency: 'AED' | 'INR' = 'AED'): Entry => ({ id: 'e1', accountId: 'a1', kind: 'expense', money: { minor: -minor, currency }, occurredAt: at, merchant, source: 'sms' });
+const spend = (merchant: string, minor: number, at = '2026-12-14T10:00', currency: 'AED' | 'INR' = 'AED'): Entry => ({
+  id: 'e1',
+  accountId: 'a1',
+  kind: 'expense',
+  money: { minor: -minor, currency },
+  occurredAt: at,
+  merchant,
+  source: 'sms',
+});
 
 describe('bills: due dates', () => {
   it('repeats monthly, quarterly and yearly from the first due date, clamping short months', () => {

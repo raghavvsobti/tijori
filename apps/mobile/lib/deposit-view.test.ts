@@ -3,7 +3,17 @@ import type { Deposit } from './investments';
 import { depositBankCounts, depositBanks, principalOf, viewDeposits } from './deposit-view';
 
 const d = (id: string, bank: string, amountMinor: number, ratePct: number, startOn: string, termMonths: number, kind: 'FD' | 'RD' = 'FD'): Deposit => ({
-  id, bank, kind, type: 'Local', currency: 'INR', amountMinor, ratePct, startOn, termMonths, autoRenew: false, remindDays: 7,
+  id,
+  bank,
+  kind,
+  type: 'Local',
+  currency: 'INR',
+  amountMinor,
+  ratePct,
+  startOn,
+  termMonths,
+  autoRenew: false,
+  remindDays: 7,
 });
 const list = [d('a', 'SBI', 100_000_00, 7, '2026-01-01', 12), d('b', 'HDFC', 50_000_00, 7.5, '2026-06-01', 3), d('c', 'SBI', 5_000_00, 6.8, '2026-02-01', 12, 'RD')];
 
@@ -26,7 +36,10 @@ describe('viewDeposits', () => {
 describe('bank names', () => {
   it('treats spelling and spaces alike', () => {
     const l = [d('1', 'Liv', 1, 1, '2026-01-01', 1), d('2', 'LIV ', 1, 1, '2026-01-01', 1), d('3', 'SBI', 1, 1, '2026-01-01', 1)];
-    expect(depositBankCounts(l)).toEqual([{ bank: 'Liv', count: 2 }, { bank: 'SBI', count: 1 }]);
+    expect(depositBankCounts(l)).toEqual([
+      { bank: 'Liv', count: 2 },
+      { bank: 'SBI', count: 1 },
+    ]);
     expect(viewDeposits(l, 'liv', 'date').map((x) => x.id)).toEqual(['1', '2']);
   });
 });

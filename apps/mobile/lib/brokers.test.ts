@@ -27,11 +27,16 @@ describe('Zerodha', () => {
   });
   it('reads shares and Coin funds', async () => {
     const { http, calls } = fake({
-      'https://api.kite.trade/portfolio/holdings': [200, { data: [
-        { tradingsymbol: 'INFY', exchange: 'NSE', isin: 'INE009A01021', quantity: 4, t1_quantity: 1, average_price: 1500, last_price: 1800.5 },
-        { tradingsymbol: 'ZERO', quantity: 0 },
-        { tradingsymbol: 'SBIN', exchange: 'BSE', quantity: 2, average_price: 600 },
-      ] }],
+      'https://api.kite.trade/portfolio/holdings': [
+        200,
+        {
+          data: [
+            { tradingsymbol: 'INFY', exchange: 'NSE', isin: 'INE009A01021', quantity: 4, t1_quantity: 1, average_price: 1500, last_price: 1800.5 },
+            { tradingsymbol: 'ZERO', quantity: 0 },
+            { tradingsymbol: 'SBIN', exchange: 'BSE', quantity: 2, average_price: 600 },
+          ],
+        },
+      ],
       'https://api.kite.trade/mf/holdings': [200, { data: [{ tradingsymbol: 'INF846K01DP8', fund: 'AXIS BLUECHIP', quantity: 10.5, average_price: 50, last_price: 60 }] }],
     });
     expect(await kiteHoldings('K', 'T', http)).toEqual([
@@ -59,7 +64,20 @@ describe('Groww', () => {
     await expect(growwToken('K', 'S', 1, http)).rejects.toBeInstanceOf(BrokerError);
   });
   it('reads holdings', async () => {
-    const { http } = fake({ 'https://api.groww.in/v1/holdings/user': [200, { status: 'SUCCESS', payload: { holdings: [{ isin: 'INE002A01018', trading_symbol: 'RELIANCE', quantity: 10, average_price: 1200 }, { trading_symbol: 'X', quantity: 0 }] } }] });
+    const { http } = fake({
+      'https://api.groww.in/v1/holdings/user': [
+        200,
+        {
+          status: 'SUCCESS',
+          payload: {
+            holdings: [
+              { isin: 'INE002A01018', trading_symbol: 'RELIANCE', quantity: 10, average_price: 1200 },
+              { trading_symbol: 'X', quantity: 0 },
+            ],
+          },
+        },
+      ],
+    });
     expect(await growwHoldings('GT', http)).toEqual([{ kind: 'stock', isin: 'INE002A01018', symbol: 'RELIANCE.NS', name: 'RELIANCE', units: 10, investedMinor: 1_200_000, priceMinor: 120_000 }]);
   });
 });

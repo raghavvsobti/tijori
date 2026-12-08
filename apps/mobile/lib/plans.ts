@@ -8,9 +8,7 @@ export const daysLeftInMonth = (d = new Date()): number => new Date(d.getFullYea
 /** This month's spend in one category and currency, positive minor units. */
 export function spentIn(entries: readonly Entry[], categoryId: string, currency: CurrencyCode, now = new Date()): number {
   const month = todayIso(now).slice(0, 7);
-  return entries
-    .filter((e) => e.kind === 'expense' && e.categoryId === categoryId && e.money.currency === currency && e.occurredAt.startsWith(month))
-    .reduce((s, e) => s + Math.abs(e.money.minor), 0);
+  return entries.filter((e) => e.kind === 'expense' && e.categoryId === categoryId && e.money.currency === currency && e.occurredAt.startsWith(month)).reduce((s, e) => s + Math.abs(e.money.minor), 0);
 }
 
 export interface BudgetRow extends BudgetStatus {
@@ -50,13 +48,12 @@ export function parseStatement(text: string, currency: CurrencyCode): { lines: S
       if (cells.length < 3) return void skipped.push(row);
       const [rawDate, ...rest] = cells;
       const rawAmount = rest.pop()!;
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate!)
-        ? rawDate!
-        : /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.test(rawDate!)
-          ? rawDate!.replace(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/, (_, d, m, y) => `${y}-${two(+m)}-${two(+d)}`)
-          : null;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate!) ? rawDate! : /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.test(rawDate!) ? rawDate!.replace(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/, (_, d, m, y) => `${y}-${two(+m)}-${two(+d)}`) : null;
       const debit = /dr$/i.test(rawAmount) || rawAmount.startsWith('-');
-      const clean = rawAmount.replace(/dr$|cr$/i, '').replace(/^-/, '').trim();
+      const clean = rawAmount
+        .replace(/dr$|cr$/i, '')
+        .replace(/^-/, '')
+        .trim();
       let amount;
       try {
         amount = parseAmount(clean, currency);

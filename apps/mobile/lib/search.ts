@@ -65,10 +65,7 @@ const KIND_WORDS: Record<string, string> = {
 /** Everything a word can match on: merchant, note, category, account, kind and currency. */
 export function haystack(e: Entry, categories: Category[], accounts: Account[]): string {
   const account = accounts.find((a) => a.id === e.accountId);
-  return [e.merchant, e.note, categoryName(categories, e.categoryId), account ? accountLabel(account) : undefined, account?.institution, KIND_WORDS[e.kind], e.money.currency]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
+  return [e.merchant, e.note, categoryName(categories, e.categoryId), account ? accountLabel(account) : undefined, account?.institution, KIND_WORDS[e.kind], e.money.currency].filter(Boolean).join(' ').toLowerCase();
 }
 
 export const isIn = (e: Entry): boolean => e.money.minor > 0;

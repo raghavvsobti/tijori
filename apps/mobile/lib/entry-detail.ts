@@ -23,7 +23,10 @@ export const initials = (name: string): string =>
  *  person's share is never more than yours. Returns one share per other person. */
 export function equalShares(total: Money, others: number): Money[] {
   if (others <= 0) return [];
-  const parts = allocate(money(Math.abs(total.minor), total.currency), Array.from({ length: others + 1 }, () => 1));
+  const parts = allocate(
+    money(Math.abs(total.minor), total.currency),
+    Array.from({ length: others + 1 }, () => 1),
+  );
   return parts.slice(1);
 }
 

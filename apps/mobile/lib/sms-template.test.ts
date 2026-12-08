@@ -25,10 +25,9 @@ describe('teaching Tijori a bank message', () => {
   it('turns a spend template into a pipeline pattern with the shop name', () => {
     const t = make('spend', 'Txn of AED 95.00 done on Card ending 4821 at ENOC 1042 on 27-Nov-26. Avl bal AED 9,265.00', 'ENOC 1042');
     const pattern = templatePattern(t)!;
-    const r = parseBankSms(
-      { id: 'r', sender: 'LIV', body: 'Txn of AED 12.50 done on Card ending 4821 at Starbucks Marina on 06-Dec-26. Avl bal AED 9,100.00', receivedAt: '2026-12-06T10:00' },
-      [{ bank: 'Liv', senders: ['LIV'], currency: 'AED', otp: /(?!)/, promo: /(?!)/, patterns: [pattern] }],
-    );
+    const r = parseBankSms({ id: 'r', sender: 'LIV', body: 'Txn of AED 12.50 done on Card ending 4821 at Starbucks Marina on 06-Dec-26. Avl bal AED 9,100.00', receivedAt: '2026-12-06T10:00' }, [
+      { bank: 'Liv', senders: ['LIV'], currency: 'AED', otp: /(?!)/, promo: /(?!)/, patterns: [pattern] },
+    ]);
     expect(r).toMatchObject({ type: 'transaction', direction: 'debit', amount: { minor: 1_250 }, merchant: 'Starbucks Marina', last4: '4821' });
   });
 

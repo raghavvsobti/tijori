@@ -145,8 +145,7 @@ export function insuranceReminders(policies: readonly Policy[], now: string): Re
       out.push({ id: `ins-${p.id}-early`, at: `${addDays(next, -REMIND_DAYS)}T09:00`, title: `Premium due in ${REMIND_DAYS} days`, text: `${what} is due on ${shortDate(next)}.` });
       out.push({ id: `ins-${p.id}-day`, at: `${next}T09:00`, title: 'Premium due today', text: `${what} is due today.${p.insurer ? ` Pay ${p.insurer} to stay covered.` : ''}` });
     }
-    if (p.endOn)
-      out.push({ id: `ins-${p.id}-end`, at: `${addDays(p.endOn, -REMIND_DAYS)}T09:00`, title: `Policy ends in ${REMIND_DAYS} days`, text: `${p.name} ends on ${shortDate(p.endOn)}. Renew it or plan new cover.` });
+    if (p.endOn) out.push({ id: `ins-${p.id}-end`, at: `${addDays(p.endOn, -REMIND_DAYS)}T09:00`, title: `Policy ends in ${REMIND_DAYS} days`, text: `${p.name} ends on ${shortDate(p.endOn)}. Renew it or plan new cover.` });
   }
   return out.filter((r) => r.at > cutoff).sort((a, b) => a.at.localeCompare(b.at));
 }
@@ -191,16 +190,60 @@ export interface PolicyGuess {
 }
 
 const INSURERS = [
-  'LIC', 'Life Insurance Corporation', 'HDFC Life', 'HDFC ERGO', 'ICICI Prudential', 'ICICI Lombard', 'SBI Life', 'SBI General', 'Max Life', 'Axis Max Life', 'Tata AIA', 'Tata AIG',
-  'Bajaj Allianz', 'Bajaj Finserv', 'Kotak Life', 'Aditya Birla', 'PNB MetLife', 'MetLife', 'Star Health', 'Niva Bupa', 'Care Health', 'ManipalCigna', 'New India Assurance',
-  'United India', 'National Insurance', 'Oriental Insurance', 'Go Digit', 'Digit', 'Acko', 'Reliance General', 'IFFCO Tokio', 'Cholamandalam', 'Royal Sundaram',
-  'AXA', 'Daman', 'Sukoon', 'Oman Insurance', 'Orient Insurance', 'GIG', 'Zurich', 'Allianz', 'Cigna', 'Bupa', 'Aetna', 'Takaful', 'Watania', 'Salama', 'Abu Dhabi National Insurance', 'ADNIC',
+  'LIC',
+  'Life Insurance Corporation',
+  'HDFC Life',
+  'HDFC ERGO',
+  'ICICI Prudential',
+  'ICICI Lombard',
+  'SBI Life',
+  'SBI General',
+  'Max Life',
+  'Axis Max Life',
+  'Tata AIA',
+  'Tata AIG',
+  'Bajaj Allianz',
+  'Bajaj Finserv',
+  'Kotak Life',
+  'Aditya Birla',
+  'PNB MetLife',
+  'MetLife',
+  'Star Health',
+  'Niva Bupa',
+  'Care Health',
+  'ManipalCigna',
+  'New India Assurance',
+  'United India',
+  'National Insurance',
+  'Oriental Insurance',
+  'Go Digit',
+  'Digit',
+  'Acko',
+  'Reliance General',
+  'IFFCO Tokio',
+  'Cholamandalam',
+  'Royal Sundaram',
+  'AXA',
+  'Daman',
+  'Sukoon',
+  'Oman Insurance',
+  'Orient Insurance',
+  'GIG',
+  'Zurich',
+  'Allianz',
+  'Cigna',
+  'Bupa',
+  'Aetna',
+  'Takaful',
+  'Watania',
+  'Salama',
+  'Abu Dhabi National Insurance',
+  'ADNIC',
 ];
 
 const MON: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 const pad = (n: number) => String(n).padStart(2, '0');
-const valid = (y: number, m: number, d: number): IsoDate | null =>
-  y >= 1950 && y <= 2150 && m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate() ? `${y}-${pad(m)}-${pad(d)}` : null;
+const valid = (y: number, m: number, d: number): IsoDate | null => (y >= 1950 && y <= 2150 && m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate() ? `${y}-${pad(m)}-${pad(d)}` : null);
 
 const DATE_RE = /(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})|(\d{1,2})[\s-]*([A-Za-z]{3,9})[,\s-]*(\d{4})|([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})/g;
 
@@ -251,7 +294,8 @@ function typeOf(text: string): PolicyType | undefined {
 }
 
 function frequencyOf(text: string): PremiumFrequency | undefined {
-  const m = /(?:mode|frequency|payable|paid)[^\n]{0,40}?\b(monthly|quarterly|half[\s-]?yearly|semi[\s-]?annual(?:ly)?|yearly|annual(?:ly)?)\b/i.exec(text) ?? /\b(monthly|quarterly|half[\s-]?yearly|semi[\s-]?annual(?:ly)?)\s+premium/i.exec(text);
+  const m =
+    /(?:mode|frequency|payable|paid)[^\n]{0,40}?\b(monthly|quarterly|half[\s-]?yearly|semi[\s-]?annual(?:ly)?|yearly|annual(?:ly)?)\b/i.exec(text) ?? /\b(monthly|quarterly|half[\s-]?yearly|semi[\s-]?annual(?:ly)?)\s+premium/i.exec(text);
   if (!m) return undefined;
   const w = m[1]!.toLowerCase();
   if (w.startsWith('month')) return 'monthly';
@@ -264,7 +308,10 @@ function frequencyOf(text: string): PremiumFrequency | undefined {
  *  form shows what was found and the user fixes the rest. */
 export function parsePolicyText(text: string): PolicyGuess {
   const g: PolicyGuess = {};
-  const lines = text.split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
   const all = lines.join('\n');
 
   const lower = all.toLowerCase();
@@ -274,7 +321,11 @@ export function parsePolicyText(text: string): PolicyGuess {
   if (known) g.insurer = known.name === 'Life Insurance Corporation' ? 'LIC' : known.name;
   else {
     const co = lines.find((l) => /(insurance|assurance)\b.*\b(co(mpany)?|ltd|limited|plc|pjsc)\b/i.test(l) && l.length <= 80);
-    if (co) g.insurer = co.replace(/\b(limited|ltd\.?|pjsc|plc)\b.*$/i, '').replace(/[,.\s]+$/, '').trim();
+    if (co)
+      g.insurer = co
+        .replace(/\b(limited|ltd\.?|pjsc|plc)\b.*$/i, '')
+        .replace(/[,.\s]+$/, '')
+        .trim();
   }
 
   const no = /policy\s*(?:no\.?|number|num|#|id)\s*[:\-.]?\s*([A-Z0-9][A-Z0-9/\-]{4,})/i.exec(all);

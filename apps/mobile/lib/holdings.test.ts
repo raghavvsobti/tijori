@@ -33,9 +33,7 @@ describe('parseCas', () => {
     expect(r.find((h) => h.isin === 'INE009A01021')).toMatchObject({ units: 5, priceMinor: 180_050, name: 'INFOSYS LIMITED' });
   });
   it('reads an MF Central / CAMS fund block with cost', () => {
-    expect(parseCas(CAMS)).toEqual([
-      { kind: 'fund', isin: 'INF846K01DP8', name: 'B205-Axis Bluechip Fund - Direct Growth', units: 1234.567, valueMinor: 7_666_661, priceMinor: 6210, investedMinor: 6_000_000 },
-    ]);
+    expect(parseCas(CAMS)).toEqual([{ kind: 'fund', isin: 'INF846K01DP8', name: 'B205-Axis Bluechip Fund - Direct Growth', units: 1234.567, valueMinor: 7_666_661, priceMinor: 6210, investedMinor: 6_000_000 }]);
   });
   it('skips ISINs without numbers that add up', () => {
     expect(parseCas('INE111A01011 SOME LTD pledged nothing here')).toEqual([]);
@@ -83,12 +81,31 @@ describe('merge', () => {
   });
   it('drops a CAS fund that Zerodha already syncs (same scheme and units)', () => {
     const z: Sip = { id: 'z', name: 'HDFC MID CAP FUND DIRECT GROWTH', currency: 'INR', monthlyMinor: 0, day: 1, startOn: '2026-01-01', investedMinor: 9_259_600, units: 442.599, source: 'zerodha', isin: 'INF179K01XQ0' };
-    const r = mergeFunds([z], [{ kind: 'fund', name: 'HDFC MF - HDFC MID CAP FUND DIRECT PLAN GROWTH', units: 442.599, valueMinor: 10_250_372 }, { kind: 'fund', name: 'HDFC Mid Cap Fund - Direct Plan - Growth Option', units: 301.298, valueMinor: 6_977_911 }], 'cas', '2026-12-07');
-    expect(r.map((x) => [x.source, x.units])).toEqual([['zerodha', 442.599], ['cas', 301.298]]);
+    const r = mergeFunds(
+      [z],
+      [
+        { kind: 'fund', name: 'HDFC MF - HDFC MID CAP FUND DIRECT PLAN GROWTH', units: 442.599, valueMinor: 10_250_372 },
+        { kind: 'fund', name: 'HDFC Mid Cap Fund - Direct Plan - Growth Option', units: 301.298, valueMinor: 6_977_911 },
+      ],
+      'cas',
+      '2026-12-07',
+    );
+    expect(r.map((x) => [x.source, x.units])).toEqual([
+      ['zerodha', 442.599],
+      ['cas', 301.298],
+    ]);
   });
   it('knows a renamed scheme by its units', () => {
     const z: Sip = { id: 'z', name: 'QUANT MULTI ASSET ALLOCATION FUND - DIRECT', currency: 'INR', monthlyMinor: 0, day: 1, startOn: '2026-01-01', investedMinor: 10_000_000, valueMinor: 11_400_000, units: 656.956, source: 'zerodha' };
-    const r = mergeFunds([z], [{ kind: 'fund', name: 'QUANT UNCONSTRAINED FUND-DIRECT - GROWTH', units: 656.956, valueMinor: 11_412_810 }, { kind: 'fund', name: 'Other Fund - Direct', units: 656.956, valueMinor: 50_000 }], 'cas', '2026-12-07');
+    const r = mergeFunds(
+      [z],
+      [
+        { kind: 'fund', name: 'QUANT UNCONSTRAINED FUND-DIRECT - GROWTH', units: 656.956, valueMinor: 11_412_810 },
+        { kind: 'fund', name: 'Other Fund - Direct', units: 656.956, valueMinor: 50_000 },
+      ],
+      'cas',
+      '2026-12-07',
+    );
     expect(r.map((x) => x.name)).toEqual(['QUANT MULTI ASSET ALLOCATION FUND - DIRECT', 'Other Fund - Direct']);
   });
   it('merges funds, keeping a SIP amount you set', () => {
@@ -111,7 +128,15 @@ describe('NAV', () => {
     expect(d2[0]).toMatchObject({ nav: 61.5, prevNav: 60, valueMinor: 61_500 });
   });
   it('reads mfapi history oldest first', () => {
-    expect(parseMfapi({ data: [{ date: '05-12-2026', nav: '61.5' }, { date: '04-12-2026', nav: '60' }, { date: 'x', nav: '1' }] })).toEqual([
+    expect(
+      parseMfapi({
+        data: [
+          { date: '05-12-2026', nav: '61.5' },
+          { date: '04-12-2026', nav: '60' },
+          { date: 'x', nav: '1' },
+        ],
+      }),
+    ).toEqual([
       ['2026-12-04', 60],
       ['2026-12-05', 61.5],
     ]);
@@ -217,8 +242,6 @@ Growth
     ]);
   });
   it('never drops a row whose name it cannot find', () => {
-    expect(parseCasSummary('15,096.99\n444444 1,000.00 10.000 04-Dec-2026 110.00 1,100.00\n(+10.00%)')).toEqual([
-      { kind: 'fund', name: 'Folio 444444', units: 10, valueMinor: 110_000, priceMinor: 11_000, investedMinor: 100_000 },
-    ]);
+    expect(parseCasSummary('15,096.99\n444444 1,000.00 10.000 04-Dec-2026 110.00 1,100.00\n(+10.00%)')).toEqual([{ kind: 'fund', name: 'Folio 444444', units: 10, valueMinor: 110_000, priceMinor: 11_000, investedMinor: 100_000 }]);
   });
 });
