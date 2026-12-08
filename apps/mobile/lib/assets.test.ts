@@ -56,3 +56,14 @@ describe('net worth breakdown', () => {
     expect(Object.keys(long)).toHaveLength(400);
   });
 });
+
+describe('credit cards in net worth', () => {
+  it('takes what is owed off the total and lists it as owed', () => {
+    const h = { deposits: [], sips: [], stocks: [], properties: [], assets: [], people: [] };
+    const plain = breakdown('INR', 100_000, h, '2026-12-08');
+    const withCard = breakdown('INR', 100_000, h, '2026-12-08', 30_000);
+    expect(withCard.liabilities.find((x) => x.key === 'cards')?.minor).toBe(30_000);
+    expect(withCard.total).toBe(plain.total - 30_000);
+    expect(plain.liabilities.some((x) => x.key === 'cards')).toBe(false);
+  });
+});

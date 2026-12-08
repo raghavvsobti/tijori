@@ -65,6 +65,10 @@ export default function NetWorth() {
   const chartW = Math.min(width, 520) - 64;
   const now = balanceAsOf();
   const entries = store.entries();
+  const cardDues = accounts
+    .filter((a) => a.currency === c && a.kind === 'card')
+    .map((a) => ({ a, owed: Math.max(0, -balanceOf(a.id, a.currency, entries, now).minor) }))
+    .filter((x) => x.owed > 0);
   const held = accounts.filter((a) => a.currency === c).map((a) => ({ a, bal: balanceOf(a.id, a.currency, entries, now) }));
   const positive = b ? b.assets.filter((x) => x.minor > 0) : [];
 
@@ -190,12 +194,37 @@ export default function NetWorth() {
         </>
       ) : null}
 
-      {b?.liabilities.length ? (
+      {b?.liabilities.length || cardDues.length ? (
         <>
           <GroupLabel>You owe</GroupLabel>
           <Card>
-            {b.liabilities.map((x, i) => (
-              <Row key={x.key} icon={x.key === 'loans' ? 'home2' : 'givetake'} iconTone="red" title={x.label} value={`−${fmt(x.minor)}`} chevron onPress={() => router.push(HREF[x.key] as never)} last={i === b.liabilities.length - 1} />
+            {(b?.liabilities ?? [])
+              .filter((x) => x.key !== 'cards')
+              .map((x, i) => (
+                <Row
+                  key={x.key}
+                  icon={x.key === 'loans' ? 'home2' : 'givetake'}
+                  iconTone="red"
+                  title={x.label}
+                  value={`−${fmt(x.minor)}`}
+                  chevron
+                  onPress={() => router.push(HREF[x.key] as never)}
+                  last={i === (b?.liabilities ?? []).filter((y) => y.key !== 'cards').length - 1 && cardDues.length === 0}
+                />
+              ))}
+            {cardDues.map(({ a, owed }, i) => (
+              <Row
+                key={a.id}
+                testID={`wealth.owe.${a.id}`}
+                icon="card"
+                iconTone="purple"
+                title={a.last4 ? `${a.institution} ••${a.last4}` : a.institution}
+                meta="Credit card"
+                value={`−${fmt(owed)}`}
+                chevron
+                onPress={() => router.push('/cards')}
+                last={i === cardDues.length - 1}
+              />
             ))}
           </Card>
         </>
