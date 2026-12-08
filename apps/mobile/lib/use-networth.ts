@@ -20,9 +20,9 @@ export function useNetWorth(): { holdings: Holdings; currencies: CurrencyCode[];
     const holdings: Holdings = { deposits, sips, stocks, properties, assets, people };
     const today = todayIso();
     const currencies = currenciesHeld([...new Set(accounts.map((a) => a.currency))], holdings);
-    const byCurrency = Object.fromEntries(currencies.map((c) => [c, breakdown(c, netWorthByCurrency[c] ?? 0, holdings, today, cardOwedByCurrency[c] ?? 0, off)]));
+    const byCurrency = Object.fromEntries(currencies.map((c) => [c, breakdown(c, netWorthByCurrency[c] ?? 0, holdings, today, cardOwedByCurrency[c] ?? 0)]));
     return { holdings, currencies, byCurrency, off };
     // version: ledger changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deposits, sips, stocks, properties, assets, people, accounts, netWorthByCurrency, cardOwedByCurrency, off, version]);
+  }, [deposits, sips, stocks, properties, assets, people, accounts, netWorthByCurrency, cardOwedByCurrency, version]);
 }
