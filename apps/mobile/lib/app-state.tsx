@@ -1,17 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  BANK_PROFILES,
-  DEFAULT_CATEGORIES,
-  balanceOf,
-  checkBalance,
-  money,
-  ruleFromChoice,
-  type Account,
-  type Category,
-  type CategoryKind,
-  type CurrencyCode,
-  type Entry,
-} from '@tijori/core';
+import { BANK_PROFILES, DEFAULT_CATEGORIES, balanceOf, checkBalance, money, ruleFromChoice, type Account, type Category, type CategoryKind, type CurrencyCode, type Entry } from '@tijori/core';
 import { processMessage, type AppStorage, type CaptureStore, type Candidate, type Settings, type StoreSeed } from '@tijori/capture';
 import { openStorage } from './store-factory';
 import { newId } from './ids';
@@ -66,7 +54,10 @@ interface AppStateValue {
   events: ReturnType<CaptureStore['events']>;
   accounts: Account[];
   categories: Category[];
+  /** Bank and cash balance per currency. Credit cards are not counted here. */
   netWorthByCurrency: Partial<Record<CurrencyCode, number>>;
+  /** What is owed on credit cards per currency. Kept apart from balance and net worth. */
+  cardOwedByCurrency: Partial<Record<CurrencyCode, number>>;
   /** Replaces the whole ledger with `seed` and marks sign-in and setup as done. Test harness only. */
   reset: (seed: StoreSeed) => void;
   /** Persisted key/value facts (last SMS scan time and the like). */
@@ -160,9 +151,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       });
       const custom: Account[] = customBanks.map((b) => ({ id: newId('acc'), profileId: 'me', currency: b.currency, kind: 'bank', institution: b.name, smsSenders: b.senders }));
       const accounts = [cash, ...bankAccounts, ...custom];
-      const entries: Entry[] = openingCashMinor
-        ? [{ id: newId('ent'), accountId: cash.id, kind: 'opening', money: { minor: openingCashMinor, currency: cash.currency }, occurredAt: nowLocal(), source: 'manual' }]
-        : [];
+      const entries: Entry[] = openingCashMinor ? [{ id: newId('ent'), accountId: cash.id, kind: 'opening', money: { minor: openingCashMinor, currency: cash.currency }, occurredAt: nowLocal(), source: 'manual' }] : [];
       storage.replace({ accounts, categories: DEFAULT_CATEGORIES, rules: [], entries });
       storage.settings.set(ONBOARDED, '1');
       setOnboarded(true);
@@ -268,7 +257,11 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
         // A deleted category with the same name comes back instead of a twin.
         const hidden = readJson<string[]>(storage.settings, HIDDEN_CATEGORIES_KEY, []);
         if (hidden.includes(same.id)) {
-          writeJson(storage.settings, HIDDEN_CATEGORIES_KEY, hidden.filter((id) => id !== same.id));
+          writeJson(
+            storage.settings,
+            HIDDEN_CATEGORIES_KEY,
+            hidden.filter((id) => id !== same.id),
+          );
           bump();
         }
         return same;
@@ -298,7 +291,11 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       const hidden = readJson<string[]>(storage.settings, HIDDEN_CATEGORIES_KEY, []);
       if (!hidden.includes(categoryId)) writeJson(storage.settings, HIDDEN_CATEGORIES_KEY, [...hidden, categoryId]);
       writeJson(storage.settings, CATEGORY_RULES_KEY, dropRule(readJson<CategoryKeywordRule[]>(storage.settings, CATEGORY_RULES_KEY, []), categoryId));
-      writeJson(storage.settings, BUDGETS_KEY, readJson<Budget[]>(storage.settings, BUDGETS_KEY, []).filter((b) => b.categoryId !== categoryId));
+      writeJson(
+        storage.settings,
+        BUDGETS_KEY,
+        readJson<Budget[]>(storage.settings, BUDGETS_KEY, []).filter((b) => b.categoryId !== categoryId),
+      );
       bump();
     },
     [bump, storage],
@@ -393,10 +390,21 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     const entries = storage.store.entries();
     const totals: Partial<Record<CurrencyCode, number>> = {};
     for (const acc of accounts) {
+      if (acc.kind === 'card') continue;
       const bal = balanceOf(acc.id, acc.currency, entries, balanceAsOf());
       totals[acc.currency] = (totals[acc.currency] ?? 0) + bal.minor;
     }
     return totals;
+  }, [accounts, version]);
+  const cardOwedByCurrency = useMemo(() => {
+    const entries = storage.store.entries();
+    const owed: Partial<Record<CurrencyCode, number>> = {};
+    for (const acc of accounts) {
+      if (acc.kind !== 'card') continue;
+      const bal = balanceOf(acc.id, acc.currency, entries, balanceAsOf());
+      owed[acc.currency] = (owed[acc.currency] ?? 0) + Math.max(0, -bal.minor);
+    }
+    return owed;
   }, [accounts, version]);
 
   const value: AppStateValue = {
@@ -415,6 +423,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     accounts,
     categories,
     netWorthByCurrency,
+    cardOwedByCurrency,
     reset,
     setTracking,
     injectSms,

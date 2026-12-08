@@ -41,6 +41,7 @@ export default function Cards() {
 }
 
 function CardBlock({ account: a, setting: s, onSave, owedMinor, entries }: { account: Account; setting: CardSetting; onSave: (s: CardSetting) => void; owedMinor: number; entries: readonly Entry[] }) {
+  const router = useRouter();
   const { p } = useTheme();
   const { categories } = useAppState();
   const [editing, setEditing] = useState(false);
@@ -62,6 +63,9 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, entries }: { acc
           <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Outstanding</Text>
           <Text testID={`cards.owed.${a.id}`} style={{ fontSize: 28, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>
             {fmt(owedMinor)}
+          </Text>
+          <Text testID={`cards.update.${a.id}`} style={{ fontSize: 15, color: p.accent, marginTop: 2 }} onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })}>
+            Update amount owed
           </Text>
         </View>
         <View style={{ height: 150, borderRadius: 14, padding: 16, backgroundColor: p.accent, justifyContent: 'space-between' }}>
