@@ -47,7 +47,9 @@ function AlertsRow() {
   return (
     <>
       <SettingRow testID="settings.alerts" icon="bell" iconTone="red" label="Transaction alerts" hint="A notification for each detected payment" value={on ? 'On' : 'Turn on'} onPress={onPress} />
-      {on ? <SettingRow testID="settings.alerts.test" icon="check" iconTone="green" label="Send test alert" hint="Checks that alerts reach your phone" onPress={() => notify('AED 95.00 at ENOC 1042', 'Test alert from Tijori. Tap to open.')} /> : null}
+      {on ? (
+        <SettingRow testID="settings.alerts.test" icon="check" iconTone="green" label="Send test alert" hint="Checks that alerts reach your phone" onPress={() => notify('AED 95.00 at ENOC 1042', 'Test alert from Tijori. Tap to open.')} />
+      ) : null}
     </>
   );
 }
@@ -78,16 +80,7 @@ export default function Settings() {
 
       {catchup && catchup.length > 0 ? (
         <Card>
-          <SettingRow
-            testID="catchup.review"
-            icon="pause"
-            iconTone="orange"
-            label="Catch up"
-            hint={`${catchupTotal} came in while tracking was off`}
-            value="Review"
-            onPress={() => router.push('/prompt')}
-            last
-          />
+          <SettingRow testID="catchup.review" icon="pause" iconTone="orange" label="Catch up" hint={`${catchupTotal} came in while tracking was off`} value="Review" onPress={() => router.push('/prompt')} last />
           <Text testID="catchup.count" style={{ position: 'absolute', opacity: 0 }}>
             {catchupTotal}
           </Text>
@@ -117,6 +110,7 @@ export default function Settings() {
           }}
         />
         <SettingRow testID="settings.calendar-colors" icon="calendar" iconTone="purple" label="Calendar colors" hint="Spending, income and today" onPress={() => router.push('/calendar-colors')} />
+        <SettingRow testID="settings.counts" icon="wealth" iconTone="green" label="What counts in totals" hint="Property, gold, cards and more" onPress={() => router.push('/counts')} />
         <SettingRow testID="settings.tax" icon="tax" iconTone="red" label="Tax" hint="India, NRI, new regime" onPress={() => router.push('/tax')} />
         <SettingRow testID="settings.categories" icon="tag" iconTone="orange" label="Categories" hint="Names, budgets and auto-assign words" onPress={() => router.push('/categories')} />
         <SettingRow testID="settings.fx" icon="transfer" iconTone="blue" label="Conversion rates" hint="For one total net worth" onPress={() => router.push('/fx')} />
