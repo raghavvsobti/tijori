@@ -110,7 +110,7 @@ export default function Settings() {
           }}
         />
         <SettingRow testID="settings.calendar-colors" icon="calendar" iconTone="purple" label="Calendar colors" hint="Spending, income and today" onPress={() => router.push('/calendar-colors')} />
-        <SettingRow testID="settings.counts" icon="wealth" iconTone="green" label="What counts in totals" hint="Property, gold, cards and more" onPress={() => router.push('/counts')} />
+        <SettingRow testID="settings.counts" icon="wealth" iconTone="green" label="Investments total" hint="Leave out property, gold and more" onPress={() => router.push('/counts')} />
         <SettingRow testID="settings.tax" icon="tax" iconTone="red" label="Tax" hint="India, NRI, new regime" onPress={() => router.push('/tax')} />
         <SettingRow testID="settings.categories" icon="tag" iconTone="orange" label="Categories" hint="Names, budgets and auto-assign words" onPress={() => router.push('/categories')} />
         <SettingRow testID="settings.fx" icon="transfer" iconTone="blue" label="Conversion rates" hint="For one total net worth" onPress={() => router.push('/fx')} />
