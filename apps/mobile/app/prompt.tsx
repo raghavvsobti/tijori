@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Candidate } from '@tijori/capture';
 import type { Account, Category } from '@tijori/core';
+import { NewCategory, PlusIcon } from '../components/new-category';
 import { Icon, PrimaryButton, useKeyboardRoom } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { formatAbs } from '../lib/format';
@@ -54,6 +55,7 @@ export default function Prompt() {
       onLater={close}
       onIgnore={() => ignoreCandidate(current.id)}
       onSave={(categoryId, alwaysUse) => confirmCandidate(current.id, categoryId, alwaysUse)}
+      onCreated={() => undefined}
     />
   );
 }
@@ -70,6 +72,7 @@ function CandidatePrompt({
   onLater,
   onIgnore,
   onSave,
+  onCreated,
 }: {
   candidate: Candidate;
   position: number | null;
@@ -82,6 +85,7 @@ function CandidatePrompt({
   onLater: () => void;
   onIgnore: () => void;
   onSave: (categoryId: string, alwaysUse: boolean) => void;
+  onCreated: (c: Category) => void;
 }) {
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
@@ -162,6 +166,27 @@ function CandidatePrompt({
               </Pressable>
             );
           })}
+          <NewCategory
+            kind={spending ? 'expense' : 'income'}
+            testID="prompt.new"
+            onCreated={(c) => {
+              onCreated(c);
+              setCategoryId(c.id);
+            }}
+            render={(open, press) => (
+              <Pressable
+                testID="prompt.new.tile"
+                accessibilityRole="button"
+                onPress={press}
+                style={{ width: '23.6%', height: 66, borderRadius: 12, borderWidth: 2, borderColor: open ? '#0A66D6' : p.card, borderStyle: 'dashed', backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 5 }}
+              >
+                <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: p.fill, alignItems: 'center', justifyContent: 'center' }}>
+                  <PlusIcon color={p.accent} />
+                </View>
+                <Text style={{ fontSize: 11, fontWeight: '500', color: p.accent }}>New</Text>
+              </Pressable>
+            )}
+          />
         </View>
 
         <View style={{ backgroundColor: p.card, borderRadius: 14, minHeight: 50, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

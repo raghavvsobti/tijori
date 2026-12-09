@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { NewCategory, PlusIcon } from '../components/new-category';
 import { Card, GroupLabel, Icon, NavLink, Segmented, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
@@ -245,6 +246,21 @@ export default function AddLog() {
             </Pressable>
           );
         })}
+        <NewCategory
+          kind={kind}
+          testID="addlog.new"
+          onCreated={(c) => setCategoryId(c.id)}
+          render={(open, press) => (
+            <Pressable
+              testID="addlog.new.tile"
+              onPress={press}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: open ? '#0A66D6' : p.card, backgroundColor: p.card }}
+            >
+              <PlusIcon color={p.accent} />
+              <Text style={{ fontSize: 14, fontWeight: '500', color: p.accent }}>New</Text>
+            </Pressable>
+          )}
+        />
       </View>
     </SheetScreen>
   );
