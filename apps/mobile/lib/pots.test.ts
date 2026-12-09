@@ -17,7 +17,7 @@ describe('savings pot', () => {
     expect(est.soFarMinor).toBe(10 * 1000);
     expect(est.daysLeft).toBe(21);
     expect(est.monthEndMinor).toBe(31 * 1000);
-    expect(est.paidOn).toBe('2027-01-01');
+    expect(est.paidOn).toBe('2026-12-31');
     expect(est.lastMonthMinor).toBe(30 * 1000);
     expect(est.yearMinor).toBe(360000);
   });

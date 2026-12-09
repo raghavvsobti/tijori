@@ -95,6 +95,7 @@ export default function AccountScreen() {
               <PrimaryButton testID="account.potOut" tone="plain" label="Withdraw" onPress={() => router.push({ pathname: '/pot-move', params: { id: a.id, dir: 'out' } })} />
             </View>
           </View>
+          <PrimaryButton testID="account.potImport" tone="plain" label="Import statement" onPress={() => router.push({ pathname: '/pot-import', params: { id: a.id } })} />
           <GroupLabel>Interest this month</GroupLabel>
           <Card style={{ padding: 16, gap: 4 }}>
             <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Estimate for {est.paidOn}</Text>

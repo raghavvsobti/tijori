@@ -87,6 +87,8 @@ interface AppStateValue {
   /** Removes an account; its past entries stay in history. */
   removeAccount: (accountId: string) => void;
   deleteEntry: (entryId: string) => void;
+  /** Swaps a set of entries for another in one step, as a statement import does. */
+  replaceEntries: (removeIds: readonly string[], add: readonly Entry[]) => void;
   /** Saves edits to an existing entry (same id): category, note, merchant, time, account. */
   updateEntry: (entry: Entry) => void;
   undoDelete: () => void;
@@ -348,6 +350,16 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     [bump, storage],
   );
 
+  const replaceEntries = useCallback(
+    (removeIds: readonly string[], add: readonly Entry[]) => {
+      const ids = new Set([...removeIds, ...add.map((e) => e.id)]);
+      for (const id of ids) storage.store.deleteEntry(id);
+      for (const e of add) storage.store.saveEntry(e);
+      bump();
+    },
+    [bump, storage],
+  );
+
   const deleteEntry = useCallback(
     (entryId: string) => {
       const store = storage.store;
@@ -438,6 +450,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     addEntry,
     addPastEntry,
     deleteEntry,
+    replaceEntries,
     updateEntry,
     undoDelete,
     canUndo: lastDeleted.current !== null,

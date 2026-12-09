@@ -204,7 +204,9 @@ export default function BankSheet() {
             value={String(basis) as '360' | '365'}
             onChange={(k) => setBasis(Number(k) as 360 | 365)}
           />
-          <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>Liv Goals: 3.5% on Max, 4% with salary into Liv. Interest runs on each day's closing balance over a 360 day year and lands on the 1st.</Text>
+          <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
+            Liv Goals: 3.5% on Max, 4% with salary into Liv. Interest runs on each day's closing balance over a 360 day year and lands on the last day of the month.
+          </Text>
           <GroupLabel>Money moves through</GroupLabel>
           {parents.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

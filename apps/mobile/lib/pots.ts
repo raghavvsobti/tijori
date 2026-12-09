@@ -48,7 +48,7 @@ export interface PotEstimate {
   soFarMinor: number;
   /** Earned by the month end if the balance stays as it is now. */
   monthEndMinor: number;
-  /** The day it is paid: the 1st of next month. */
+  /** The day it is paid: the last day of this month. */
   paidOn: IsoDate;
   daysLeft: number;
   /** A year at today's balance. */
@@ -70,7 +70,7 @@ export function estimatePot(entries: readonly Entry[], accountId: string, s: Pot
   return {
     soFarMinor: Math.round(soFar),
     monthEndMinor: Math.round(soFar + dayInterest(now, s) * daysLeft),
-    paidOn: next,
+    paidOn: end,
     daysLeft,
     yearMinor: Math.round((Math.max(0, now) * s.ratePct) / 100),
     lastMonthMinor: Math.round(last),
