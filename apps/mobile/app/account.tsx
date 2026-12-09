@@ -85,6 +85,8 @@ export default function AccountScreen() {
         <Text style={{ fontSize: 13, color: p.sub }}>{isCard ? (owed > 0 ? 'You owe' : balance > 0 ? `Credit of ${fm(balance)}` : a.currency) : `Balance in ${a.currency}`}</Text>
       </Card>
 
+      {a.kind === 'bank' ? <PrimaryButton testID="account.import" tone="plain" label="Import statement" onPress={() => router.push({ pathname: '/bank-import', params: { id: a.id } })} /> : null}
+
       {isPot && est ? (
         <>
           <View style={{ flexDirection: 'row', gap: 8 }}>

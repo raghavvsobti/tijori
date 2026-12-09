@@ -66,10 +66,16 @@ describe('merge', () => {
     expect(r.map((s) => s.symbol)).toEqual(['AAPL', 'RELIANCE.NS']);
     expect(r[1]).toMatchObject({ units: 10, priceMinor: 130_000, investedMinor: 1_300_000, source: 'zerodha', isin: 'INE002A01018', priceAt: 'T' });
   });
-  it('keeps the id and cost of a holding seen before', () => {
-    const r = mergeStocks([oldSync], [{ kind: 'stock', isin: 'INE467B01029', name: 'TCS', units: 2, valueMinor: 800_000 }], 'groww', 'T');
+  it('keeps the id and cost of a holding the same source listed before', () => {
+    const r = mergeStocks([oldSync], [{ kind: 'stock', isin: 'INE467B01029', name: 'TCS', units: 2, valueMinor: 800_000 }], 'zerodha', 'T');
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ id: 's2', symbol: 'TCS.NS', units: 2, priceMinor: 400_000, investedMinor: 1, source: 'groww' });
+    expect(r[0]).toMatchObject({ id: 's2', symbol: 'TCS.NS', units: 2, priceMinor: 400_000, investedMinor: 1, source: 'zerodha' });
+  });
+  it('does not take over another broker line', () => {
+    const r = mergeStocks([oldSync], [{ kind: 'stock', isin: 'INE467B01029', name: 'TCS', units: 2, valueMinor: 800_000 }], 'groww', 'T');
+    expect(r).toHaveLength(2);
+    expect(r[0]).toEqual(oldSync);
+    expect(r[1]).toMatchObject({ units: 2, source: 'groww' });
   });
   it('leaves a holding to the broker when a CAS lists it too', () => {
     const cas = [{ kind: 'stock' as const, symbol: 'TCS.NS', name: 'TCS', units: 1, valueMinor: 400_000 }];
@@ -243,5 +249,24 @@ Growth
   });
   it('never drops a row whose name it cannot find', () => {
     expect(parseCasSummary('15,096.99\n444444 1,000.00 10.000 04-Dec-2026 110.00 1,100.00\n(+10.00%)')).toEqual([{ kind: 'fund', name: 'Folio 444444', units: 10, valueMinor: 110_000, priceMinor: 11_000, investedMinor: 100_000 }]);
+  });
+});
+
+describe('same share at two brokers', () => {
+  it('keeps both and adds up, whichever syncs first', () => {
+    const bees = (units: number) => ({ kind: 'stock' as const, isin: 'INF204KB14I2', symbol: 'NIFTYBEES.NS', name: 'Nippon Nifty BeES', units, priceMinor: 28_000 });
+    const afterZ = mergeStocks([], [bees(100)], 'zerodha', 'T');
+    const both = mergeStocks(afterZ, [bees(40)], 'groww', 'T');
+    expect(both.map((x) => [x.source, x.units]).sort()).toEqual([
+      ['groww', 40],
+      ['zerodha', 100],
+    ]);
+    expect(new Set(both.map((x) => x.id)).size).toBe(2);
+    // a later Zerodha sync replaces only Zerodha's line
+    const again = mergeStocks(both, [bees(110)], 'zerodha', 'T2');
+    expect(again.map((x) => [x.source, x.units]).sort()).toEqual([
+      ['groww', 40],
+      ['zerodha', 110],
+    ]);
   });
 });

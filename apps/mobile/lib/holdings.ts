@@ -332,8 +332,11 @@ export function mergeStocks(existing: readonly Stock[], incoming: readonly Impor
   const same = (s: Stock, h: ImportedHolding) => (!!s.isin && s.isin === h.isin) || (!!h.symbol && baseSym(s.symbol) === baseSym(h.symbol));
   // a holding a better source already lists is left to that source (a CAS line Zerodha also syncs)
   const shares = incoming.filter((h) => h.kind === 'stock' && !existing.some((s) => s.source !== source && RANK[s.source ?? 'manual'] > RANK[source] && same(s, h)));
-  const keep = existing.filter((s) => s.source !== source && !shares.some((h) => same(s, h)));
-  const byKey = new Map(existing.map((s) => [s.isin ?? baseSym(s.symbol), s]));
+  // A typed or CAS line that this source now lists is replaced. A line from another broker of the same rank stays:
+  // the same share held at Zerodha and at Groww adds up, it is not a duplicate.
+  const rank = (s: Stock) => RANK[s.source ?? 'manual'];
+  const keep = existing.filter((s) => s.source !== source && !(rank(s) < RANK[source] && shares.some((h) => same(s, h))));
+  const byKey = new Map(existing.filter((s) => s.source === source || rank(s) < RANK[source]).map((s) => [s.isin ?? baseSym(s.symbol), s]));
   const added = shares.map((h): Stock => {
     const old = byKey.get(h.isin ?? baseSym(h.symbol ?? h.name));
     const price = h.priceMinor ?? (h.valueMinor && h.units ? Math.round(h.valueMinor / h.units) : (old?.priceMinor ?? 0));
