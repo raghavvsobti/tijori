@@ -13,6 +13,7 @@ import { readJson } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { BANK_DETAILS_KEY, hasDetail, rangeFor, type BankDetails } from '../lib/report';
 import { useTheme } from '../lib/theme';
+import { POTS_KEY, estimatePot, interestPaid, potSetting, type PotSettings } from '../lib/pots';
 
 /** One account: its balance, this and last month, its transfer details with copy buttons. */
 export default function AccountScreen() {
@@ -45,6 +46,11 @@ export default function AccountScreen() {
   const blocked = isCard ? blockedOn(readJson<Loan[]>(settings, LOANS_KEY, []), a.id, today) : 0;
   const due = isCard ? cardDueDate(cs, today) : null;
   const lines = detailLines(a, det);
+  const isPot = a.kind === 'pot';
+  const ps = potSetting(readJson<PotSettings>(settings, POTS_KEY, {}), a.id);
+  const est = isPot ? estimatePot(entries, a.id, ps, today) : null;
+  const paidYear = isPot ? interestPaid(entries, a.id, `${today.slice(0, 4)}-01-01`, today) : 0;
+  const parentAcc = isPot && ps.parentId ? accounts.find((x) => x.id === ps.parentId) : undefined;
   const recent = entries
     .filter((e) => e.accountId === a.id && e.kind !== 'opening')
     .sort((x, y) => y.occurredAt.localeCompare(x.occurredAt))
@@ -70,7 +76,7 @@ export default function AccountScreen() {
     >
       <Card style={{ padding: 18, gap: 2 }}>
         <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
-          {a.kind === 'cash' ? 'Cash' : isCard ? 'Credit card' : 'Bank account'}
+          {a.kind === 'cash' ? 'Cash' : isCard ? 'Credit card' : isPot ? `Savings pot · ${ps.ratePct}% a year` : 'Bank account'}
           {a.last4 ? ` ••${a.last4}` : ''}
         </Text>
         <Text testID="account.balance" style={{ fontSize: 32, fontWeight: '700', letterSpacing: -0.5, color: isCard ? (owed > 0 ? p.neg : p.text) : p.text }}>
@@ -78,6 +84,37 @@ export default function AccountScreen() {
         </Text>
         <Text style={{ fontSize: 13, color: p.sub }}>{isCard ? (owed > 0 ? 'You owe' : balance > 0 ? `Credit of ${fm(balance)}` : a.currency) : `Balance in ${a.currency}`}</Text>
       </Card>
+
+      {isPot && est ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <PrimaryButton testID="account.potIn" label="Top up" onPress={() => router.push({ pathname: '/pot-move', params: { id: a.id, dir: 'in' } })} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <PrimaryButton testID="account.potOut" tone="plain" label="Withdraw" onPress={() => router.push({ pathname: '/pot-move', params: { id: a.id, dir: 'out' } })} />
+            </View>
+          </View>
+          <GroupLabel>Interest this month</GroupLabel>
+          <Card style={{ padding: 16, gap: 4 }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Estimate for {est.paidOn}</Text>
+            <Text testID="account.potEstimate" style={{ fontSize: 28, fontWeight: '700', color: p.pos }}>
+              {fm(est.monthEndMinor)}
+            </Text>
+            <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>
+              {fm(est.soFarMinor)} earned so far. If {fm(Math.max(0, balance))} stays for the {est.daysLeft} day{est.daysLeft === 1 ? '' : 's'} left, the month ends at {fm(est.monthEndMinor)}.
+            </Text>
+          </Card>
+          <Card>
+            {stat('Last month (worked out)', fm(est.lastMonthMinor))}
+            {stat('Interest paid this year', fm(paidYear), p.pos)}
+            {stat('A year at this balance', fm(est.yearMinor))}
+            {stat('Rate', `${ps.ratePct}% a year, ${ps.basis} day year`)}
+            {stat('Moves through', parentAcc ? parentAcc.institution : 'Not set', undefined, true)}
+          </Card>
+          <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>Worked out on each day's closing balance. The bank's figure can differ by a few fils.</Text>
+        </>
+      ) : null}
 
       {isCard ? (
         <>
@@ -109,7 +146,7 @@ export default function AccountScreen() {
         {stat('Net', fm(last.earned - last.spent), undefined, true)}
       </Card>
 
-      {a.kind !== 'cash' ? (
+      {a.kind !== 'cash' && !isPot ? (
         <>
           <GroupLabel>Details</GroupLabel>
           <Card>

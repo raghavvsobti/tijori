@@ -62,7 +62,8 @@ const KINDS: {
 export default function Invest() {
   const router = useRouter();
   const { p } = useTheme();
-  const { settings } = useAppState();
+  const { settings, accounts } = useAppState();
+  const pots = accounts.filter((a) => a.kind === 'pot');
   const [, setOff] = usePersisted<string[]>(settings, COUNT_OFF_KEY, []);
   const [picking, setPicking] = useState(false);
   const { holdings: h, currencies, off } = useNetWorth();
@@ -204,6 +205,15 @@ export default function Invest() {
       </Card>
 
       <Card>
+        <Row
+          testID="invest.pots"
+          icon="piggy"
+          iconTone="pink"
+          title="Savings pots"
+          meta={pots.length ? `${pots.length} pot${pots.length === 1 ? '' : 's'}, interest estimate inside` : 'Like Liv Goals. Tap to add'}
+          chevron
+          onPress={() => router.push(pots.length === 1 ? { pathname: '/account', params: { id: pots[0]!.id } } : pots.length ? '/banks' : '/bank?kind=pot')}
+        />
         <Row testID="invest.upcoming" icon="calendar" iconTone="blue" title="Upcoming" meta="Bills, SIPs, FDs, EMIs and premiums. 30 days or view all" chevron onPress={() => router.push('/upcoming')} />
         <Row testID="invest.bills" icon="bills" iconTone="orange" title="Bills" meta="Due dates, reminders, mark paid" chevron onPress={() => router.push('/bills')} />
         <Row testID="invest.cards" icon="card" iconTone="purple" title="Credit cards" meta="Outstanding, limit used, due date" chevron onPress={() => router.push('/cards')} />

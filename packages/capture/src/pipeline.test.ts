@@ -50,7 +50,12 @@ describe('capture pipeline', () => {
     processMessage(first, ctx);
     expect(processMessage(again, ctx)).toBe('skipped');
     expect(store.candidates()).toHaveLength(1);
-    expect(store.events().filter((e) => e.type === 'skipped').map((e) => 'reason' in e && e.reason)).toEqual(['otp', 'duplicate']);
+    expect(
+      store
+        .events()
+        .filter((e) => e.type === 'skipped')
+        .map((e) => 'reason' in e && e.reason),
+    ).toEqual(['otp', 'duplicate']);
   });
 
   it('E2E-05 · nothing is read while tracking is off', () => {
@@ -67,7 +72,10 @@ describe('capture pipeline', () => {
   it('E4 · an ATM withdrawal moves money from the bank to the cash wallet as one transfer', () => {
     expect(processMessage(aRawMessage({ sender: 'ENBD', body: SMS.enbdAtm }), ctx)).toBe('saved');
     const legs = store.saved.filter((e) => e.kind === 'transfer');
-    expect(legs.map((e) => [e.accountId, e.money.minor])).toEqual([['enbd', -50_000], ['cash', 50_000]]);
+    expect(legs.map((e) => [e.accountId, e.money.minor])).toEqual([
+      ['enbd', -50_000],
+      ['cash', 50_000],
+    ]);
     expect(legs[0]!.transferId).toBe(legs[1]!.transferId);
   });
 
@@ -118,5 +126,44 @@ describe('capture pipeline', () => {
     expect(s.events().filter((e) => e.type === 'echo')).toHaveLength(2);
     // a third bank SMS with no UPI twin is its own payment
     expect(processMessage(sms('s3', '2026-12-06T17:00'), ctx)).toBe('candidate');
+  });
+});
+
+describe('savings pot', () => {
+  const pot = anAccount({ id: 'pot', kind: 'pot', institution: 'Liv Goals', smsSenders: [] });
+  beforeEach(() => {
+    store = new MemoryStore([enbd, cash, pot], [], [...opening]);
+    ctx = { store, trackingOn: true, newId, pots: [{ potId: 'pot', parentId: 'enbd' }] };
+  });
+  it('a debit that names the goal is a transfer into the pot, not spending', () => {
+    const body = SMS.enbdEnoc.replace('ENOC 1042', 'Goal Account');
+    expect(processMessage(aRawMessage({ sender: 'ENBD', body }), ctx)).toBe('saved');
+    expect(store.candidates()).toHaveLength(0);
+    const legs = store.saved.slice(-2);
+    expect(legs.map((e) => [e.accountId, e.kind, e.money.minor])).toEqual([
+      ['enbd', 'transfer', -9_500],
+      ['pot', 'transfer', 9_500],
+    ]);
+    expect(store.events()).toContainEqual(expect.objectContaining({ type: 'pot-transfer' }));
+  });
+  it('the Liv goal SMS becomes a transfer of AED 28,550 into the pot', () => {
+    const liv = anAccount({ id: 'liv', institution: 'Liv', last4: '5401', smsSenders: ['Liv'] });
+    store = new MemoryStore([liv, pot], [], [anEntry({ id: 'o', accountId: 'liv', kind: 'opening', amount: 2_880_114, occurredAt: '2026-11-01T00:00' })]);
+    ctx = { store, trackingOn: true, newId, profiles: profilesFor([liv]), pots: [{ potId: 'pot', parentId: 'liv' }] };
+    const body = 'AED 28,550.00 has been debited from your account no. 095XXX69XXX01 RULE TRANSFER TO SAVE FOR SOMETHING ELSE WITH ONE-. The available balance is AED 251.14.';
+    expect(processMessage(aRawMessage({ sender: 'Liv', body }), ctx)).toBe('saved');
+    expect(store.saved.slice(-2).map((e) => [e.accountId, e.money.minor])).toEqual([
+      ['liv', -2_855_000],
+      ['pot', 2_855_000],
+    ]);
+    expect(store.events()).toContainEqual(expect.objectContaining({ type: 'balance-check', check: expect.objectContaining({ status: 'match' }) }));
+  });
+  it('other debits on the bank stay normal', () => {
+    expect(processMessage(aRawMessage({ sender: 'ENBD', body: SMS.enbdEnoc }), ctx)).toBe('candidate');
+  });
+  it('custom words replace the default ones', () => {
+    ctx = { ...ctx, pots: [{ potId: 'pot', parentId: 'enbd', keywords: ['ENOC'] }] };
+    expect(processMessage(aRawMessage({ sender: 'ENBD', body: SMS.enbdEnoc }), ctx)).toBe('saved');
+    expect(store.saved.at(-1)).toMatchObject({ accountId: 'pot', money: money(9_500, 'AED') });
   });
 });

@@ -128,7 +128,7 @@ export default function BackupScreen() {
           <SettingRow key={c} testID={`backup.csv.currency.${c}`} icon="doc" iconTone="green" label={`All ${c} entries`} onPress={() => void exportCsv(`all-${c}`, { currency: c })} last={i === currencies.length - 1 && accounts.length === 0} />
         ))}
         {accounts.map((a, i) => (
-          <SettingRow key={a.id} testID={`backup.csv.account.${a.id}`} icon={a.kind === 'cash' ? 'cash' : a.kind === 'card' ? 'card' : 'bank'} iconTone="blue" label={accountLabel(a)} hint={a.currency} onPress={() => void exportCsv(accountLabel(a), { accountId: a.id })} last={i === accounts.length - 1} />
+          <SettingRow key={a.id} testID={`backup.csv.account.${a.id}`} icon={a.kind === 'cash' ? 'cash' : a.kind === 'card' ? 'card' : a.kind === 'pot' ? 'piggy' : 'bank'} iconTone="blue" label={accountLabel(a)} hint={a.currency} onPress={() => void exportCsv(accountLabel(a), { accountId: a.id })} last={i === accounts.length - 1} />
         ))}
         {accounts.length === 0 ? <SettingRow label="No accounts yet" last /> : null}
       </Card>

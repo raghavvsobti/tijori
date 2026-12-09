@@ -8,6 +8,7 @@ import { anchorAfter, keepBalance } from './backdate';
 import { BANK_CONFIG_KEY, accountForSender, applyFdMessage, configFor, fdMessageFor, profilesWithTemplates, type BankConfigs } from './bank-config';
 import { DEPOSITS_KEY, type Deposit } from './investments';
 import { BUDGETS_KEY, readJson, writeJson, type Budget } from './persisted';
+import { POTS_KEY, potLinks, type PotSettings } from './pots';
 import { CATEGORY_RULES_KEY, HIDDEN_CATEGORIES_KEY, dropRule, isUserMade, suggestWithRules, type CategoryKeywordRule } from './category-rules';
 
 const SIGNED_IN = 'signedIn';
@@ -176,7 +177,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       const raw = { id: newId('raw'), sender, body, receivedAt: at };
       // Built-in bank profiles, a general one for every bank the user added, and messages they taught Tijori.
       const known = new Set(storage.store.candidates().map((c) => c.id));
-      const outcome = processMessage(raw, { store: storage.store, trackingOn: true, newId, profiles: profilesWithTemplates(accounts, configs) });
+      const outcome = processMessage(raw, { store: storage.store, trackingOn: true, newId, profiles: profilesWithTemplates(accounts, configs), pots: potLinks(accounts, readJson<PotSettings>(storage.settings, POTS_KEY, {})) });
       // Keyword rules from Categories ("Auto-assign SMS that mention") pick the suggested category.
       const keywordRules = readJson<CategoryKeywordRule[]>(storage.settings, CATEGORY_RULES_KEY, []);
       if (outcome === 'candidate' && keywordRules.length) {

@@ -23,10 +23,10 @@ export default function Banks() {
               <Row
                 key={a.id}
                 testID={`banks.row.${a.institution}`}
-                icon={a.kind === 'cash' ? 'cash' : a.kind === 'card' ? 'card' : 'bank'}
-                iconTone={a.kind === 'cash' ? 'green' : 'blue'}
+                icon={a.kind === 'cash' ? 'cash' : a.kind === 'card' ? 'card' : a.kind === 'pot' ? 'piggy' : 'bank'}
+                iconTone={a.kind === 'cash' ? 'green' : a.kind === 'pot' ? 'pink' : 'blue'}
                 title={a.institution}
-                meta={a.kind === 'cash' ? 'Cash' : `${a.kind === 'card' ? 'Card' : 'Bank'}${a.last4 ? ` ••${a.last4}` : ''} · SMS from ${a.smsSenders.join(', ') || 'none'}`}
+                meta={a.kind === 'cash' ? 'Cash' : a.kind === 'pot' ? 'Savings pot' : `${a.kind === 'card' ? 'Card' : 'Bank'}${a.last4 ? ` ••${a.last4}` : ''} · SMS from ${a.smsSenders.join(', ') || 'none'}`}
                 chevron
                 onPress={() => router.push({ pathname: '/account', params: { id: a.id } })}
                 last={i === list.length - 1}
@@ -36,7 +36,8 @@ export default function Banks() {
         </View>
       ))}
       <Card>
-        <Row icon="plus" iconTone="blue" title="Add a bank, card or wallet" meta="Any bank works. You tell Tijori who sends its SMS." chevron onPress={() => router.push('/bank')} last />
+        <Row icon="plus" iconTone="blue" title="Add a bank, card or wallet" meta="Any bank works. You tell Tijori who sends its SMS." chevron onPress={() => router.push('/bank')} />
+        <Row testID="banks.addPot" icon="piggy" iconTone="pink" title="Add a savings pot" meta="Like Liv Goals: interest on what it holds, move money any time" chevron onPress={() => router.push('/bank?kind=pot')} last />
       </Card>
     </SheetScreen>
   );

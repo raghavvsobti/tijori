@@ -27,6 +27,10 @@ function describe(e: LogEvent): string {
       return 'Matched to a refund';
     case 'cash-withdrawal':
       return 'Cash withdrawal recorded';
+    case 'pot-transfer':
+      return 'Moved to or from a savings pot';
+    case 'pot-interest':
+      return 'Savings pot interest recorded';
     case 'balance-check':
       return e.check.status === 'match' ? 'Balance matched the SMS' : 'Balance drifted from the SMS';
     case 'echo':
@@ -41,6 +45,8 @@ const LOOK: Record<LogEvent['type'], { icon: IconName; tone: Tone }> = {
   'auto-saved': { icon: 'check', tone: 'green' },
   'refund-paired': { icon: 'refund', tone: 'pink' },
   'cash-withdrawal': { icon: 'cash', tone: 'green' },
+  'pot-transfer': { icon: 'piggy', tone: 'pink' },
+  'pot-interest': { icon: 'piggy', tone: 'green' },
   'balance-check': { icon: 'bank', tone: 'blue' },
 };
 

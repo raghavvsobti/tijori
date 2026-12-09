@@ -5,7 +5,8 @@ export type IsoDate = string;
 /** ISO date-time "YYYY-MM-DDTHH:mm" in the profile's time zone. */
 export type IsoDateTime = string;
 
-export type AccountKind = 'bank' | 'card' | 'cash';
+/** `pot` is a savings pot inside a bank, such as a Liv Goal account: money moves in and out by transfer and earns interest. */
+export type AccountKind = 'bank' | 'card' | 'cash' | 'pot';
 
 export interface Account {
   id: string;

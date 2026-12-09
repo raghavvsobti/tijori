@@ -237,10 +237,10 @@ export default function NetWorth() {
           <Row
             key={a.id}
             testID={`wealth.account.${a.id}`}
-            icon={a.kind === 'cash' ? 'cash' : a.kind === 'card' ? 'card' : 'bank'}
-            iconTone={a.kind === 'cash' ? 'green' : 'blue'}
+            icon={a.kind === 'cash' ? 'cash' : a.kind === 'card' ? 'card' : a.kind === 'pot' ? 'piggy' : 'bank'}
+            iconTone={a.kind === 'cash' ? 'green' : a.kind === 'pot' ? 'pink' : 'blue'}
             title={a.kind === 'cash' ? 'Cash wallet' : a.institution}
-            meta={a.kind === 'cash' ? 'Cash' : `${a.kind === 'card' ? 'Credit card' : 'Bank'}${a.last4 ? ` ••${a.last4}` : ''}`}
+            meta={a.kind === 'cash' ? 'Cash' : a.kind === 'pot' ? 'Savings pot' : `${a.kind === 'card' ? 'Credit card' : 'Bank'}${a.last4 ? ` ••${a.last4}` : ''}`}
             trailing={
               <Text
                 testID={`wealth.account.${a.id}.balance`}

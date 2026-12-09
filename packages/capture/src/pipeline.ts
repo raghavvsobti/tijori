@@ -66,6 +66,9 @@ export type LogEvent =
   | { type: 'auto-saved'; messageId: string; entryId: string; ruleId: string }
   | { type: 'refund-paired'; entryId: string; originalId: string }
   | { type: 'cash-withdrawal'; transferId: string }
+  /** Money moved between a bank and its savings pot. */
+  | { type: 'pot-transfer'; transferId: string }
+  | { type: 'pot-interest'; entryId: string }
   | { type: 'balance-check'; accountId: string; check: BalanceCheck }
   /** A bank SMS and a UPI app notification for one payment: the later one is not counted again. */
   | { type: 'echo'; messageId: string; matchedMessageId: string };
@@ -75,6 +78,24 @@ export interface CaptureContext {
   trackingOn: boolean;
   newId: (prefix: string) => string;
   profiles?: readonly BankProfile[];
+  /** Savings pots and the bank account their money moves through. */
+  pots?: readonly PotLink[];
+}
+
+export interface PotLink {
+  potId: string;
+  parentId: string;
+  /** Words that mark a message as a move to or from this pot. Defaults to goal and pot words. */
+  keywords?: readonly string[];
+}
+
+/** Liv names a goal move "RULE TRANSFER TO SAVE FOR …" or mentions the goal. */
+export const POT_WORDS = ['goal', 'rule transfer', 'save for', 'savings pot', 'saving pot', 'piggy'];
+
+/** The pot a message on `accountId` is about, if its text names one. */
+export function potFor(body: string, accountId: string, pots: readonly PotLink[] = []): PotLink | undefined {
+  const text = body.toLowerCase();
+  return pots.find((p) => p.parentId === accountId && (p.keywords?.length ? p.keywords : POT_WORDS).some((w) => w && text.includes(w.toLowerCase())));
 }
 
 export type Outcome = 'skipped' | 'candidate' | 'saved' | 'balance-checked';
@@ -110,7 +131,10 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   const byId = new Map(store.recentMessages().map((m) => [m.id, m]));
   const earlier = [
     ...store.candidates().map((c) => ({ accountId: c.accountId, amountMinor: c.money.minor, raw: byId.get(c.rawMessageId) })),
-    ...store.entries().filter((e) => e.rawMessageId).map((e) => ({ accountId: e.accountId, amountMinor: e.money.minor, raw: byId.get(e.rawMessageId!) })),
+    ...store
+      .entries()
+      .filter((e) => e.rawMessageId)
+      .map((e) => ({ accountId: e.accountId, amountMinor: e.money.minor, raw: byId.get(e.rawMessageId!) })),
   ];
   const matched = new Set(store.events().flatMap((e) => (e.type === 'echo' ? [e.matchedMessageId] : [])));
   const echoOf = findEchoSource(raw, account.id, signed.minor, earlier, matched);
@@ -129,6 +153,26 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
       if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
       return 'saved';
     }
+  }
+
+  const pot = potFor(raw.body, account.id, ctx.pots);
+  if (pot) {
+    // Interest paid into the pot is income on the pot. A debit is a top up, a credit a withdrawal.
+    if (parsed.direction === 'credit' && /\b(interest|profit)\b/i.test(raw.body)) {
+      const entry: Entry = { id: ctx.newId('ent'), accountId: pot.potId, kind: 'income', money: parsed.amount, occurredAt: raw.receivedAt, source: 'sms', rawMessageId: raw.id, merchant: 'Interest' };
+      const cat = store.categories().find((c) => c.id === 'interest' || c.id === 'other-income');
+      if (cat) entry.categoryId = cat.id;
+      store.saveEntry(entry);
+      store.log({ type: 'pot-interest', entryId: entry.id });
+      return 'saved';
+    }
+    const toPot = parsed.direction === 'debit';
+    const t = makeTransfer({ id: ctx.newId('trf'), fromAccountId: toPot ? account.id : pot.potId, toAccountId: toPot ? pot.potId : account.id, amount: parsed.amount, at: raw.receivedAt });
+    store.saveEntry({ ...t.from, source: 'sms', rawMessageId: raw.id, merchant: parsed.merchant ?? (toPot ? 'To savings pot' : 'From savings pot') });
+    store.saveEntry({ ...t.to, source: 'sms', rawMessageId: raw.id, merchant: toPot ? 'Top up' : 'Withdrawal' });
+    store.log({ type: 'pot-transfer', transferId: t.id });
+    if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
+    return 'saved';
   }
 
   if (parsed.isRefund) {
