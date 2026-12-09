@@ -68,7 +68,18 @@ export interface ImportPlan {
 
 const isInterest = (r: StatementRow) => r.credit && /interest|profit/i.test(`${r.details} ${r.description}`);
 
-/** Turns statement rows into pot entries. Ids are fixed, so importing again replaces the same entries. */
+/** Replaces ledger entries; IDs must be unique across all accounts. */
+export function applyEntryReplacement(
+  store: { deleteEntry: (id: string) => void; saveEntry: (entry: Entry) => void },
+  removeIds: readonly string[],
+  add: readonly Entry[],
+): void {
+  const ids = new Set([...removeIds, ...add.map((e) => e.id)]);
+  for (const id of ids) store.deleteEntry(id);
+  for (const e of add) store.saveEntry(e);
+}
+
+/** Turns statement rows into pot entries with stable, pot-specific IDs for reimports. */
 export function planImport(statement: readonly StatementRow[], existing: readonly Entry[], potId: string, interestCategoryId?: string): ImportPlan {
   if (!statement.length) throw new Error('The statement has no rows');
   const rows = [...statement].reverse(); // oldest first, as the file lists newest first
@@ -79,7 +90,7 @@ export function planImport(statement: readonly StatementRow[], existing: readonl
     const n = (perDay.get(r.date) ?? 0) + 1;
     perDay.set(r.date, n);
     const sign = r.credit ? 1 : -1;
-    const base = { id: `potimp_${r.date}_${n}`, accountId: potId, money: { minor: sign * r.minor, currency: r.currency as CurrencyCode }, source: 'statement' as const };
+    const base = { id: `potimp_${potId}_${r.date}_${n}`, accountId: potId, money: { minor: sign * r.minor, currency: r.currency as CurrencyCode }, source: 'statement' as const };
     const at = `${r.date}T${String(Math.min(9 + n, 23)).padStart(2, '0')}:00`;
     if (isInterest(r)) return { ...base, kind: 'income' as const, occurredAt: at, merchant: 'Interest', ...(interestCategoryId ? { categoryId: interestCategoryId } : {}) };
     return { ...base, kind: 'transfer' as const, occurredAt: at, merchant: r.credit ? 'Top up' : 'Withdrawal' };

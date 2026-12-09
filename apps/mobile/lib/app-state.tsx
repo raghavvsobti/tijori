@@ -8,6 +8,7 @@ import { anchorAfter, keepBalance } from './backdate';
 import { BANK_CONFIG_KEY, accountForSender, applyFdMessage, configFor, fdMessageFor, profilesWithTemplates, type BankConfigs } from './bank-config';
 import { DEPOSITS_KEY, type Deposit } from './investments';
 import { BUDGETS_KEY, readJson, writeJson, type Budget } from './persisted';
+import { applyEntryReplacement } from './pot-import';
 import { POTS_KEY, potLinks, type PotSettings } from './pots';
 import { CATEGORY_RULES_KEY, HIDDEN_CATEGORIES_KEY, dropRule, isUserMade, suggestWithRules, type CategoryKeywordRule } from './category-rules';
 
@@ -352,9 +353,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
 
   const replaceEntries = useCallback(
     (removeIds: readonly string[], add: readonly Entry[]) => {
-      const ids = new Set([...removeIds, ...add.map((e) => e.id)]);
-      for (const id of ids) storage.store.deleteEntry(id);
-      for (const e of add) storage.store.saveEntry(e);
+      applyEntryReplacement(storage.store, removeIds, add);
       bump();
     },
     [bump, storage],
