@@ -163,8 +163,8 @@ export default function BankSheet() {
           <GroupLabel>Quick pick</GroupLabel>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {known.map((b) => (
-              <Pressable key={b.bank} onPress={() => pickKnown(b.bank)} style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: name === b.bank ? '#0A66D6' : p.card }}>
-                <Text style={{ fontSize: 14, fontWeight: '500', color: name === b.bank ? '#FFFFFF' : p.text }}>{b.bank}</Text>
+              <Pressable key={b.bank} onPress={() => pickKnown(b.bank)} style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: name === b.bank ? p.accent : p.card }}>
+                <Text style={{ fontSize: 14, fontWeight: '500', color: name === b.bank ? p.onAccent : p.text }}>{b.bank}</Text>
               </Pressable>
             ))}
           </View>
@@ -216,9 +216,9 @@ export default function BankSheet() {
                   key={b.id}
                   testID={`bank.potParent.${b.id}`}
                   onPress={() => setParentId(parentId === b.id ? '' : b.id)}
-                  style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: parentId === b.id ? '#0A66D6' : p.card }}
+                  style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: parentId === b.id ? p.accent : p.card }}
                 >
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: parentId === b.id ? '#FFFFFF' : p.text }}>
+                  <Text style={{ fontSize: 14, fontWeight: '500', color: parentId === b.id ? p.onAccent : p.text }}>
                     {b.institution}
                     {b.last4 ? ` ••${b.last4}` : ''}
                   </Text>

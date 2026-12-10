@@ -32,3 +32,11 @@ export function RollingText({ text, style, testID }: { text: string; style: Styl
 export function EmptyArt(_: { color: string; accent: string; size?: number }) {
   return null;
 }
+
+export function GrainTitle(_: { text: string; size?: number; weight?: TextStyle['fontWeight']; color: string; accent: string; hug?: boolean; height?: number }) {
+  return null;
+}
+
+export function PageBackdrop(_: { width: number; accent: string; ink: string; height?: number }) {
+  return null;
+}

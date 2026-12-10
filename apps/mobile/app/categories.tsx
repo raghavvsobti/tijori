@@ -41,7 +41,7 @@ export default function Categories() {
     const on = scope === key;
     return (
       <Pressable key={key} testID={`categories.scope.${key}`} onPress={() => setScope(key)} style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 16, backgroundColor: on ? p.accent : p.card }}>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: on ? '#fff' : p.text }}>{label}</Text>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: on ? p.onAccent : p.text }}>{label}</Text>
       </Pressable>
     );
   };

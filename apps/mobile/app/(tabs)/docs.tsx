@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { Text, TextInput } from '../../components/text';
 import { useRouter } from 'expo-router';
-import { Card, CircleButton, Empty, Icon, Screen, Segmented, noOutline } from '../../components/ui';
+import { Chip, Card, CircleButton, Empty, Icon, Screen, Segmented, noOutline } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
 import { DOCS_KEY, DOC_CATEGORIES, categoryLabel, expiryOf, filterDocs, isPdf, sortDocs, type DocCategory, type DocItem, type DocSort } from '../../lib/docs';
 import { usePersisted } from '../../lib/persisted';
@@ -44,14 +44,7 @@ export default function Docs() {
           {present.length > 1 ? (
             <View style={wrap}>
               {[{ key: 'all' as const, label: 'All' }, ...present].map((c) => (
-                <Pressable
-                  key={c.key}
-                  testID={`docs.cat.${c.key}`}
-                  onPress={() => setCat(c.key)}
-                  style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: cat === c.key ? '#0A66D6' : p.card }}
-                >
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: cat === c.key ? '#FFFFFF' : p.text }}>{c.label}</Text>
-                </Pressable>
+                <Chip key={c.key} testID={`docs.cat.${c.key}`} label={c.label} on={cat === c.key} onPress={() => setCat(c.key)} />
               ))}
             </View>
           ) : null}

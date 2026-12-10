@@ -89,7 +89,7 @@ export default function SpendingCalendar() {
 
   const chip = (label: string, on: boolean, onPress: () => void, testID: string) => (
     <Pressable key={testID} testID={testID} onPress={onPress} style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 16, backgroundColor: on ? p.accent : p.card }}>
-      <Text style={{ fontSize: 14, fontWeight: '600', color: on ? '#fff' : p.text }}>{label}</Text>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: on ? p.onAccent : p.text }}>{label}</Text>
     </Pressable>
   );
   const stat = (label: string, value: string, note: string, testID: string) => (
@@ -204,7 +204,7 @@ export default function SpendingCalendar() {
                     borderColor: ring,
                   }}
                 >
-                  <Text style={{ fontSize: 14, fontWeight: isToday ? '700' : '500', color: strong ? '#FFFFFF' : p.text }}>{Number(day.slice(8, 10))}</Text>
+                  <Text style={{ fontSize: 14, fontWeight: isToday ? '700' : '500', color: strong ? p.onAccent : p.text }}>{Number(day.slice(8, 10))}</Text>
                   {noted ? <View style={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: strong ? '#FFFFFF' : ring }} /> : null}
                 </Pressable>
               );

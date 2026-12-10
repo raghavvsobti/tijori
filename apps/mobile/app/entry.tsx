@@ -183,7 +183,7 @@ export default function EntryDetail() {
                   key={c.id}
                   testID={`entry.category.${c.id}`}
                   onPress={() => set({ categoryId: c.id })}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: on ? '#0A66D6' : p.card, backgroundColor: p.card }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: on ? p.accent : p.card, backgroundColor: p.card }}
                 >
                   <Icon name={cl.icon} size={15} color={tone(p, cl.tone).fg} />
                   <Text style={{ fontSize: 14, fontWeight: '500', color: p.text }}>{c.name}</Text>

@@ -31,7 +31,7 @@ export default function Insurance() {
   const totals = totalsByCurrency(policies, today);
   const chip = (label: string, on: boolean, onPress: () => void, testID: string) => (
     <Pressable key={testID} testID={testID} onPress={onPress} style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 16, backgroundColor: on ? p.accent : p.card }}>
-      <Text style={{ fontSize: 14, fontWeight: '600', color: on ? '#fff' : p.text }}>{label}</Text>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: on ? p.onAccent : p.text }}>{label}</Text>
     </Pressable>
   );
 

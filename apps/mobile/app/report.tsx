@@ -53,8 +53,8 @@ const RANGES: { key: RangeKey; label: string }[] = [
 function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
   const { p } = useTheme();
   return (
-    <Pressable testID={testID} onPress={onPress} style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: on ? '#0A66D6' : p.card }}>
-      <Text style={{ fontSize: 14, fontWeight: '500', color: on ? '#FFFFFF' : p.text }}>{label}</Text>
+    <Pressable testID={testID} onPress={onPress} style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: on ? p.accent : p.card }}>
+      <Text style={{ fontSize: 14, fontWeight: '500', color: on ? p.onAccent : p.text }}>{label}</Text>
     </Pressable>
   );
 }

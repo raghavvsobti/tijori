@@ -79,7 +79,7 @@ export default function Setup() {
                   testID={`setup.currency.${code}`}
                   accessibilityState={{ selected: on }}
                   onPress={() => setCurrencies((c) => toggle(c, code))}
-                  style={{ width: '48.5%', height: 72, borderRadius: 14, borderWidth: 2, borderColor: on ? '#0A66D6' : p.card, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 2 }}
+                  style={{ width: '48.5%', height: 72, borderRadius: 14, borderWidth: 2, borderColor: on ? p.accent : p.card, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 2 }}
                 >
                   <Text style={{ fontSize: 20, fontWeight: '700', color: p.text }}>{code}</Text>
                   <Text style={{ fontSize: 13, color: p.sub }}>{CURRENCY_NAME[code]}</Text>
@@ -111,7 +111,7 @@ export default function Setup() {
                         style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 0.5, borderBottomColor: p.sep }}
                       >
                         <Text style={{ fontSize: 17, color: p.text }}>{r.label}</Text>
-                        <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: r.on ? '#0A66D6' : p.chev, backgroundColor: r.on ? '#0A66D6' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                        <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: r.on ? p.accent : p.chev, backgroundColor: r.on ? p.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                           {r.on ? <Icon name="check" size={12} color="#FFFFFF" width={3} /> : null}
                         </View>
                       </Pressable>

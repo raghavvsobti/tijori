@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PixelRatio, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
-import { BlurMask, Canvas, Circle, DashPathEffect, Group, LinearGradient, Mask, Path, RadialGradient, Rect, RoundedRect, Skia, Text as SkText, rect, rrect, useFont, vec, type SkFont } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Circle, DashPathEffect, FractalNoise, Group, LinearGradient, Mask, Path, RadialGradient, Rect, RoundedRect, Skia, Text as SkText, rect, rrect, useFont, vec, type SkFont } from '@shopify/react-native-skia';
 import { Easing, ReduceMotion, cancelAnimation, useDerivedValue, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { mix, useTheme } from '../lib/theme';
 import { FONT_FILES, familyFor, Text } from './text';
@@ -279,6 +279,116 @@ export function EmptyArt({ color, accent, size = 72 }: { color: string; accent: 
       <Circle cx={c} cy={c} r={4} color={accent} />
       <Circle cx={size * 0.86} cy={size * 0.2} r={ra} color={accent} opacity={a} />
       <Circle cx={size * 0.12} cy={size * 0.74} r={rb} color={accent} opacity={b} />
+    </Canvas>
+  );
+}
+
+/**
+ * A screen title drawn in Skia: ink that fades toward the accent, a film grain over the letters, and one glint when it appears.
+ * Screen readers get the plain text as a heading. `hug` makes it as wide as its text, for a centred sheet title.
+ */
+export function GrainTitle({
+  text,
+  size = 30,
+  weight = '700',
+  color: given,
+  accent: givenAccent,
+  hug = false,
+  height,
+}: {
+  text: string;
+  size?: number;
+  weight?: TextStyle['fontWeight'];
+  color: string;
+  accent: string;
+  hug?: boolean;
+  height?: number;
+}) {
+  const color = hex(given, '#888888');
+  const accent = hex(givenAccent, color);
+  const px = size * Math.min(1.3, PixelRatio.getFontScale());
+  const font = useFont(FONT_FILES[familyFor(weight)], px);
+  const [width, setWidth] = useState(0);
+  const line = height ?? Math.ceil(px * 1.2);
+  const sheen = useSharedValue(0);
+  useEffect(() => {
+    sheen.value = 0;
+    sheen.value = withDelay(350, withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad), reduceMotion: RM }));
+  }, [text, sheen]);
+  const laid = useMemo(() => {
+    if (!font) return null;
+    const m = font.getMetrics();
+    const spacing = -px * 0.016;
+    let x = 0;
+    const chars = Array.from(text).map((ch) => {
+      const at = { ch, x };
+      x += (font.getGlyphWidths(font.getGlyphIDs(ch))[0] ?? 0) + spacing;
+      return at;
+    });
+    return { chars, total: Math.max(1, x - spacing), base: (line - (m.descent - m.ascent)) / 2 - m.ascent };
+  }, [font, text, px, line]);
+  const total = laid?.total ?? 1;
+  const box = hug ? Math.ceil(total) : width;
+  const k = box > 0 ? Math.min(1, box / total) : 1;
+  const band = Math.max(36, total * 0.3);
+  const start = useDerivedValue(() => ({ x: sheen.value * (total + band * 2) - band * 2, y: 0 }));
+  const end = useDerivedValue(() => ({ x: sheen.value * (total + band * 2) - band, y: line }));
+  return (
+    <View
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={text}
+      onLayout={hug ? undefined : (e) => setWidth(e.nativeEvent.layout.width)}
+      style={hug ? { height: line, width: laid ? box : undefined } : { height: line, alignSelf: 'stretch' }}
+    >
+      {font && laid && box > 0 ? (
+        <Canvas pointerEvents="none" style={{ width: box, height: line }}>
+          <Group transform={[{ translateY: (line * (1 - k)) / 2 }, { scale: k }]}>
+            <Mask
+              mask={
+                <Group>
+                  {laid.chars.map((c, i) => (
+                    <SkText key={i} x={c.x} y={laid.base} text={c.ch} font={font} color="#FFFFFF" />
+                  ))}
+                </Group>
+              }
+            >
+              <Rect x={0} y={0} width={total} height={line}>
+                <LinearGradient start={vec(0, 0)} end={vec(0, line)} colors={[color, mix(color, accent, 0.4)]} />
+              </Rect>
+              <Rect x={0} y={0} width={total} height={line} blendMode="overlay" opacity={0.55}>
+                <FractalNoise freqX={0.9} freqY={0.9} octaves={3} />
+              </Rect>
+              <Rect x={0} y={0} width={total} height={line}>
+                <LinearGradient start={start} end={end} colors={[alpha(accent, 0), alpha(mix(accent, '#FFFFFF', 0.4), 0.9), alpha(accent, 0)]} />
+              </Rect>
+            </Mask>
+          </Group>
+        </Canvas>
+      ) : null}
+    </View>
+  );
+}
+
+/** The page behind every screen: a soft glow of the accent from the top corner and a fine grain, drawn once. */
+export function PageBackdrop({ width, accent, ink, height = 380 }: { width: number; accent: string; ink: string; height?: number }) {
+  if (width <= 0) return null;
+  const a = hex(accent, '#888888');
+  const i = hex(ink, '#888888');
+  return (
+    <Canvas pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height }}>
+      <Rect x={0} y={0} width={width} height={height}>
+        <RadialGradient c={vec(width * 0.1, 0)} r={width * 0.95} colors={[alpha(a, 0.14), alpha(a, 0)]} />
+      </Rect>
+      <Rect x={0} y={0} width={width} height={height}>
+        <RadialGradient c={vec(width, height * 0.2)} r={width * 0.6} colors={[alpha(i, 0.05), alpha(i, 0)]} />
+      </Rect>
+      <Rect x={0} y={0} width={width} height={height} blendMode="softLight" opacity={0.35}>
+        <FractalNoise freqX={0.75} freqY={0.75} octaves={2} />
+      </Rect>
+      <Rect x={0} y={height - 120} width={width} height={120}>
+        <LinearGradient start={vec(0, height - 120)} end={vec(0, height)} colors={[alpha(hex(ink, '#000000'), 0), alpha(hex(ink, '#000000'), 0)]} />
+      </Rect>
     </Canvas>
   );
 }

@@ -44,12 +44,12 @@ export default function SimpleHome() {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => ({ flex: 1, minHeight: 120, borderRadius: 20, padding: 16, gap: 8, justifyContent: 'space-between', backgroundColor: filled ? '#0A66D6' : p.card, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+      style={({ pressed }) => ({ flex: 1, minHeight: 120, borderRadius: 20, padding: 16, gap: 8, justifyContent: 'space-between', backgroundColor: filled ? p.accent : p.card, transform: [{ scale: pressed ? 0.98 : 1 }] })}
     >
-      <Icon name={icon} size={30} color={filled ? '#FFFFFF' : p.accent} width={2.4} />
+      <Icon name={icon} size={30} color={filled ? p.onAccent : p.accent} width={2.4} />
       <View>
-        <Text style={{ fontSize: 22, fontWeight: '700', color: filled ? '#FFFFFF' : p.text }}>{label}</Text>
-        <Text numberOfLines={2} style={{ fontSize: 15, fontWeight: '500', color: filled ? '#FFFFFF' : p.sub2 }}>
+        <Text style={{ fontSize: 22, fontWeight: '700', color: filled ? p.onAccent : p.text }}>{label}</Text>
+        <Text numberOfLines={2} style={{ fontSize: 15, fontWeight: '500', color: filled ? p.onAccent : p.sub2 }}>
           {sub}
         </Text>
       </View>
@@ -59,8 +59,8 @@ export default function SimpleHome() {
   return (
     <ScrollView testID="simple.screen" style={{ flex: 1, backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 18, paddingBottom: insets.bottom + 32, gap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#0A66D6', alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 26, fontWeight: '700', color: '#FFFFFF' }}>{initialOf(name)}</Text>
+        <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 26, fontWeight: '700', color: p.onAccent }}>{initialOf(name)}</Text>
         </View>
         <Text testID="simple.hello" numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, fontSize: 34, fontWeight: '800', color: p.text }}>
           Hello, {name}

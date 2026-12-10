@@ -136,7 +136,7 @@ export default function BudgetSheet() {
                 setCategoryId(c.id);
                 setLookDraft(null);
               }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: on ? '#0A66D6' : p.card, backgroundColor: p.card }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: on ? p.accent : p.card, backgroundColor: p.card }}
             >
               <Icon name={look.icon} size={15} color={t.fg} />
               <Text style={{ fontSize: 14, fontWeight: '500', color: p.text }}>{c.name}</Text>
@@ -149,7 +149,7 @@ export default function BudgetSheet() {
             setMaking(true);
             setLookDraft({ icon: 'other', tone: 'purple' });
           }}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: making ? '#0A66D6' : p.card, backgroundColor: p.card }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: making ? p.accent : p.card, backgroundColor: p.card }}
         >
           <Icon name="plus" size={15} color={p.link} />
           <Text style={{ fontSize: 14, fontWeight: '500', color: p.link }}>New</Text>

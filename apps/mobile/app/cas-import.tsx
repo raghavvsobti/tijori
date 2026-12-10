@@ -93,7 +93,7 @@ export default function CasImport() {
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: i === rows.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}
               >
                 <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? p.accent : p.chev, backgroundColor: on ? p.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                  {on ? <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>✓</Text> : null}
+                  {on ? <Text style={{ color: p.onAccent, fontSize: 13, fontWeight: '700' }}>✓</Text> : null}
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={{ fontSize: 16, color: on ? p.text : p.sub }}>

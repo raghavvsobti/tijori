@@ -240,7 +240,7 @@ export default function AddLog() {
             <Pressable
               key={c.id}
               onPress={() => setCategoryId(c.id)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: on ? '#0A66D6' : p.card, backgroundColor: p.card }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: on ? p.accent : p.card, backgroundColor: p.card }}
             >
               <Icon name={look.icon} size={15} color={t.fg} />
               <Text style={{ fontSize: 14, fontWeight: '500', color: p.text }}>{c.name}</Text>
@@ -255,7 +255,7 @@ export default function AddLog() {
             <Pressable
               testID="addlog.new.tile"
               onPress={press}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: open ? '#0A66D6' : p.card, backgroundColor: p.card }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: open ? p.accent : p.card, backgroundColor: p.card }}
             >
               <PlusIcon color={p.accent} />
               <Text style={{ fontSize: 14, fontWeight: '500', color: p.link }}>New</Text>

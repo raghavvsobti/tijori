@@ -146,7 +146,7 @@ export default function Calculator() {
           const on = solve === s.key;
           return (
             <Pressable key={s.key} testID={`calc.solve.${s.key}`} onPress={() => setSolve(s.key)} style={{ flexBasis: '48%', flexGrow: 1, padding: 12, borderRadius: 14, backgroundColor: on ? p.accent : p.card, gap: 2 }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: on ? '#fff' : p.text }}>{s.title}</Text>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: on ? p.onAccent : p.text }}>{s.title}</Text>
               <Text style={{ fontSize: 12, color: on ? 'rgba(255,255,255,0.85)' : p.sub }}>{s.hint}</Text>
             </Pressable>
           );
@@ -218,7 +218,7 @@ export default function Calculator() {
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {[6, 12, 36, 60, 120, 240].map((m) => (
                 <Pressable key={m} testID={`calc.period.${m}`} onPress={() => setYears(m / 12)} style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 12, backgroundColor: Math.round(years * 12) === m ? p.accent : p.fill }}>
-                  <Text style={{ fontSize: 13, fontWeight: '600', color: Math.round(years * 12) === m ? '#fff' : p.text }}>{periodLabel(m / 12)}</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: Math.round(years * 12) === m ? p.onAccent : p.text }}>{periodLabel(m / 12)}</Text>
                 </Pressable>
               ))}
             </View>

@@ -4,7 +4,7 @@ import { Text, TextInput } from './text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS, tone, useTheme, type IconName, type Tone } from '../lib/theme';
-import { EmptyArt, GlowBar, HAS_FX } from './fx';
+import { EmptyArt, GlowBar, GrainTitle, HAS_FX, PageBackdrop } from './fx';
 import { Enter, Fill, PressScale, SegmentThumb } from './motion';
 
 /** Building blocks that reproduce the approved design: grouped 16pt-radius cards on a gray
@@ -42,6 +42,7 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
   const { width } = useWindowDimensions();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
+      {p.modern && HAS_FX ? <PageBackdrop width={width} accent={p.accent} ink={p.text} /> : null}
       {title ? (
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.modern ? 'transparent' : p.bg }}>
           <BrandMark size={36} />
@@ -51,9 +52,13 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
                 {eyebrow}
               </Text>
             ) : null}
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5, color: p.text }}>
-              {title}
-            </Text>
+            {p.modern && HAS_FX ? (
+              <GrainTitle text={title} size={30} height={36} color={p.text} accent={p.accent} />
+            ) : (
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5, color: p.text }}>
+                {title}
+              </Text>
+            )}
           </View>
           {actions ? <View style={{ flexDirection: 'row', gap: 8 }}>{actions}</View> : null}
         </View>
@@ -113,9 +118,10 @@ export function SheetScreen({ title, left, right, children, testID }: { title: s
   const { width } = useWindowDimensions();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
+      {p.modern && HAS_FX ? <PageBackdrop width={width} accent={p.accent} ink={p.text} height={300} /> : null}
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, height: insets.top + 50, flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1, alignItems: 'flex-start' }}>{left}</View>
-        <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>
+        {p.modern && HAS_FX ? <GrainTitle text={title} size={17} weight="700" color={p.text} accent={p.accent} hug /> : <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>}
         <View style={{ flex: 1, alignItems: 'flex-end' }}>{right}</View>
       </View>
       <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 + kb.room, gap: 12 }} {...kb.scrollProps}>
@@ -496,6 +502,21 @@ export function Empty({ title, body, testID }: { title: string; body?: string; t
       <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>
       {body ? <Text style={{ fontSize: 15, color: p.sub, textAlign: 'center', maxWidth: 280 }}>{body}</Text> : null}
     </View>
+  );
+}
+
+/** A filter chip: filled with the accent when chosen. */
+export function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
+  const { p } = useTheme();
+  return (
+    <PressScale
+      testID={testID}
+      onPress={onPress}
+      scaleTo={0.94}
+      style={{ height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center', backgroundColor: on ? p.accent : p.card, borderWidth: p.modern ? 1 : 0, borderColor: on ? p.accent : p.line }}
+    >
+      <Text style={{ fontSize: 14, fontWeight: on ? '700' : '500', color: on ? p.onAccent : p.text }}>{label}</Text>
+    </PressScale>
   );
 }
 

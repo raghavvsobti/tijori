@@ -112,9 +112,9 @@ export default function DocScreen() {
             key={c.key}
             testID={`doc.cat.${c.key}`}
             onPress={() => setCategory(c.key)}
-            style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: category === c.key ? '#0A66D6' : p.card }}
+            style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: category === c.key ? p.accent : p.card }}
           >
-            <Text style={{ fontSize: 14, fontWeight: '500', color: category === c.key ? '#FFFFFF' : p.text }}>{c.label}</Text>
+            <Text style={{ fontSize: 14, fontWeight: '500', color: category === c.key ? p.onAccent : p.text }}>{c.label}</Text>
           </Pressable>
         ))}
       </View>
