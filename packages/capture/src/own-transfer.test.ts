@@ -71,3 +71,29 @@ describe('savings goal moves', () => {
     expect(store.entries().find((e) => e.accountId === 'pot')?.money).toEqual(money(600000, 'AED'));
   });
 });
+
+describe('one bank, two messages for one payment', () => {
+  const liv = anAccount({ id: 'liv', currency: 'AED', institution: 'Liv', last4: '9001', smsSenders: ['Liv'] });
+  const setupLiv = () => {
+    const store = new MemoryStore([liv], [], [], [...DEFAULT_CATEGORIES]);
+    let n = 0;
+    return { store, ctx: { store, trackingOn: true, newId: (p: string) => `${p}_${++n}`, profiles: profilesFor([liv]) } };
+  };
+  const debit = (at: string, bal = '4,251.54', amt = '2,000.00') =>
+    aRawMessage({ sender: 'Liv', body: `AED ${amt} has been debited from your account no. 095XXX69XXX01 AE4502600012XXX93XXX01. The available balance is AED ${bal}.`, receivedAt: at });
+  const notice = (at: string) => aRawMessage({ sender: 'Liv', body: 'Fund Transfer through Liv of AED 2,000.00 to AE4502600012XXX93XXX01 has been debited from your account.', receivedAt: at });
+
+  it('counts Liv’s transfer notice and its debit SMS once', () => {
+    const { store, ctx } = setupLiv();
+    processMessage(notice('2026-12-10T22:26'), ctx);
+    expect(processMessage(debit('2026-12-10T22:26'), ctx)).toBe('skipped');
+    expect(store.candidates()).toHaveLength(1);
+  });
+
+  it('keeps two real payments of the same amount, worded the same', () => {
+    const { store, ctx } = setupLiv();
+    processMessage(debit('2026-12-10T22:26', '4,251.54'), ctx);
+    processMessage(debit('2026-12-10T22:28', '2,251.54'), ctx);
+    expect(store.candidates()).toHaveLength(2);
+  });
+});
