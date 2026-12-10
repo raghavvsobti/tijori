@@ -25,14 +25,14 @@ object Notifier {
   fun canNotify(context: Context): Boolean =
     Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-  fun show(context: Context, title: String, text: String) {
+  fun show(context: Context, title: String, text: String, link: String = "tijori://prompt") {
     if (!canNotify(context)) return
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL) == null) {
       manager.createNotificationChannel(NotificationChannel(CHANNEL, "Detected transactions", NotificationManager.IMPORTANCE_HIGH))
     }
-    val open = Intent(Intent.ACTION_VIEW, Uri.parse("tijori://prompt")).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val tap = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val open = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val tap = PendingIntent.getActivity(context, link.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val n = NotificationCompat.Builder(context, CHANNEL)
       .setSmallIcon(R.drawable.ic_tijori_notification)
       .setColor(0xFF0A66D6.toInt())

@@ -11,6 +11,8 @@ import { DOCS_KEY, docReminders, type DocItem } from './docs';
 import { INSURANCE_KEY, insuranceReminders, type Policy } from './insurance';
 import { LOANS_KEY, emiReminders, type Loan } from './loans';
 import { NOTIFY_SETTINGS_KEY, planReminders, withDefaults, type NotifySettings } from './notify-settings';
+import { BROKER_KEYS_KEY, SYNC_STATUS_KEY, type BrokerKeys, type SyncStatus } from './invest-sync';
+import { routineReminders } from './routine-reminders';
 
 const SCHEDULED_KEY = 'scheduledReminders';
 
@@ -26,6 +28,8 @@ export function ReminderSync() {
   const [docs] = usePersisted<DocItem[]>(settings, DOCS_KEY, []);
   const [loans] = usePersisted<Loan[]>(settings, LOANS_KEY, []);
   const [notify] = usePersisted<Partial<NotifySettings> | null>(settings, NOTIFY_SETTINGS_KEY, null);
+  const [syncStatus] = usePersisted<SyncStatus>(settings, SYNC_STATUS_KEY, {});
+  const [brokerKeys] = usePersisted<BrokerKeys>(settings, BROKER_KEYS_KEY, {});
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -37,13 +41,14 @@ export function ReminderSync() {
       ...planReminders(remindersFor(deposits, sips, now), ns, 'fdSip'),
       ...planReminders([...billReminders(bills, now), ...cardReminders(accounts, cardSettings, now), ...insuranceReminders(policies, now), ...emiReminders(loans, now), ...docReminders(docs, now)], ns, 'bills'),
     ];
+    // Recaps and the daily broker sync open their own screen on tap.
+    const today = now.slice(0, 10);
+    const synced = (k: 'zerodha' | 'groww') => !brokerKeys[k] || (syncStatus[k]?.at.slice(0, 10) === today && !syncStatus[k]?.error);
+    const routine = routineReminders(now, ns, { hasBrokers: !!(brokerKeys.zerodha || brokerKeys.groww), syncedToday: synced('zerodha') && synced('groww') });
     plan.forEach((r) => scheduleReminder(r.id, r.at, r.title, r.text));
-    writeJson(
-      settings,
-      SCHEDULED_KEY,
-      plan.map((r) => r.id),
-    );
-  }, [settings, deposits, sips, bills, accounts, cardSettings, policies, loans, docs, notify]);
+    routine.forEach((r) => scheduleReminder(r.id, r.at, r.title, r.text, r.link));
+    writeJson(settings, SCHEDULED_KEY, [...plan.map((r) => r.id), ...routine.map((r) => r.id)]);
+  }, [settings, deposits, sips, bills, accounts, cardSettings, policies, loans, docs, notify, syncStatus, brokerKeys]);
 
   return null;
 }

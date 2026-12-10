@@ -1,7 +1,7 @@
 /** Which alerts the user wants, and when Tijori keeps quiet. Kept as JSON in settings. */
 export const NOTIFY_SETTINGS_KEY = 'notifySettings';
 
-export type AlertKind = 'detected' | 'budget' | 'bills' | 'fdSip' | 'weekly';
+export type AlertKind = 'detected' | 'budget' | 'bills' | 'fdSip' | 'daily' | 'weekly' | 'monthly' | 'investSync';
 
 export interface NotifySettings {
   detected: boolean;
@@ -10,7 +10,15 @@ export interface NotifySettings {
   /** How many days before a bill or premium is due. */
   billsDaysBefore: number;
   fdSip: boolean;
+  /** Recap of the day at 21:00. */
+  daily: boolean;
+  /** Recap of the week, Sunday 20:00. */
   weekly: boolean;
+  /** Recap of last month, on the 1st at 9:00. */
+  monthly: boolean;
+  /** Reminder to sync Zerodha and Groww, every day at `investSyncAt`. */
+  investSync: boolean;
+  investSyncAt: string;
   quiet: { on: boolean; from: string; to: string };
 }
 
@@ -20,7 +28,11 @@ export const DEFAULT_NOTIFY: NotifySettings = {
   bills: true,
   billsDaysBefore: 3,
   fdSip: true,
+  daily: true,
   weekly: true,
+  monthly: true,
+  investSync: true,
+  investSyncAt: '13:30',
   quiet: { on: false, from: '23:00', to: '07:00' },
 };
 
@@ -34,6 +46,7 @@ export function withDefaults(raw: Partial<NotifySettings> | null | undefined): N
   return {
     ...DEFAULT_NOTIFY,
     ...r,
+    investSyncAt: r.investSyncAt && isTime(r.investSyncAt) ? r.investSyncAt : DEFAULT_NOTIFY.investSyncAt,
     quiet: { on: !!q.on, from: isTime(q.from) ? q.from : DEFAULT_NOTIFY.quiet.from, to: isTime(q.to) ? q.to : DEFAULT_NOTIFY.quiet.to },
   };
 }

@@ -22,7 +22,7 @@ interface SmsReaderNativeModule {
   canNotify(): boolean;
   requestNotifyPermission(): Promise<{ status: string; granted: boolean }>;
   notify(title: string, text: string): void;
-  scheduleReminder(id: string, atMillis: number, title: string, text: string): void;
+  scheduleReminder(id: string, atMillis: number, title: string, text: string, link: string | null): void;
   cancelReminder(id: string): void;
   setWatch(senders: string[], tracking: boolean): void;
   readPdfText(uri: string, password: string): Promise<string>;
@@ -91,7 +91,10 @@ export function openNotificationAccessSettings(): void {
 /** UPI notifications that arrived while the app was closed, oldest first. */
 export function drainUpiNotifications(senderFor: (pkg: string) => string | undefined): UpiNotification[] {
   if (!native) return [];
-  return native.drainUpiNotifications().map((n) => toUpi(n, senderFor)).filter((n): n is UpiNotification => n !== null);
+  return native
+    .drainUpiNotifications()
+    .map((n) => toUpi(n, senderFor))
+    .filter((n): n is UpiNotification => n !== null);
 }
 
 /** Fires on each new UPI notification while the app runs. The notification itself waits in the
@@ -127,11 +130,12 @@ export function setWatch(senders: string[], tracking: boolean): void {
 }
 
 /** Schedules a reminder notification at a local time (YYYY-MM-DDTHH:mm). Same id replaces it. */
-export function scheduleReminder(id: string, at: string, title: string, text: string): void {
+/** `link` is the screen a tap opens, such as tijori://recap. Without it a tap opens Review. */
+export function scheduleReminder(id: string, at: string, title: string, text: string, link?: string): void {
   const [d, t] = at.split('T');
   const [y, m, day] = d!.split('-').map(Number);
   const [hh, mm] = t!.split(':').map(Number);
-  native?.scheduleReminder(id, new Date(y!, m! - 1, day!, hh!, mm!).getTime(), title, text);
+  native?.scheduleReminder(id, new Date(y!, m! - 1, day!, hh!, mm!).getTime(), title, text, link ?? null);
 }
 
 export function cancelReminder(id: string): void {

@@ -126,6 +126,7 @@ export const ICONS = {
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   tag: 'M4 4h7l9 9-7 7-9-9zM8 8h.01',
   check: 'M5 12l5 5L20 7',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   piggy: 'M5 11a7 5.5 0 0 1 13.5-2H20v4h-1.6a7 7 0 0 1-2.4 3v3h-3v-2h-3v2H7v-3.3A5.6 5.6 0 0 1 5 11zM9 6.6L8.4 4l2.8 1.6M10.5 8.5h3M15.5 10.5h.01M5 11c-1.4 0-2-.9-2-2',
   cash: 'M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 10v.01M18 14v.01',
   bank: 'M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18',
@@ -193,7 +194,29 @@ const CATEGORY_LOOK: Record<string, { icon: IconName; tone: Tone }> = {
 };
 
 /** Icons and tones a user can pick for a category or budget. */
-export const PICKABLE_ICONS: IconName[] = ['fuel', 'groceries', 'dining', 'shopping', 'transport', 'car', 'bills', 'home2', 'health', 'gym', 'entertainment', 'plane', 'gift', 'book', 'phone', 'family', 'pet', 'subs', 'cash', 'card', 'other'];
+export const PICKABLE_ICONS: IconName[] = [
+  'fuel',
+  'groceries',
+  'dining',
+  'shopping',
+  'transport',
+  'car',
+  'bills',
+  'home2',
+  'health',
+  'gym',
+  'entertainment',
+  'plane',
+  'gift',
+  'book',
+  'phone',
+  'family',
+  'pet',
+  'subs',
+  'cash',
+  'card',
+  'other',
+];
 export const PICKABLE_TONES: Tone[] = ['blue', 'green', 'orange', 'red', 'purple', 'pink', 'teal', 'gray'];
 
 export type LookMap = Record<string, { icon: IconName; tone: Tone }>;

@@ -59,8 +59,8 @@ class SmsReaderModule : Module() {
       else Permissions.askForPermissionsWithPermissionsManager(appContext.permissions, promise, Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    Function("scheduleReminder") { id: String, atMillis: Double, title: String, text: String ->
-      ReminderReceiver.schedule(reactContext(), id, atMillis.toLong(), title, text)
+    Function("scheduleReminder") { id: String, atMillis: Double, title: String, text: String, link: String? ->
+      ReminderReceiver.schedule(reactContext(), id, atMillis.toLong(), title, text, link)
     }
 
     Function("cancelReminder") { id: String -> ReminderReceiver.cancel(reactContext(), id) }

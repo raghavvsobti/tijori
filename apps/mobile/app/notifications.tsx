@@ -28,16 +28,7 @@ export default function Notifications() {
       <GroupLabel>Plans</GroupLabel>
       <Card>
         <SettingRow testID="notifications.budget" icon="budget" iconTone="purple" label="Budget alerts" hint="At 80% and 100%" switchValue={s.budget} onSwitch={(v) => set({ budget: v })} />
-        <SettingRow
-          testID="notifications.bills"
-          icon="bills"
-          iconTone="orange"
-          label="Bills and premiums"
-          hint={`${days} day${days === 1 ? '' : 's'} before`}
-          switchValue={s.bills}
-          onSwitch={(v) => set({ bills: v })}
-          last={!s.bills}
-        />
+        <SettingRow testID="notifications.bills" icon="bills" iconTone="orange" label="Bills and premiums" hint={`${days} day${days === 1 ? '' : 's'} before`} switchValue={s.bills} onSwitch={(v) => set({ bills: v })} last={!s.bills} />
         {s.bills ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 58, paddingRight: 16, minHeight: 44, borderBottomWidth: 0.5, borderBottomColor: p.sep }}>
             <Text style={{ flex: 1, fontSize: 15, color: p.text }}>Days before</Text>
@@ -49,7 +40,24 @@ export default function Notifications() {
 
       <GroupLabel>Summary</GroupLabel>
       <Card>
-        <SettingRow testID="notifications.weekly" icon="insights" iconTone="teal" label="Weekly summary" hint="Sunday 9:00" switchValue={s.weekly} onSwitch={(v) => set({ weekly: v })} last />
+        <SettingRow testID="notifications.daily" icon="insights" iconTone="teal" label="Daily recap" hint="Every day 21:00" switchValue={s.daily} onSwitch={(v) => set({ daily: v })} />
+        <SettingRow testID="notifications.weekly" icon="insights" iconTone="teal" label="Weekly recap" hint="Sunday 20:00" switchValue={s.weekly} onSwitch={(v) => set({ weekly: v })} />
+        <SettingRow testID="notifications.monthly" icon="insights" iconTone="teal" label="Monthly recap" hint="1st of the month 9:00" switchValue={s.monthly} onSwitch={(v) => set({ monthly: v })} last />
+      </Card>
+
+      <GroupLabel>Investments</GroupLabel>
+      <Card>
+        <SettingRow
+          testID="notifications.investSync"
+          icon="wealth"
+          iconTone="green"
+          label="Sync Zerodha and Groww"
+          hint={`Every day ${s.investSyncAt}. One tap syncs both.`}
+          switchValue={s.investSync}
+          onSwitch={(v) => set({ investSync: v })}
+          last={!s.investSync}
+        />
+        {s.investSync ? <TimeRow testID="notifications.investSync.at" label="Time" value={s.investSyncAt} onChange={(t) => set({ investSyncAt: t })} /> : null}
       </Card>
 
       <GroupLabel>Quiet hours</GroupLabel>
@@ -71,9 +79,7 @@ export default function Notifications() {
           </>
         ) : null}
       </Card>
-      <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, marginHorizontal: 16 }}>
-        Payments that arrive in quiet hours still wait in Review. You see them when you open Tijori.
-      </Text>
+      <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, marginHorizontal: 16 }}>Payments that arrive in quiet hours still wait in Review. You see them when you open Tijori.</Text>
     </SheetScreen>
   );
 }
@@ -81,7 +87,14 @@ export default function Notifications() {
 function Stepper({ value, min, max, onChange, testID }: { value: number; min: number; max: number; onChange: (n: number) => void; testID: string }) {
   const { p } = useTheme();
   const btn = (label: string, next: number, id: string, off: boolean) => (
-    <Pressable testID={`${testID}.${id}`} accessibilityLabel={id === 'less' ? 'Fewer days' : 'More days'} disabled={off} onPress={() => onChange(next)} hitSlop={6} style={{ width: 34, height: 30, borderRadius: 8, backgroundColor: p.fill, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : 1 }}>
+    <Pressable
+      testID={`${testID}.${id}`}
+      accessibilityLabel={id === 'less' ? 'Fewer days' : 'More days'}
+      disabled={off}
+      onPress={() => onChange(next)}
+      hitSlop={6}
+      style={{ width: 34, height: 30, borderRadius: 8, backgroundColor: p.fill, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : 1 }}
+    >
       <Text style={{ fontSize: 18, fontWeight: '600', color: p.accent }}>{label}</Text>
     </Pressable>
   );

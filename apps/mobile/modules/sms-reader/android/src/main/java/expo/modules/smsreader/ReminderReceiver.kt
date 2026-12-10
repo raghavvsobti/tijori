@@ -14,19 +14,20 @@ import android.content.Intent
 class ReminderReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val title = intent.getStringExtra("title") ?: return
-    Notifier.show(context, title, intent.getStringExtra("text").orEmpty())
+    Notifier.show(context, title, intent.getStringExtra("text").orEmpty(), intent.getStringExtra("link") ?: "tijori://prompt")
   }
 
   companion object {
-    private fun pending(context: Context, id: String, title: String?, text: String?): PendingIntent {
+    private fun pending(context: Context, id: String, title: String?, text: String?, link: String? = null): PendingIntent {
       val intent = Intent(context, ReminderReceiver::class.java).setAction("tijori.reminder.$id")
       if (title != null) intent.putExtra("title", title).putExtra("text", text)
+      if (link != null) intent.putExtra("link", link)
       return PendingIntent.getBroadcast(context, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    fun schedule(context: Context, id: String, atMillis: Long, title: String, text: String) {
+    fun schedule(context: Context, id: String, atMillis: Long, title: String, text: String, link: String? = null) {
       val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-      alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending(context, id, title, text))
+      alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending(context, id, title, text, link))
     }
 
     fun cancel(context: Context, id: String) {

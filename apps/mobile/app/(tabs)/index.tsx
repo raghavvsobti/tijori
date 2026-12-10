@@ -56,6 +56,7 @@ export default function Home() {
     >
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Pill testID="home.tracking" label={trackingOn ? 'Tracking on' : 'Tracking paused'} dot={trackingOn ? p.on : warn.fg} onPress={() => router.replace('/settings')} />
+        <Pill testID="home.recap" label="Today's recap" dot={p.accent} onPress={() => router.push('/recap')} />
       </View>
 
       {currencies.length > 0 ? (
@@ -89,7 +90,7 @@ export default function Home() {
                 <Pressable
                   key={code}
                   testID={`home.networth.${code}`}
-                  onPress={() => (view === 'balance' ? router.push('/banks') : router.replace('/wealth'))}
+                  onPress={() => router.push({ pathname: '/balance', params: { currency: code, view } })}
                   style={{ width: cardWidth, backgroundColor: p.card, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 18, gap: 6 }}
                 >
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

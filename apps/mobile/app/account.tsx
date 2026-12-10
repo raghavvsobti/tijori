@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { balanceOf, formatMoney, money } from '@tijori/core';
-import { Card, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
+import { Card, GroupLabel, Icon, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
 import { detailLines, flowOf, transferText } from '../lib/account-view';
 import { useAppState } from '../lib/app-state';
 import { CARD_SETTINGS_KEY, cardDueDate, outstandingOf, type CardSettings } from '../lib/cards';
@@ -60,11 +60,6 @@ export default function AccountScreen() {
     void Clipboard.setStringAsync(text);
     setCopied(key);
   };
-  const CopyLink = ({ k, text }: { k: string; text: string }) => (
-    <Pressable testID={`account.copy.${k}`} onPress={() => copy(k, text)} hitSlop={8}>
-      <Text style={{ fontSize: 14, fontWeight: '600', color: p.accent }}>{copied === k ? 'Copied' : 'Copy'}</Text>
-    </Pressable>
-  );
   const stat = (label: string, value: string, color?: string, last_?: boolean) => <Row key={label} title={label} value={value} {...(color ? { valueColor: color } : {})} last={!!last_} />;
 
   return (
@@ -151,15 +146,26 @@ export default function AccountScreen() {
 
       {a.kind !== 'cash' && !isPot ? (
         <>
-          <GroupLabel>Details</GroupLabel>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <GroupLabel>Details</GroupLabel>
+            {lines.length ? (
+              <Pressable
+                testID="account.copyAll"
+                accessibilityLabel={copied === 'all' ? 'Copied' : 'Copy details'}
+                hitSlop={10}
+                onPress={() => copy('all', a.kind === 'bank' && hasDetail(det) ? transferText(a, det, false) : lines.map((l) => `${l.label}: ${l.value}`).join('\n'))}
+                style={{ marginRight: 4, marginTop: 4 }}
+              >
+                <Icon name={copied === 'all' ? 'check' : 'copy'} size={20} color={copied === 'all' ? p.pos : p.accent} />
+              </Pressable>
+            ) : null}
+          </View>
           <Card>
             {lines.map((l, i) => (
-              <Row key={l.label} title={l.label} value={l.value} trailing={<CopyLink k={l.label} text={l.value} />} last={i === lines.length - 1} />
+              <Row key={l.label} title={l.label} value={l.value} last={i === lines.length - 1} />
             ))}
           </Card>
-          {a.kind === 'bank' && hasDetail(det) ? (
-            <PrimaryButton testID="account.copyAll" label={copied === 'all' ? 'Copied' : 'Copy all details'} onPress={() => copy('all', transferText(a, det, false))} />
-          ) : a.kind === 'bank' ? (
+          {a.kind === 'bank' && hasDetail(det) ? null : a.kind === 'bank' ? (
             <>
               <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>Add the holder name, account number, IBAN or IFSC to copy them all at once.</Text>
               <PrimaryButton testID="account.addDetails" tone="plain" label="Add transfer details" onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })} />
