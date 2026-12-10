@@ -50,7 +50,7 @@ export default function BankImport() {
   const lines = plan ? plan.add.filter((e) => e.kind !== 'adjustment').length : 0;
   return (
     <SheetScreen testID="bank-import.screen" title="Import statement" left={<NavLink label="Cancel" onPress={close} />} right={plan ? <NavLink testID="bank-import.apply" label="Import" bold onPress={apply} /> : undefined}>
-      <Text style={{ fontSize: 15, color: p.sub }}>Pick the statement file from {acc.institution}. Liv (.xls), Axis (.csv) and HDFC (.xls) work. Lines already in Tijori from SMS are skipped, so nothing counts twice.</Text>
+      <Text style={{ fontSize: 15, color: p.sub }}>Pick the statement file from {acc.institution}. Liv (.xls), Axis (.csv) and HDFC (.xls) work. Clear SMS matches are skipped. Possible overlaps are kept for you to review.</Text>
       <PrimaryButton testID="bank-import.pick" label={plan ? 'Pick another file' : 'Pick statement file'} onPress={pick} />
       {error ? (
         <Text testID="bank-import.error" style={{ fontSize: 13, color: p.neg }}>
@@ -66,8 +66,9 @@ export default function BankImport() {
             </Text>
             <Text style={{ fontSize: 15, color: p.text }}>New: {lines}</Text>
             <Text style={{ fontSize: 15, color: p.sub }}>Already in Tijori: {plan.duplicates}</Text>
+            {plan.possibleSmsOverlaps > 0 ? <Text style={{ fontSize: 13, color: p.sub }}>Possible SMS overlaps kept: {plan.possibleSmsOverlaps}. Review these transactions after import.</Text> : null}
             <Text style={{ fontSize: 15, color: p.text }}>Balance after import: {fm(plan.closingMinor)}</Text>
-            {plan.adjustMinor !== 0 ? <Text style={{ fontSize: 13, color: p.sub }}>One adjustment of {fm(plan.adjustMinor)} covers what came before the statement.</Text> : null}
+            {plan.adjustMinor !== 0 ? <Text style={{ fontSize: 13, color: p.sub }}>A balance adjustment of {fm(plan.adjustMinor)} brings the ledger to the statement balance. It does not verify individual transactions.</Text> : null}
           </Card>
         </>
       ) : null}

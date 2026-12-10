@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { Entry } from '@tijori/core';
-import { merchantOf, parseBankStatement, planBankImport } from './bank-import';
+import { merchantOf, parseBankStatement, planBankImport, type BankRow, type ParsedStatement } from './bank-import';
 import { readXls } from './xls';
 
 const have = (f: string) => existsSync(f);
@@ -16,8 +16,100 @@ describe('merchantOf', () => {
   });
 });
 
+describe('bank statement duplicate detection', () => {
+  const date = '2026-12-09';
+  function debit(merchant: string, balanceMinor: number, minor = -1000): BankRow {
+    return { date, merchant, narration: merchant, balanceMinor, minor, kind: 'expense' };
+  }
+  function plan(rows: BankRow[], existing: Entry[] = []) {
+    return planBankImport({ format: 'liv', rows, closingMinor: rows.at(-1)!.balanceMinor }, existing, 'liv', 'AED');
+  }
+  function sms(merchant?: string, day = date): Entry {
+    return { id: 'sms1', accountId: 'liv', kind: 'expense', money: { minor: -1000, currency: 'AED' }, occurredAt: `${day}T18:00`, source: 'sms', ...(merchant ? { merchant } : {}) };
+  }
+  const imported = (p: ReturnType<typeof plan>) => p.add.filter((e) => e.kind !== 'adjustment');
+
+  it('keeps a different merchant with the same date and amount as an SMS', () => {
+    const p = plan([debit('Parking', -2000)], [sms('Cafe')]);
+    expect(imported(p).map((e) => e.merchant)).toEqual(['Parking']);
+    expect(p.duplicates).toBe(0);
+    expect(p.adjustMinor).toBe(0);
+  });
+
+  it('keeps an unambiguous SMS match across a posting-day shift', () => {
+    const p = plan([debit('  Corner   Cafe ', -1000)], [sms('corner cafe', '2026-12-08')]);
+    expect(imported(p)).toHaveLength(0);
+    expect(p.duplicates).toBe(1);
+    expect(p.adjustMinor).toBe(0);
+  });
+
+  it('does not match an SMS without a merchant, or from another currency or kind', () => {
+    for (const entry of [
+      sms(),
+      { ...sms('Parking'), money: { minor: -1000, currency: 'INR' as const } },
+      { ...sms('Parking'), kind: 'transfer' as const },
+    ]) {
+      const p = plan([debit('Parking', -2000)], [entry]);
+      expect(imported(p)).toHaveLength(1);
+      expect(p.duplicates).toBe(0);
+    }
+  });
+
+  it('does not silently discard a statement line when an SMS matches two rows', () => {
+    const p = plan([debit('Cafe', -1000), debit('Cafe', -2000)], [sms('Cafe')]);
+    expect(imported(p)).toHaveLength(2);
+    expect(p.duplicates).toBe(0);
+    expect(p.possibleSmsOverlaps).toBe(2);
+  });
+
+  it('does not reuse a possible SMS overlap for a new row when the prior row is in the export', () => {
+    const first = debit('Cafe', -1000);
+    const next = debit('Cafe', -2000);
+    const p = plan([first, next], [...plan([first]).add, sms('Cafe')]);
+    expect(imported(p)).toHaveLength(1);
+    expect(p.duplicates).toBe(1);
+    expect(p.possibleSmsOverlaps).toBe(1);
+  });
+
+  it('preserves a different row in a second partial export of the same day', () => {
+    const first = plan([debit('Cafe', -1000)]);
+    const second = plan([debit('Parking', -2500, -1500)], first.add);
+    expect(imported(second).map((e) => e.merchant)).toEqual(['Parking']);
+    expect(second.duplicates).toBe(0);
+    expect(second.adjustMinor).toBe(0);
+  });
+
+  it('deduplicates the overlap when a partial export changes row positions', () => {
+    const cafe = debit('Cafe', -1000);
+    const parking = debit('Parking', -2000);
+    const second = plan([cafe, parking], plan([parking]).add);
+    expect(imported(second).map((e) => e.merchant)).toEqual(['Cafe']);
+    expect(second.duplicates).toBe(1);
+  });
+
+  it('keeps distinct same-merchant, same-amount debits and skips them on reimport', () => {
+    const rows = [debit('Cafe', -1000), debit('Cafe', -2000)];
+    const first = plan(rows);
+    expect(new Set(imported(first).map((e) => e.id)).size).toBe(2);
+    const repeat = plan(rows, first.add);
+    expect(repeat.duplicates).toBe(2);
+    expect(imported(repeat)).toHaveLength(0);
+  });
+
+  it('recognizes a matching legacy import but not a different row at its old ordinal', () => {
+    const cafe = debit('Cafe', -1000);
+    const parking = debit('Parking', -2000);
+    const legacy = { ...imported(plan([cafe]))[0]!, id: `stm_liv_${date}_1` };
+    expect(plan([cafe], [legacy]).duplicates).toBe(1);
+    expect(imported(plan([parking], [legacy])).map((e) => e.merchant)).toEqual(['Parking']);
+  });
+});
+
 describe.skipIf(!have('/tmp/fx/axis.csv'))('Axis CSV', () => {
-  const st = parseBankStatement({ text: readFileSync('/tmp/fx/axis.csv', 'utf8') });
+  let st: ParsedStatement;
+  beforeAll(() => {
+    st = parseBankStatement({ text: readFileSync('/tmp/fx/axis.csv', 'utf8') });
+  });
   it('reads every row and ends on the closing balance', () => {
     expect(st.format).toBe('axis');
     expect(st.rows.length).toBeGreaterThan(300);
@@ -50,7 +142,10 @@ describe.skipIf(!have('/tmp/fx/second.xls'))('HDFC xls', () => {
 });
 
 describe.skipIf(!have('/tmp/fx/liv2.xls'))('Liv main account', () => {
-  const st = parseBankStatement({ rows: readXls(new Uint8Array(readFileSync('/tmp/fx/liv2.xls'))) });
+  let st: ParsedStatement;
+  beforeAll(() => {
+    st = parseBankStatement({ rows: readXls(new Uint8Array(readFileSync('/tmp/fx/liv2.xls'))) });
+  });
   it('reads the rows and the closing balance', () => {
     expect(st.format).toBe('liv');
     expect(st.rows).toHaveLength(230);
@@ -63,8 +158,8 @@ describe.skipIf(!have('/tmp/fx/liv2.xls'))('Liv main account', () => {
   });
   it('keeps an SMS entry instead of adding it twice', () => {
     const last = st.rows[st.rows.length - 1]!;
-    const sms: Entry = { id: 'sms1', accountId: 'liv', kind: 'expense', money: { minor: last.minor, currency: 'AED' }, occurredAt: `${last.date}T18:00`, source: 'sms' };
-    const p = planBankImport(st, [sms], 'liv', 'AED');
+    const sms: Entry = { id: 'sms1', accountId: 'liv', kind: last.kind, merchant: last.merchant, money: { minor: last.minor, currency: 'AED' }, occurredAt: `${last.date}T18:00`, source: 'sms' };
+    const p = planBankImport({ ...st, rows: [last] }, [sms], 'liv', 'AED');
     expect(p.duplicates).toBe(1);
     expect(p.add.some((e) => e.id === 'sms1')).toBe(false);
   });

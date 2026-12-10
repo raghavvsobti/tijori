@@ -165,9 +165,11 @@ export function parseBankStatement(input: { rows?: readonly Cell[][]; text?: str
 
 export interface StatementPlan {
   add: Entry[];
-  /** Earlier statement entries replaced: same ids, so a second import of the same file changes nothing. */
+  /** Previous statement balance adjustment, if present. */
   remove: string[];
   duplicates: number;
+  /** New rows with a possible SMS match that was not unambiguous. */
+  possibleSmsOverlaps: number;
   from: string;
   to: string;
   /** What the balance needs to match the statement's closing balance, in minor units. 0 when it already does. */
@@ -175,47 +177,88 @@ export interface StatementPlan {
   closingMinor: number;
 }
 
-const idFor = (accountId: string, date: string, n: number) => `stm_${accountId}_${date}_${n}`;
+// The running balance distinguishes otherwise identical payments without relying on row order.
+const rowPrefix = (accountId: string, currency: CurrencyCode, row: BankRow) =>
+  `stmt2:${JSON.stringify([accountId, currency, row.date, row.minor, row.balanceMinor])}:`;
 const adjId = (accountId: string) => `stm_adj_${accountId}`;
 const dayOf = (e: Entry) => e.occurredAt.slice(0, 10);
 const addDay = (d: string, n: number) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n)).toISOString().slice(0, 10);
+const normalized = (text = '') => text.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+const importNote = (row: BankRow) => row.narration.slice(0, 120);
 
-/**
- * Entries for a statement. Lines already in the app (from SMS, or an earlier import) are not added twice:
- * a line matches an entry with the same amount within a day. One adjustment brings the balance to the statement's.
- */
+/** Keeps uncertain matches instead of dropping statement lines on amount or row position alone. */
 export function planBankImport(st: ParsedStatement, existing: readonly Entry[], accountId: string, currency: CurrencyCode): StatementPlan {
   if (!st.rows.length) throw new Error('The statement has no rows');
   const from = st.rows[0]!.date;
   const to = st.rows[st.rows.length - 1]!.date;
   const mine = existing.filter((e) => e.accountId === accountId && e.id !== adjId(accountId));
-  const ids = new Set(mine.map((e) => e.id));
-  const free = mine.filter((e) => !e.id.startsWith(`stm_${accountId}_`));
+  const ids = new Set(existing.map((e) => e.id));
+  const imported = mine.filter((e) => e.source === 'statement' && e.money.currency === currency && e.kind !== 'adjustment');
+  const sms = mine.filter((e) => e.source === 'sms' && e.money.currency === currency);
+  const rows = st.rows.map((row) => ({
+    row,
+    prefix: rowPrefix(accountId, currency, row),
+    note: normalized(importNote(row)),
+    merchant: normalized(row.merchant),
+  }));
+
+  // Prefer matching rows written with the running balance before considering legacy IDs.
+  const matched = new Set<number>();
   const used = new Set<string>();
+  for (const legacy of [false, true]) {
+    for (const [index, { row, prefix, note }] of rows.entries()) {
+      if (matched.has(index)) continue;
+      const prior = imported.find((e) =>
+        !used.has(e.id) &&
+        normalized(e.note) === note &&
+        (legacy
+          ? note !== '' && e.id.startsWith(`stm_${accountId}_${row.date}_`) && dayOf(e) === row.date && e.money.minor === row.minor
+          : e.id.startsWith(prefix) && e.money.minor === row.minor),
+      );
+      if (prior) {
+        matched.add(index);
+        used.add(prior.id);
+      }
+    }
+  }
+
+  // An SMS can cover a statement row only if both sides have exactly one match.
+  const candidates = new Map<number, Entry[]>();
+  const claims = new Map<string, number>();
+  for (const [index, { row, merchant }] of rows.entries()) {
+    if (!merchant) continue;
+    const days = new Set([addDay(row.date, -1), row.date, addDay(row.date, 1)]);
+    const matches = sms.filter((e) =>
+      e.money.minor === row.minor && e.kind === row.kind && normalized(e.merchant) === merchant && days.has(dayOf(e)),
+    );
+    candidates.set(index, matches);
+    for (const e of matches) claims.set(e.id, (claims.get(e.id) ?? 0) + 1);
+  }
+  let possibleSmsOverlaps = 0;
+  for (const [index, matches] of candidates) {
+    if (matched.has(index) || !matches.length) continue;
+    if (matches.length === 1 && claims.get(matches[0]!.id) === 1) matched.add(index);
+    else possibleSmsOverlaps++;
+  }
+
   const perDay = new Map<string, number>();
   const add: Entry[] = [];
-  let duplicates = 0;
-  for (const r of st.rows) {
-    const n = (perDay.get(r.date) ?? 0) + 1;
-    perDay.set(r.date, n);
-    const id = idFor(accountId, r.date, n);
-    if (ids.has(id)) {
-      duplicates++;
-      continue;
-    }
-    const twin = free.find((e) => !used.has(e.id) && e.money.minor === r.minor && e.kind !== 'opening' && e.kind !== 'adjustment' && (dayOf(e) === r.date || dayOf(e) === addDay(r.date, 1) || dayOf(e) === addDay(r.date, -1)));
-    if (twin) {
-      used.add(twin.id);
-      duplicates++;
-      continue;
-    }
-    const at = `${r.date}T${two(9 + Math.floor((n - 1) / 60))}:${two((n - 1) % 60)}`;
-    add.push({ id, accountId, kind: r.kind, money: { minor: r.minor, currency }, occurredAt: at, merchant: r.merchant, source: 'statement', note: r.narration.slice(0, 120) });
+  for (const [index, { row, prefix }] of rows.entries()) {
+    const n = perDay.get(row.date) ?? 0;
+    perDay.set(row.date, n + 1);
+    if (matched.has(index)) continue;
+    let ordinal = 1;
+    while (ids.has(`${prefix}${ordinal}`)) ordinal++;
+    const id = `${prefix}${ordinal}`;
+    ids.add(id);
+    const at = `${row.date}T${two(9 + Math.floor(n / 60))}:${two(n % 60)}`;
+    add.push({ id, accountId, kind: row.kind, money: { minor: row.minor, currency }, occurredAt: at, merchant: row.merchant, source: 'statement', note: importNote(row) });
   }
+  const duplicates = matched.size;
   const upTo = `${to}T23:59`;
   const sum = [...mine, ...add].filter((e) => e.occurredAt <= upTo).reduce((s, e) => s + e.money.minor, 0);
   const adjustMinor = st.closingMinor - sum;
   const remove = existing.filter((e) => e.id === adjId(accountId)).map((e) => e.id);
   if (adjustMinor !== 0) add.push({ id: adjId(accountId), accountId, kind: 'adjustment', money: { minor: adjustMinor, currency }, occurredAt: `${from}T00:00`, merchant: 'Balance as per statement', source: 'statement' });
-  return { add, remove, duplicates, from, to, adjustMinor, closingMinor: st.closingMinor };
+  return { add, remove, duplicates, possibleSmsOverlaps, from, to, adjustMinor, closingMinor: st.closingMinor };
 }
