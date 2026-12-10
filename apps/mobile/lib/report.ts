@@ -5,6 +5,7 @@ import { blockedOn, endsOn, monthlyOn, nextEmi, outstandingMinor, type Loan } fr
 import type { Breakdown, OtherAsset, Property } from './assets';
 import type { Budget } from './persisted';
 import { fyOf, fyRange } from './tax';
+import { cleanMerchant } from './present';
 
 export const BANK_DETAILS_KEY = 'bankDetails';
 export const REPORTS_KEY = 'reports';
@@ -264,6 +265,27 @@ export function buildReport(i: ReportInput): ReportData {
       blocks.push({ type: 'donut', id, title: `${title} (${cur})`, currency: cur, total: fmt(total, cur), items: sorted.map((r) => ({ ...r, display: fmt(r.minor, cur), pct: pctOf(r.minor, total) })) });
     };
     if (want('spending')) donut(spendCat, spent, 'spending', 'Spending by category');
+    if (want('spending')) {
+      // Where the money went by name: the ten places that took the most.
+      const shops = new Map<string, { minor: number; n: number }>();
+      for (const e of mine) {
+        const name = cleanMerchant(e.merchant)?.trim();
+        if (!name || !isSpending(e)) continue;
+        const key = name.toUpperCase();
+        const slot = shops.get(key) ?? { minor: 0, n: 0 };
+        shops.set(key, { minor: slot.minor - e.money.minor, n: slot.n + 1 });
+      }
+      const top = [...shops.entries()].sort((a, b) => b[1].minor - a[1].minor).slice(0, 10);
+      if (top.length > 1)
+        blocks.push({
+          type: 'table',
+          id: 'spending',
+          title: `Top places you paid (${cur})`,
+          columns: ['Place', 'Payments', 'Total', 'Share'],
+          rows: top.map(([name, v]) => [name, String(v.n), fmt(v.minor, cur), `${pctOf(v.minor, spent)}%`]),
+          right: [1, 2, 3],
+        });
+    }
     if (want('income')) donut(earnCat, earned, 'income', 'Income by category');
     if (want('monthly') && mine.length) {
       blocks.push({

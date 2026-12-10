@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { balanceOf, withRealMoney, type CurrencyCode } from '@tijori/core';
-import { Card, GroupLabel, NavLink, PrimaryButton, Row, SettingRow, SheetScreen, Segmented, noOutline } from '../components/ui';
+import { Card, Chip, GroupLabel, IconTile, NavLink, PrimaryButton, Row, SettingRow, SheetScreen, Segmented, noOutline } from '../components/ui';
+import { PressScale } from '../components/motion';
 import { useAppState } from '../lib/app-state';
 import { CARD_SETTINGS_KEY, cardName, type CardSettings } from '../lib/cards';
 import { balanceAsOf, nowLocal } from '../lib/clock';
@@ -21,6 +22,7 @@ import {
   SECTIONS,
   addSaved,
   buildReport,
+  filterEntries,
   hasDetail,
   presetFilters,
   rangeFor,
@@ -37,7 +39,7 @@ import {
 import { reportHtml } from '../lib/report-html';
 import { removeFiles, saveFile } from '../lib/report-files';
 import { useNetWorth } from '../lib/use-networth';
-import { useTheme } from '../lib/theme';
+import { useTheme, type IconName, type Tone } from '../lib/theme';
 
 const RANGES: { key: RangeKey; label: string }[] = [
   { key: 'month', label: 'This month' },
@@ -50,14 +52,11 @@ const RANGES: { key: RangeKey; label: string }[] = [
   { key: 'custom', label: 'Custom' },
 ];
 
-function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
-  const { p } = useTheme();
-  return (
-    <Pressable testID={testID} onPress={onPress} style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', backgroundColor: on ? p.accent : p.card }}>
-      <Text style={{ fontSize: 14, fontWeight: '500', color: on ? p.onAccent : p.text }}>{label}</Text>
-    </Pressable>
-  );
-}
+const PRESETS: { key: Preset; icon: IconName; tone: Tone; about: string }[] = [
+  { key: 'me', icon: 'eye', tone: 'green', about: 'This year, with account details shown' },
+  { key: 'ca', icon: 'tax', tone: 'orange', about: 'Financial year and every transaction' },
+  { key: 'claude', icon: 'message', tone: 'purple', about: 'Six months, ready to paste for advice' },
+];
 
 const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 6 };
@@ -81,6 +80,7 @@ export default function ReportScreen() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/insights'));
   const set = (patch: Partial<ReportFilters>) => setF((cur) => ({ ...cur, ...patch }));
   const cats = categories.filter((c) => c.kind !== 'investment');
+  const count = useMemo(() => filterEntries(entries, f).length, [entries, f]);
 
   const make = () => {
     if (f.from > f.to) return setError('The start date is after the end date');
@@ -132,13 +132,31 @@ export default function ReportScreen() {
 
   return (
     <SheetScreen testID="report.screen" title="Report" left={<NavLink label="Close" onPress={close} />}>
-      <Segmented<Preset> testID="report.preset" options={(['me', 'ca', 'claude'] as Preset[]).map((k) => ({ key: k, label: PRESET_LABEL[k] }))} value={f.preset} onChange={(k) => setF(presetFilters(k, today, first))} />
+      <View testID="report.preset" style={{ gap: 8 }}>
+        {PRESETS.map((o) => {
+          const on = f.preset === o.key;
+          return (
+            <PressScale
+              key={o.key}
+              testID={`report.preset.${o.key}`}
+              scaleTo={0.98}
+              onPress={() => setF(presetFilters(o.key, today, first))}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: p.card, borderWidth: 1.5, borderColor: on ? p.accent : p.line }}
+            >
+              <IconTile name={o.icon} tint={o.tone} size={38} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: p.text }}>{PRESET_LABEL[o.key]}</Text>
+                <Text style={{ fontSize: 13, color: p.sub, marginTop: 1 }}>{o.about}</Text>
+              </View>
+              <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? p.accent : p.chev, alignItems: 'center', justifyContent: 'center' }}>
+                {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.accent }} /> : null}
+              </View>
+            </PressScale>
+          );
+        })}
+      </View>
       <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
-        {f.preset === 'ca'
-          ? 'Financial year, income, spending, accounts, investments and every transaction. Account numbers hidden.'
-          : f.preset === 'claude'
-            ? 'Six months of numbers, built to paste into Claude for advice. Account numbers hidden.'
-            : 'Your own view of the year, with account details shown.'}
+        {count} {count === 1 ? 'entry' : 'entries'} in these dates and filters, {f.sections.length} of {SECTIONS.length} parts. {f.hideNumbers ? 'Account numbers hidden.' : 'Account numbers shown.'}
       </Text>
 
       <GroupLabel>Dates</GroupLabel>

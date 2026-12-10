@@ -96,6 +96,18 @@ describe('report', () => {
     expect(reportCsv(r)).toContain('Food');
     expect(html + reportText(r) + reportCsv(r)).not.toMatch(/brokerKeys|apiSecret/i);
   });
+  it('lists the places that took the most, and draws budgets as bars', () => {
+    const r = buildReport(input());
+    const top = r.blocks.find((b) => b.type === 'table' && b.title.startsWith('Top places'))!;
+    expect(top.type === 'table' && top.rows).toEqual([
+      ['F1', '1', 'AED 300.00', '75%'],
+      ['F2', '1', 'AED 100.00', '25%'],
+    ]);
+    const html = reportHtml(r);
+    expect(html).toContain('class="bud"');
+    expect(html).toContain('40% used');
+    expect(html).toContain('1 November 2026 to 8 December 2026');
+  });
   it('escapes html in names', () => {
     const r = buildReport(input({ name: '<b>x</b>' }));
     expect(reportHtml(r)).not.toContain('<b>x</b>');
