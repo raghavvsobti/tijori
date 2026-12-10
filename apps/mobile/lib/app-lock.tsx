@@ -3,14 +3,14 @@ import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, Vie
 import { Text } from '../components/text';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { LockBackdrop } from '../components/lock-backdrop';
-import { DoorHardware, OPEN, OPEN_MS } from '../components/lock-door';
+import { DoorEdge, DoorFittings, DoorHardware, OPEN, OPEN_MS, SafeInside } from '../components/lock-door';
 import { BrandMark, Icon } from '../components/ui';
 import { useAppState } from './app-state';
 import { usePersisted } from './persisted';
 import { isTestMode } from './test-mode';
 import { mix, useTheme } from './theme';
 import { onHold } from './lock-hold';
-import { playUnlockSound, prepareUnlockSound } from './unlock-sound';
+import { playUnlockHaptics, playUnlockSound, prepareUnlockSound } from './unlock-sound';
 
 export { withoutLock } from './lock-hold';
 
@@ -64,6 +64,7 @@ export function AppLock({ children }: { children: ReactNode }) {
         setOpening(true);
         setLocked(false);
         if (soundRef.current) playUnlockSound();
+        playUnlockHaptics();
         playOpen(open, () => setOpening(false));
       } else setFailed(true);
     } finally {
@@ -90,8 +91,8 @@ export function AppLock({ children }: { children: ReactNode }) {
   }, [open]);
 
   // What is inside the safe: a warm light as the door cracks open, and the app easing forward into place.
-  const glow = open.interpolate({ inputRange: [0, OPEN.swing, OPEN.swing + 0.1, 1], outputRange: [0, 0.75, 0.6, 0] });
-  const settle = open.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: [0.92, 0.92, 1], easing: Easing.out(Easing.cubic) });
+  const settle = open.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: [0.9, 0.9, 1], easing: Easing.out(Easing.cubic) });
+  const win = useWindowDimensions();
 
   // Test builds on the web have no fingerprint: a 'tijori-test-lock' event shows the lock so the opening can be watched.
   const [demo, setDemo] = useState(false);
@@ -121,7 +122,7 @@ export function AppLock({ children }: { children: ReactNode }) {
   return (
     <View style={{ flex: 1 }}>
       <Animated.View style={{ flex: 1, ...(opening ? { transform: [{ scale: settle }] } : {}) }}>{children}</Animated.View>
-      {opening ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#F6DC8A', opacity: glow }} /> : null}
+      {opening ? <SafeInside open={open} width={win.width} height={win.height} /> : null}
       {showing || opening || demo || (enabled && onboarded && supported === null) ? <LockView failed={failed} canUnlock={supported === true || demo} onUnlock={demo ? openDemo : () => void ask()} open={opening ? open : undefined} /> : null}
     </View>
   );
@@ -207,8 +208,10 @@ export function LockView({
           </Pressable>
         </Animated.View>
       ) : null}
+      {open ? <DoorFittings open={open} width={width} height={height} /> : null}
       {open ? <DoorHardware open={open} width={Math.min(width, 460)} cy={height * 0.4} ink={ink} /> : null}
       {shade ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#000000', opacity: shade }} /> : null}
+      {open ? <DoorEdge open={open} /> : null}
     </Animated.View>
   );
 }

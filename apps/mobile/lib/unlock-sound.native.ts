@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
 /** The safe opening: dial clicks, the bolt, then the heavy door. It lasts as long as the door effect. */
@@ -25,4 +26,11 @@ export function playUnlockSound(): void {
   } catch {
     // no sound, the door still opens
   }
+}
+
+/** What the hand feels: light ticks as the dial turns, one heavy knock when the lever drops. Times match the door effect. */
+export function playUnlockHaptics(): void {
+  const tick = () => void Haptics.selectionAsync().catch(() => undefined);
+  for (const ms of [200, 290, 380, 520, 640]) setTimeout(tick, ms);
+  setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined), 780);
 }

@@ -2,3 +2,5 @@
 export function prepareUnlockSound(): void {}
 
 export function playUnlockSound(): void {}
+
+export function playUnlockHaptics(): void {}

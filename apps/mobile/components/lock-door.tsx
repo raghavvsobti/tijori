@@ -1,5 +1,5 @@
 import { Animated, Easing, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 /** Where each part of the door opening happens, as shares of the whole effect (0 to 1). */
 export const OPEN = { zoom: 0.12, turnA: 0.3, turnB: 0.46, lever: 0.55, swing: 0.56 } as const;
@@ -103,5 +103,98 @@ export function DoorHardware({ open, width, cy, ink }: { open: Animated.Value; w
         <Lever size={lever} />
       </Animated.View>
     </Animated.View>
+  );
+}
+
+/** A barrel hinge on the door's left edge. */
+function Hinge({ h }: { h: number }) {
+  const w = 22;
+  return (
+    <Svg width={w + 16} height={h} viewBox={`0 0 ${w + 16} ${h}`}>
+      <Defs>
+        <LinearGradient id="lockHinge" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor="#6B4A0C" />
+          <Stop offset="0.38" stopColor="#FFF0B8" />
+          <Stop offset="0.6" stopColor="#E2BC5A" />
+          <Stop offset="1" stopColor="#5A3F08" />
+        </LinearGradient>
+      </Defs>
+      <Rect x={w - 4} y={8} width={18} height={h - 16} rx={3} fill="#A87C1E" />
+      <Circle cx={w + 7} cy={18} r={2.4} fill="#5A3F08" />
+      <Circle cx={w + 7} cy={h - 18} r={2.4} fill="#5A3F08" />
+      <Rect x={0} y={0} width={w} height={h} rx={w / 2 - 1} fill="url(#lockHinge)" />
+      <Rect x={0} y={h / 2 - 1.5} width={w} height={3} fill="#2A1C04" fillOpacity={0.7} />
+    </Svg>
+  );
+}
+
+/**
+ * The rest of the door, also shown only while it opens: hinges down the left, rivets in the corners, and three bolts on the right
+ * that pull back into the door when the lever drops.
+ */
+export function DoorFittings({ open, width, height }: { open: Animated.Value; width: number; height: number }) {
+  const show = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0, 1, 1] });
+  const pull = open.interpolate({ inputRange: [0, OPEN.turnB, OPEN.lever, 1], outputRange: [0, 0, -30, -30], easing: Easing.out(Easing.cubic) });
+  const hingeH = 84;
+  const rivet = (left: number, top: number) => (
+    <View key={`${left}-${top}`} style={{ position: 'absolute', left: left - 6, top: top - 6, width: 12, height: 12, borderRadius: 6, backgroundColor: '#D9A93A', borderWidth: 1, borderColor: '#6B4A0C' }} />
+  );
+  return (
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height, opacity: show }}>
+      {[0.2, 0.8].map((f) => (
+        <View key={f} style={{ position: 'absolute', left: 0, top: height * f - hingeH / 2 }}>
+          <Hinge h={hingeH} />
+        </View>
+      ))}
+      {[0.16, 0.62, 0.84].map((f) => (
+        <View key={f} style={{ position: 'absolute', right: 0, top: height * f - 15, width: 58, height: 30, borderTopLeftRadius: 8, borderBottomLeftRadius: 8, backgroundColor: '#0B120E', overflow: 'hidden', justifyContent: 'center' }}>
+          <Animated.View style={{ marginLeft: 26, width: 36, height: 18, borderRadius: 4, backgroundColor: '#D9A93A', borderWidth: 1, borderColor: '#6B4A0C', transform: [{ translateX: pull }] }}>
+            <View style={{ height: 5, marginTop: 2, marginHorizontal: 3, borderRadius: 3, backgroundColor: '#FFF0B8', opacity: 0.7 }} />
+          </Animated.View>
+        </View>
+      ))}
+      {rivet(40, 40)}
+      {rivet(width - 40, 40)}
+      {rivet(40, height - 40)}
+      {rivet(width - 40, height - 40)}
+    </Animated.View>
+  );
+}
+
+/** The door's thickness: a dark steel side on its opening edge that widens as the door turns away. */
+export function DoorEdge({ open }: { open: Animated.Value }) {
+  const grow = open.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: [0, 0, 1] });
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 46, backgroundColor: '#0E1712', borderLeftWidth: 2, borderLeftColor: '#D9A93A', transformOrigin: 'right center', transform: [{ scaleX: grow }] }}
+    >
+      <View style={{ position: 'absolute', top: 0, bottom: 0, left: 8, width: 3, backgroundColor: '#FFFFFF', opacity: 0.12 }} />
+    </Animated.View>
+  );
+}
+
+/** What shows behind the opening door: the safe's dark frame round the app, and warm light spilling out from the middle. Both fade as the door clears. */
+export function SafeInside({ open, width, height }: { open: Animated.Value; width: number; height: number }) {
+  const light = open.interpolate({ inputRange: [0, OPEN.swing, OPEN.swing + 0.12, 1], outputRange: [0, 1, 0.85, 0] });
+  const frame = open.interpolate({ inputRange: [0, OPEN.swing + 0.2, 1], outputRange: [1, 1, 0] });
+  const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+  return (
+    <View pointerEvents="none" style={fill}>
+      <Animated.View style={{ ...fill, opacity: light }}>
+        <Svg width={width} height={height}>
+          <Defs>
+            <RadialGradient id="lockLight" cx="50%" cy="42%" rx="85%" ry="60%">
+              <Stop offset="0" stopColor="#FFF6D6" stopOpacity={0.98} />
+              <Stop offset="0.45" stopColor="#F6DC8A" stopOpacity={0.85} />
+              <Stop offset="1" stopColor="#D9A93A" stopOpacity={0.55} />
+            </RadialGradient>
+          </Defs>
+          <Rect width={width} height={height} fill="url(#lockLight)" />
+        </Svg>
+      </Animated.View>
+      <Animated.View style={{ ...fill, borderWidth: 16, borderColor: '#0E1712', opacity: frame }} />
+      <Animated.View style={{ ...fill, margin: 16, borderWidth: 2, borderColor: '#D9A93A', opacity: frame }} />
+    </View>
   );
 }
