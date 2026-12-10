@@ -72,6 +72,27 @@ describe('bank statement duplicate detection', () => {
     expect(p.possibleSmsOverlaps).toBe(0);
   });
 
+  it('matches an Axis P2A statement row to an SMS by its UPI reference', () => {
+    const st = parseBankStatement({
+      text: [
+        'Currency : INR',
+        'Tran Date,CHQNO,PARTICULARS,DEPOSITS,WITHDRAWALS,BALANCE,SOL',
+        '09-12-2026,,UPI/P2A/612345678901/Utility Service/UPI,,10.00,-10.00,001',
+      ].join('\n'),
+    });
+    expect(st.rows).toHaveLength(1);
+    const entry: Entry = {
+      ...sms(), accountId: 'axis', money: { minor: -1000, currency: 'INR' }, rawMessageId: 'raw1',
+    };
+    const p = planBankImport(st, [entry], 'axis', 'INR', [
+      { id: 'raw1', body: 'Debited INR 10. UPI Ref No: 612345678901.', receivedAt: date, sender: 'Bank' },
+    ]);
+    expect(p.duplicates).toBe(1);
+    expect(p.add).toEqual([]);
+    expect(p.adjustMinor).toBe(0);
+    expect(p.possibleSmsOverlaps).toBe(0);
+  });
+
   it('matches a merchant-only SMS after a reference resolves the competing row', () => {
     const first = { ...debit('Cafe', -1000), narration: 'UPI/P2M/612345678901/Cafe/UPI' };
     const second = debit('Cafe', -2000);

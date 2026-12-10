@@ -198,7 +198,7 @@ function merchantKey(merchant?: string): string {
 
 /** Extract only explicitly labeled references or the standard UPI narration field, not incidental numbers. */
 function upiReference(text: string): string | undefined {
-  const narration = /^\s*UPI\/(?:P2P|P2M)\/(\d{12})(?=\/)/i.exec(text);
+  const narration = /^\s*UPI\/(?:P2P|P2M|P2A)\/(\d{12})(?=\/)/i.exec(text);
   const labeled = /\b(?:UPI(?:\s+(?:txn|transaction))?\s+(?:ref(?:erence)?|rrn)|RRN)(?:\s*(?:no\.?|number))?\s*[:#-]?\s*(\d{12})\b/i.exec(text);
   return narration?.[1] ?? labeled?.[1];
 }
