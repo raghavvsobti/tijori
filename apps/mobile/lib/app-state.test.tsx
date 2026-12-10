@@ -54,7 +54,10 @@ describe('app-state', () => {
 
     h.act((a) => a.confirmCandidate(candidate.id, 'fuel', false));
     expect(h.get().candidates).toHaveLength(0);
-    const saved = h.get().store.entries().find((e) => e.id !== 'seed-prior-enoc' && e.merchant === 'ENOC 1042');
+    const saved = h
+      .get()
+      .store.entries()
+      .find((e) => e.id !== 'seed-prior-enoc' && e.merchant === 'ENOC 1042');
     expect(saved?.categoryId).toBe('fuel');
     expect(saved?.money.minor).toBe(-9_500);
   });
@@ -73,7 +76,10 @@ describe('app-state', () => {
     });
     expect(outcome.outcome).toBe('saved');
     expect(h.get().candidates).toHaveLength(0);
-    const enocEntries = h.get().store.entries().filter((e) => e.merchant === 'ENOC 1042');
+    const enocEntries = h
+      .get()
+      .store.entries()
+      .filter((e) => e.merchant === 'ENOC 1042');
     expect(enocEntries).toHaveLength(3); // seed + confirmed + rule-auto-saved
   });
 
@@ -108,24 +114,35 @@ describe('app-state', () => {
   it('E2E-10: deleting an entry removes it; undo brings the exact entry back', () => {
     const h = setup();
     h.act((a) => a.reset(SEEDS['carrefour-saved']!));
-    const entry = h.get().store.entries().find((e) => e.merchant === 'Carrefour')!;
+    const entry = h
+      .get()
+      .store.entries()
+      .find((e) => e.merchant === 'Carrefour')!;
 
     h.act((a) => a.deleteEntry(entry.id));
-    expect(h.get().store.entries().find((e) => e.id === entry.id)).toBeUndefined();
+    expect(
+      h
+        .get()
+        .store.entries()
+        .find((e) => e.id === entry.id),
+    ).toBeUndefined();
     expect(h.get().canUndo).toBe(true);
     expect(h.get().lastDeletedLabel).toBe('Carrefour');
 
     h.act((a) => a.undoDelete());
-    expect(h.get().store.entries().find((e) => e.id === entry.id)).toEqual(entry);
+    expect(
+      h
+        .get()
+        .store.entries()
+        .find((e) => e.id === entry.id),
+    ).toEqual(entry);
     expect(h.get().canUndo).toBe(false);
   });
 
   it('completeSetup builds one cash account plus one bank account per chosen bank', () => {
     const h = setup();
     h.act((a) => a.completeSignIn());
-    h.act((a) =>
-      a.completeSetup({ currencies: ['AED', 'USD', 'INR'], banks: ['Emirates NBD', 'Chase', 'HDFC'], openingCashMinor: 321_500 }),
-    );
+    h.act((a) => a.completeSetup({ currencies: ['AED', 'USD', 'INR'], banks: ['Emirates NBD', 'Chase', 'HDFC'], openingCashMinor: 321_500 }));
     const accounts = h.get().accounts;
     expect(accounts.filter((a) => a.kind === 'cash')).toHaveLength(1);
     expect(accounts.filter((a) => a.kind === 'bank').map((a) => a.institution)).toEqual(['Emirates NBD', 'Chase', 'HDFC']);
@@ -190,11 +207,14 @@ describe('app-state', () => {
     const h = setup();
     h.act((a) => a.reset(SEEDS.baseline!));
     const before = h.get().version;
-    h.act((a) =>
-      a.addEntry({ id: 'ent_manual', accountId: 'cash', kind: 'expense', money: { minor: -2_500, currency: 'AED' }, occurredAt: '2026-11-27T14:05', source: 'manual', categoryId: 'dining', merchant: 'Lunch' }),
-    );
+    h.act((a) => a.addEntry({ id: 'ent_manual', accountId: 'cash', kind: 'expense', money: { minor: -2_500, currency: 'AED' }, occurredAt: '2026-11-27T14:05', source: 'manual', categoryId: 'dining', merchant: 'Lunch' }));
     expect(h.get().version).toBeGreaterThan(before);
-    expect(h.get().store.entries().some((e) => e.id === 'ent_manual')).toBe(true);
+    expect(
+      h
+        .get()
+        .store.entries()
+        .some((e) => e.id === 'ent_manual'),
+    ).toBe(true);
   });
 
   it('ignoreCandidate drops a detected message without saving an entry', () => {
@@ -287,7 +307,12 @@ describe('app-state', () => {
     expect(h.get().netWorthByCurrency.AED).toBe(2_500_000);
     h.act((a) => a.removeAccount(enbd.id));
     expect(h.get().accounts.map((a) => a.id)).not.toContain(enbd.id);
-    expect(h.get().store.entries().some((e) => e.id === 'sal')).toBe(true);
+    expect(
+      h
+        .get()
+        .store.entries()
+        .some((e) => e.id === 'sal'),
+    ).toBe(true);
   });
 
   it('injectSms hands back the new detected transaction, for the alert', () => {
@@ -309,7 +334,12 @@ describe('app-state', () => {
     const before = h.get().netWorthByCurrency.AED;
     h.act((a) => a.addPastEntry({ id: 'sal', accountId: enbd.id, kind: 'income', money: { minor: 1_600_000, currency: 'AED' }, occurredAt: '2026-11-25T09:00', source: 'manual', categoryId: 'salary', merchant: 'Salary' }, true));
     expect(h.get().netWorthByCurrency.AED).toBe(before);
-    expect(h.get().store.entries().some((e) => e.id === 'sal')).toBe(true);
+    expect(
+      h
+        .get()
+        .store.entries()
+        .some((e) => e.id === 'sal'),
+    ).toBe(true);
     // without keeping, the past entry moves the balance
     h.act((a) => a.addPastEntry({ id: 'bonus', accountId: enbd.id, kind: 'income', money: { minor: 100_000, currency: 'AED' }, occurredAt: '2026-11-26T09:00', source: 'manual' }, false));
     expect(h.get().netWorthByCurrency.AED).toBe(before! + 100_000);

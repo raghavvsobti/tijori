@@ -178,19 +178,19 @@ export interface StatementPlan {
 }
 
 // The running balance distinguishes otherwise identical payments without relying on row order.
-const rowPrefix = (accountId: string, currency: CurrencyCode, row: BankRow) =>
-  `stmt2:${JSON.stringify([accountId, currency, row.date, row.minor, row.balanceMinor])}:`;
+const rowPrefix = (accountId: string, currency: CurrencyCode, row: BankRow) => `stmt2:${JSON.stringify([accountId, currency, row.date, row.minor, row.balanceMinor])}:`;
 const adjId = (accountId: string) => `stm_adj_${accountId}`;
 const dayOf = (e: Entry) => e.occurredAt.slice(0, 10);
 const addDay = (d: string, n: number) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n)).toISOString().slice(0, 10);
 const normalized = (text = '') => text.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 const importNote = (row: BankRow) => row.narration.slice(0, 120);
 
-
 // Exact aliases only. Bare "Amazon" can be retail, so it is not an AWS alias.
 const AWS_NAMES = new Set(['aws', 'aws india', 'amazon web services', 'amazon web services india']);
 function merchantKey(merchant?: string): string {
-  const key = normalized(merchant).replace(/[^a-z0-9\p{L}\p{N}]+/gu, ' ').trim();
+  const key = normalized(merchant)
+    .replace(/[^a-z0-9\p{L}\p{N}]+/gu, ' ')
+    .trim();
   if (AWS_NAMES.has(key)) return 'amazon web services';
   if (key.length < 4 || /^(upi|pos|purchase|unknown|transfer|card payment|debit card|payment|debit|credit)$/.test(key)) return '';
   return key;
@@ -204,13 +204,7 @@ function upiReference(text: string): string | undefined {
 }
 
 /** Keeps uncertain matches instead of dropping statement lines on amount or row position alone. */
-export function planBankImport(
-  st: ParsedStatement,
-  existing: readonly Entry[],
-  accountId: string,
-  currency: CurrencyCode,
-  messages: readonly RawMessage[] = [],
-): StatementPlan {
+export function planBankImport(st: ParsedStatement, existing: readonly Entry[], accountId: string, currency: CurrencyCode, messages: readonly RawMessage[] = []): StatementPlan {
   if (!st.rows.length) throw new Error('The statement has no rows');
   const from = st.rows[0]!.date;
   const to = st.rows[st.rows.length - 1]!.date;
@@ -239,12 +233,11 @@ export function planBankImport(
   for (const legacy of [false, true]) {
     for (const [index, { row, prefix, note }] of rows.entries()) {
       if (matched.has(index)) continue;
-      const prior = imported.find((e) =>
-        !used.has(e.id) &&
-        normalized(e.note) === note &&
-        (legacy
-          ? note !== '' && e.id.startsWith(`stm_${accountId}_${row.date}_`) && dayOf(e) === row.date && e.money.minor === row.minor
-          : e.id.startsWith(prefix) && e.money.minor === row.minor),
+      const prior = imported.find(
+        (e) =>
+          !used.has(e.id) &&
+          normalized(e.note) === note &&
+          (legacy ? note !== '' && e.id.startsWith(`stm_${accountId}_${row.date}_`) && dayOf(e) === row.date && e.money.minor === row.minor : e.id.startsWith(prefix) && e.money.minor === row.minor),
       );
       if (prior) {
         matched.add(index);
@@ -261,23 +254,18 @@ export function planBankImport(
     for (const { entry, merchant: smsMerchant, reference: smsReference } of sms) {
       if (entry.money.minor !== row.minor || entry.kind !== row.kind || !days.has(dayOf(entry))) continue;
       if (reference && smsReference && reference !== smsReference) continue;
-      const evidence = reference && reference === smsReference
-        ? 'reference'
-        : merchant && merchant === smsMerchant ? 'merchant' : 'weak';
+      const evidence = reference && reference === smsReference ? 'reference' : merchant && merchant === smsMerchant ? 'merchant' : 'weak';
       matches.push({ id: entry.id, evidence });
     }
     return matches;
   });
   const matchedSms = new Set<string>();
-  const smsWithReferenceMatch = new Set(candidates.flatMap((matches) =>
-    matches.filter((match) => match.evidence === 'reference').map((match) => match.id),
-  ));
+  const smsWithReferenceMatch = new Set(candidates.flatMap((matches) => matches.filter((match) => match.evidence === 'reference').map((match) => match.id)));
   for (const evidence of ['reference', 'merchant'] as const) {
     const claims = new Map<string, number>();
     const matching = candidates.map((matches) => {
       if (evidence === 'merchant' && matches.some((m) => m.evidence === 'reference')) return [];
-      return matches.filter((m) => m.evidence === evidence && !matchedSms.has(m.id) &&
-        (evidence === 'reference' || !smsWithReferenceMatch.has(m.id)));
+      return matches.filter((m) => m.evidence === evidence && !matchedSms.has(m.id) && (evidence === 'reference' || !smsWithReferenceMatch.has(m.id)));
     });
     // Include previously imported rows in the claims. An SMS that also fits one of
     // those rows is not a unique match for a new payment.
@@ -290,9 +278,7 @@ export function planBankImport(
       matchedSms.add(matches[0]!.id);
     }
   }
-  const possibleSmsOverlaps = candidates.filter((matches, index) =>
-    !matched.has(index) && matches.some((match) => !matchedSms.has(match.id)),
-  ).length;
+  const possibleSmsOverlaps = candidates.filter((matches, index) => !matched.has(index) && matches.some((match) => !matchedSms.has(match.id))).length;
 
   const perDay = new Map<string, number>();
   const add: Entry[] = [];

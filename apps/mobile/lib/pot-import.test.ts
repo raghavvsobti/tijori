@@ -18,8 +18,12 @@ describe('pot import', () => {
   function ledger(initial: readonly Entry[] = []) {
     const entries = new Map(initial.map((entry) => [entry.id, entry]));
     const store = {
-      deleteEntry: (id: string) => { entries.delete(id); },
-      saveEntry: (entry: Entry) => { entries.set(entry.id, entry); },
+      deleteEntry: (id: string) => {
+        entries.delete(id);
+      },
+      saveEntry: (entry: Entry) => {
+        entries.set(entry.id, entry);
+      },
     };
     function importInto(potId: string) {
       const plan = planImport(rows, [...entries.values()], potId);

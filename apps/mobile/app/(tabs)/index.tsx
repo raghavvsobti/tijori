@@ -14,7 +14,7 @@ import { budgetRows, budgetTotal, todayIso } from '../../lib/plans';
 import { swipeGuard } from '../../lib/swipe';
 import { useUpcoming } from '../../lib/use-upcoming';
 import type { UpcomingTag } from '../../lib/upcoming';
-import type { IconName } from '../../lib/theme';
+import type { IconName, Tone } from '../../lib/theme';
 import { useAppState } from '../../lib/app-state';
 import { useNetWorth } from '../../lib/use-networth';
 import { formatSigned } from '../../lib/format';
@@ -22,6 +22,13 @@ import { CURRENCY_NAME, accountLabel, categoryName, entryMeta, longDate, spentTh
 import { barColor, categoryLook, tone, useTheme } from '../../lib/theme';
 
 const TAG_ICON: Record<UpcomingTag, IconName> = { Bill: 'cash', SIP: 'insights', FD: 'bank', RD: 'bank', Card: 'bank', Insurance: 'insights', EMI: 'cash', Give: 'givetake', Take: 'givetake' };
+
+const QUICK: { icon: IconName; tone: Tone; title: string; meta: string; href: Href; testID?: string; replace?: boolean }[] = [
+  { icon: 'plus', tone: 'blue', title: 'Add expense', meta: 'Log something by hand', href: '/add-log' },
+  { icon: 'cash', tone: 'green', title: 'Cash wallet', meta: 'Withdrawals and cash spends', href: '/cash', testID: 'home.cash' },
+  { icon: 'givetake', tone: 'orange', title: 'Give & Take', meta: 'Money you lent or owe', href: '/give-take', testID: 'home.give-take' },
+  { icon: 'insights', tone: 'purple', title: 'Budgets', meta: 'Monthly limit per category', href: '/budgets', testID: 'home.budgets', replace: true },
+];
 
 export default function Home() {
   const router = useRouter();
@@ -164,8 +171,12 @@ export default function Home() {
       {scene ? <FestiveBanner testID="home.festive" scene={scene} width={cardWidth} active={focused} /> : null}
 
       {pending.length > 0 ? (
-        <Pressable testID="home.pending" onPress={() => router.push('/prompt')} style={{ backgroundColor: p.card, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: warn.tint, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable
+          testID="home.pending"
+          onPress={() => router.push('/prompt')}
+          style={{ backgroundColor: p.card, borderRadius: p.modern ? p.radius : 16, borderWidth: p.modern ? 1 : 0, borderColor: p.line, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+        >
+          <View style={{ width: 32, height: 32, borderRadius: p.modern ? 10 : 8, backgroundColor: p.modern ? p.fill : warn.tint, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="message" color={warn.fg} />
           </View>
           <View style={{ flex: 1 }}>
@@ -292,15 +303,48 @@ export default function Home() {
             />
           ))}
         </Card>
-      ) : null}
+      ) : (
+        <Text testID="home.upcoming.empty" style={{ marginHorizontal: 4, fontSize: 14, color: p.sub }}>
+          Nothing due soon. Bills, card dues, SIPs and EMIs show here.
+        </Text>
+      )}
 
       <SectionHeader title="Quick actions" />
-      <Card>
-        <Row icon="plus" iconTone="blue" title="Add expense" meta="Log something by hand" chevron onPress={() => router.push('/add-log')} />
-        <Row testID="home.cash" icon="cash" iconTone="green" title="Cash wallet" meta="Withdrawals and cash spends" chevron onPress={() => router.push('/cash')} />
-        <Row testID="home.give-take" icon="givetake" iconTone="orange" title="Give & Take" meta="Money you lent or owe" chevron onPress={() => router.push('/give-take')} />
-        <Row testID="home.budgets" icon="insights" iconTone="purple" title="Budgets" meta="Monthly limit per category" chevron onPress={() => router.replace('/budgets')} last />
-      </Card>
+      {p.modern ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {QUICK.map((q) => (
+            <Pressable
+              key={q.title}
+              testID={q.testID}
+              accessibilityRole="button"
+              onPress={() => (q.replace ? router.replace(q.href) : router.push(q.href))}
+              style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, gap: 10, padding: 14, borderRadius: p.radius, backgroundColor: pressed ? p.fill : p.card, borderWidth: 1, borderColor: p.line })}
+            >
+              <Icon name={q.icon} size={22} color={p.text} width={1.9} />
+              <View>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: p.text }}>{q.title}</Text>
+                <Text style={{ fontSize: 12, lineHeight: 16, color: p.sub }}>{q.meta}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <Card>
+          {QUICK.map((q, i) => (
+            <Row
+              key={q.title}
+              {...(q.testID ? { testID: q.testID } : {})}
+              icon={q.icon}
+              iconTone={q.tone}
+              title={q.title}
+              meta={q.meta}
+              chevron
+              onPress={() => (q.replace ? router.replace(q.href) : router.push(q.href))}
+              last={i === QUICK.length - 1}
+            />
+          ))}
+        </Card>
+      )}
     </Screen>
   );
 }

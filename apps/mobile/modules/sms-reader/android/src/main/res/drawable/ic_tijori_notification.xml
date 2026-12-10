@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monochrome status-bar icon: Tijori's safe. Android tints it; a colour icon would show as a blank square. -->
+<!-- Monochrome status-bar icon: Tijori's safe door, as on the app icon. Android tints it; a colour icon would show as a blank square. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-  <!-- body with the dial cut out -->
+  <!-- door with the dial ring and lever slot cut out -->
   <path
       android:fillType="evenOdd"
       android:fillColor="#FFFFFFFF"
-      android:pathData="M6,2.5h12a2.5,2.5 0,0 1,2.5 2.5v12a2.5,2.5 0,0 1,-2.5 2.5H6A2.5,2.5 0,0 1,3.5 17V5A2.5,2.5 0,0 1,6 2.5ZM11.5,7a4,4 0,1 0,0.001 0ZM16.4,8.8h1.4v4.4h-1.4Z" />
-  <!-- dial pointer and handle -->
+      android:pathData="M7,2.5h10a4.5,4.5 0,0 1,4.5 4.5v10a4.5,4.5 0,0 1,-4.5 4.5H7A4.5,4.5 0,0 1,2.5 17V7A4.5,4.5 0,0 1,7 2.5ZM10,7.2a4.8,4.8 0,1 0,0.001 0ZM17.6,10.3a1.5,1.5 0,1 0,0.001 0ZM16.9,13h1.4v4h-1.4Z" />
+  <!-- dial knob and pointer -->
   <path
       android:fillColor="#FFFFFFFF"
-      android:pathData="M10.8,8.4h1.4v3.4h-1.4zM6,19.5h3v2h-3zM15,19.5h3v2h-3z" />
+      android:pathData="M10,9.6a2.4,2.4 0,1 0,0.001 0ZM9.4,7.6h1.2v1.6h-1.2Z" />
 </vector>

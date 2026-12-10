@@ -70,8 +70,8 @@ const CHRISTMAS: Scene = {
   id: 'christmas',
   title: 'Merry Christmas',
   sub: 'Ho ho ho, spend merry, save merrier',
-  ink: '#FFFFFF',
-  sky: ['#0B3D2E', '#14532D'],
+  ink: '#F7F0E0',
+  sky: ['#14532D', '#14532D'],
   shapes: [
     // snowy hills
     { d: 'M0 112Q60 96 120 108T240 104T358 106V132H0Z', fill: '#F4F7FB' },
@@ -125,10 +125,10 @@ const DIWALI: Scene = {
   id: 'diwali',
   title: 'Shubh Deepavali',
   sub: 'Light up the home, and the savings',
-  ink: '#FFFFFF',
-  sky: ['#2A0B3D', '#7A1F5C'],
+  ink: '#F7F0E0',
+  sky: ['#5E1830', '#7A1F3D'],
   shapes: [
-    { d: 'M0 120H358V132H0Z', fill: '#3B0A2A' },
+    { d: 'M0 120H358V132H0Z', fill: '#431024' },
     // Shri Ram with his bow
     { d: 'M46 46L48 38L51 43L54 37L56 43L59 38L60 46Z', fill: gold },
     { d: circle(53, 52, 6.5), fill: gold },
@@ -152,8 +152,8 @@ const DIWALI: Scene = {
       return [
         { d: `M${n(x - r)} ${n(y - r + 1)}L${n(x - r * 0.5)} ${n(y - r - 4)}L${n(x)} ${n(y - r - 1)}L${n(x + r * 0.5)} ${n(y - r - 4)}L${n(x + r)} ${n(y - r + 1)}Z`, fill: '#FFB4A2' },
         { d: circle(x, y, r), fill: '#E85D3A' },
-        { d: circle(x - r * 0.35, y - r * 0.15, 0.9), fill: '#3B0A2A' },
-        { d: circle(x + r * 0.35, y - r * 0.15, 0.9), fill: '#3B0A2A' },
+        { d: circle(x - r * 0.35, y - r * 0.15, 0.9), fill: '#431024' },
+        { d: circle(x + r * 0.35, y - r * 0.15, 0.9), fill: '#431024' },
       ];
     }),
     { d: 'M261 58Q271 55 281 58L286 92L281 118H275L271 98L267 118H261L256 92Z', fill: '#E85D3A' },
@@ -178,7 +178,7 @@ const NEW_YEAR: Scene = {
   title: 'Happy New Year',
   sub: 'A fresh year, a fuller tijori',
   ink: '#FFF6DD',
-  sky: ['#0A0910', '#2A1E55'],
+  sky: ['#121214', '#1C1B17'],
   shapes: [
     { d: 'M0 118L20 104L34 112L52 96L70 108L92 92L112 106L130 100L150 112L174 94L196 108L220 98L240 110L262 90L284 106L306 98L330 108L358 100V132H0Z', fill: '#05040A' },
     ...[
@@ -237,8 +237,8 @@ const EID: Scene = {
   id: 'eid',
   title: 'Eid Mubarak',
   sub: 'Blessings, and a little extra in the tijori',
-  ink: '#FFFFFF',
-  sky: ['#064E3B', '#0F766E'],
+  ink: '#F7F0E0',
+  sky: ['#0C4A3D', '#0F5A4A'],
   shapes: [
     { d: crescent(306, 40, 20, 9, -6, 17), fill: '#E9C46A' },
     // mosque

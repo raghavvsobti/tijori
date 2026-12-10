@@ -69,11 +69,7 @@ export interface ImportPlan {
 const isInterest = (r: StatementRow) => r.credit && /interest|profit/i.test(`${r.details} ${r.description}`);
 
 /** Replaces ledger entries; IDs must be unique across all accounts. */
-export function applyEntryReplacement(
-  store: { deleteEntry: (id: string) => void; saveEntry: (entry: Entry) => void },
-  removeIds: readonly string[],
-  add: readonly Entry[],
-): void {
+export function applyEntryReplacement(store: { deleteEntry: (id: string) => void; saveEntry: (entry: Entry) => void }, removeIds: readonly string[], add: readonly Entry[]): void {
   const ids = new Set([...removeIds, ...add.map((e) => e.id)]);
   for (const id of ids) store.deleteEntry(id);
   for (const e of add) store.saveEntry(e);

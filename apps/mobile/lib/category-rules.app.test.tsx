@@ -38,7 +38,12 @@ describe('keyword rules in the capture path', () => {
     expect(enoc?.suggestedCategoryId).toBe('fuel'); // from history, untouched
 
     h.act((a) => a.confirmCandidate(carrefour!.id, 'groceries', false));
-    expect(h.get().store.entries().find((e) => e.merchant === carrefour!.merchant)?.categoryId).toBe('groceries');
+    expect(
+      h
+        .get()
+        .store.entries()
+        .find((e) => e.merchant === carrefour!.merchant)?.categoryId,
+    ).toBe('groceries');
   });
 });
 

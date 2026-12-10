@@ -439,7 +439,9 @@ export const tone = (p: Palette, t: Tone): { tint: string; fg: string } => {
     const [tint, fg] = TONES[p.dark ? 'dark' : 'light'][t];
     return { tint, fg };
   }
-  const fg = t === 'green' ? p.pos : t === 'gray' ? p.sub2 : p.series[SERIES_SLOT[t]];
+  const raw = t === 'green' ? p.pos : t === 'gray' ? p.sub2 : p.series[SERIES_SLOT[t]];
+  // Brass on cream is too faint for warning text, so light themes take a deeper shade of it.
+  const fg = t === 'orange' && !p.dark ? mix(raw, p.text, 0.35) : raw;
   return { tint: mix(p.card, fg, p.dark ? 0.22 : 0.14), fg };
 };
 

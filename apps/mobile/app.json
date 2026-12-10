@@ -18,10 +18,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#2C4337"
       },
-      "permissions": [
-        "android.permission.READ_SMS",
-        "android.permission.RECEIVE_SMS"
-      ]
+      "permissions": ["android.permission.READ_SMS", "android.permission.RECEIVE_SMS"]
     },
     "web": {
       "bundler": "metro",

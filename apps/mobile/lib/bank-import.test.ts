@@ -55,7 +55,10 @@ describe('bank statement duplicate detection', () => {
     const aws = plan([debit('AWS India', -1000)], [sms('Amazon Web Services')]);
     expect(aws.duplicates).toBe(1);
     expect(imported(aws)).toHaveLength(0);
-    for (const [smsName, statementName] of [['AMAZON', 'AWS India'], ['Marina', 'Dubai Marina Parking']] as const) {
+    for (const [smsName, statementName] of [
+      ['AMAZON', 'AWS India'],
+      ['Marina', 'Dubai Marina Parking'],
+    ] as const) {
       const weak = plan([debit(statementName, -2000)], [sms(smsName)]);
       expect(weak.duplicates).toBe(0);
       expect(imported(weak)).toHaveLength(1);
@@ -74,19 +77,16 @@ describe('bank statement duplicate detection', () => {
 
   it('matches an Axis P2A statement row to an SMS by its UPI reference', () => {
     const st = parseBankStatement({
-      text: [
-        'Currency : INR',
-        'Tran Date,CHQNO,PARTICULARS,DEPOSITS,WITHDRAWALS,BALANCE,SOL',
-        '09-12-2026,,UPI/P2A/612345678901/Utility Service/UPI,,10.00,-10.00,001',
-      ].join('\n'),
+      text: ['Currency : INR', 'Tran Date,CHQNO,PARTICULARS,DEPOSITS,WITHDRAWALS,BALANCE,SOL', '09-12-2026,,UPI/P2A/612345678901/Utility Service/UPI,,10.00,-10.00,001'].join('\n'),
     });
     expect(st.rows).toHaveLength(1);
     const entry: Entry = {
-      ...sms(), accountId: 'axis', money: { minor: -1000, currency: 'INR' }, rawMessageId: 'raw1',
+      ...sms(),
+      accountId: 'axis',
+      money: { minor: -1000, currency: 'INR' },
+      rawMessageId: 'raw1',
     };
-    const p = planBankImport(st, [entry], 'axis', 'INR', [
-      { id: 'raw1', body: 'Debited INR 10. UPI Ref No: 612345678901.', receivedAt: date, sender: 'Bank' },
-    ]);
+    const p = planBankImport(st, [entry], 'axis', 'INR', [{ id: 'raw1', body: 'Debited INR 10. UPI Ref No: 612345678901.', receivedAt: date, sender: 'Bank' }]);
     expect(p.duplicates).toBe(1);
     expect(p.add).toEqual([]);
     expect(p.adjustMinor).toBe(0);
@@ -98,9 +98,7 @@ describe('bank statement duplicate detection', () => {
     const second = debit('Cafe', -2000);
     const firstSms = { ...sms('Cafe'), rawMessageId: 'raw1' };
     const secondSms = { ...sms('Cafe'), id: 'sms2' };
-    const p = plan([first, second], [firstSms, secondSms], [
-      { id: 'raw1', body: 'UPI Ref: 612345678901.', receivedAt: date, sender: 'Bank' },
-    ]);
+    const p = plan([first, second], [firstSms, secondSms], [{ id: 'raw1', body: 'UPI Ref: 612345678901.', receivedAt: date, sender: 'Bank' }]);
     expect(p.duplicates).toBe(2);
     expect(imported(p)).toHaveLength(0);
   });
@@ -124,11 +122,7 @@ describe('bank statement duplicate detection', () => {
   });
 
   it('does not match an SMS without a merchant, or from another currency or kind', () => {
-    for (const entry of [
-      sms(),
-      { ...sms('Parking'), money: { minor: -1000, currency: 'INR' as const } },
-      { ...sms('Parking'), kind: 'transfer' as const },
-    ]) {
+    for (const entry of [sms(), { ...sms('Parking'), money: { minor: -1000, currency: 'INR' as const } }, { ...sms('Parking'), kind: 'transfer' as const }]) {
       const p = plan([debit('Parking', -2000)], [entry]);
       expect(imported(p)).toHaveLength(1);
       expect(p.duplicates).toBe(0);
