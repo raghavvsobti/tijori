@@ -1,3 +1,5 @@
+import { RollingText } from '../../components/fx';
+import { HeroCard, heroInk } from '../../components/hero';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../../components/text';
@@ -16,6 +18,7 @@ import { categoryLook, tone, useTheme } from '../../lib/theme';
 export default function Budgets() {
   const router = useRouter();
   const { p } = useTheme();
+  const ink = heroInk(p);
   const { accounts, categories, store, settings, netWorthByCurrency, version } = useAppState();
   void version;
   const currencies = [...new Set(accounts.map((a) => a.currency))];
@@ -48,33 +51,30 @@ export default function Budgets() {
         </Card>
       ) : (
         <>
-          <Card style={{ padding: 16, gap: 6 }}>
+          <HeroCard style={{ padding: 18, gap: 6 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: ink.sub }}>
                 {monthName(now)} · {cur}
               </Text>
-              <Text style={{ fontSize: 13, color: p.sub }}>
+              <Text style={{ fontSize: 13, color: ink.sub }}>
                 {left} day{left === 1 ? '' : 's'} left
               </Text>
             </View>
-            <Text
+            <RollingText
               testID="budgets.left"
-              numberOfLines={1}
-              adjustsFontSizeToFit
+              text={fmt(Math.abs(total.limit - total.spent))}
               style={{
                 fontSize: 30,
                 fontWeight: '700',
                 letterSpacing: -0.5,
-                color: total.spent > total.limit ? p.neg : p.text,
+                color: total.spent > total.limit ? ink.neg : ink.text,
               }}
-            >
-              {fmt(Math.abs(total.limit - total.spent))}
-            </Text>
-            <Text style={{ fontSize: 15, color: p.sub, marginTop: -4 }}>{total.spent > total.limit ? 'over budget' : `left of ${fmt(total.limit)}`}</Text>
-            <Bar pct={total.pct} color={total.pct >= 100 ? p.neg : total.pct >= 80 ? tone(p, 'orange').fg : p.on} />
+            />
+            <Text style={{ fontSize: 15, color: ink.sub, marginTop: -4 }}>{total.spent > total.limit ? 'over budget' : `left of ${fmt(total.limit)}`}</Text>
+            <Bar pct={total.pct} track={p.modern ? ink.track : undefined} color={ink.bar || (total.pct >= 100 ? p.neg : total.pct >= 80 ? tone(p, 'orange').fg : p.on)} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
-              <Text style={{ fontSize: 13, color: p.sub }}>Total spent</Text>
-              <Text testID="budgets.spent" style={{ fontSize: 13, fontWeight: '600', color: p.text }}>
+              <Text style={{ fontSize: 13, color: ink.sub }}>Total spent</Text>
+              <Text testID="budgets.spent" style={{ fontSize: 13, fontWeight: '600', color: ink.text }}>
                 {fmt(total.spent)}
               </Text>
             </View>
@@ -84,12 +84,12 @@ export default function Budgets() {
                 justifyContent: 'space-between',
               }}
             >
-              <Text style={{ fontSize: 13, color: p.sub }}>Balance now</Text>
-              <Text testID="budgets.balance" style={{ fontSize: 13, fontWeight: '600', color: p.text }}>
+              <Text style={{ fontSize: 13, color: ink.sub }}>Balance now</Text>
+              <Text testID="budgets.balance" style={{ fontSize: 13, fontWeight: '600', color: ink.text }}>
                 {fmt(netWorthByCurrency[cur] ?? 0)}
               </Text>
             </View>
-          </Card>
+          </HeroCard>
 
           <Segmented<'list' | 'chart'>
             options={[

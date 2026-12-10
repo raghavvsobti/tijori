@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { mix, useTheme } from '../lib/theme';
+import { HAS_FX, HeroFace } from './fx';
 import { HeroGlow } from './glow';
+import { Card } from './ui';
 import { PressScale } from './motion';
 
 /** The big card on Home. Basic: a plain card. The themed designs: a solid plate with a vault seam that springs under the finger. */
@@ -17,9 +19,32 @@ export function HeroSurface({ width, children, style, testID, onPress, active = 
   }
   return (
     <PressScale testID={testID} onPress={onPress} scaleTo={0.98} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[{ width, borderRadius: 24 }, style]}>
-      <HeroGlow width={width} height={height} colors={p.hero} radius={24} ink={p.onHero} active={active} />
+      {HAS_FX ? (
+        <HeroFace width={width} height={height} color={p.hero[0]} radius={24} ink={p.onHero} accent={p.accent} active={active} />
+      ) : (
+        <HeroGlow width={width} height={height} colors={p.hero} radius={24} ink={p.onHero} active={active} />
+      )}
       {children}
     </PressScale>
+  );
+}
+
+/** A summary card that wears the hero face: the top card on Budgets, Cash flow, Invest and Net worth. Basic keeps a plain card. */
+export function HeroCard({ children, style, testID, active = true }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; active?: boolean }) {
+  const { p } = useTheme();
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  if (!p.modern) {
+    return (
+      <Card {...(testID ? { testID } : {})} style={style}>
+        {children}
+      </Card>
+    );
+  }
+  return (
+    <View testID={testID} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={[{ borderRadius: 24 }, style]}>
+      {HAS_FX ? <HeroFace width={box.w} height={box.h} color={p.hero[0]} radius={24} ink={p.onHero} accent={p.accent} active={active} /> : <HeroGlow width={box.w} height={box.h} colors={p.hero} radius={24} ink={p.onHero} />}
+      {children}
+    </View>
   );
 }
 

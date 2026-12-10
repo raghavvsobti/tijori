@@ -10,10 +10,12 @@ import { GOALS_KEY, accountBalances, goalView, linkedMinor, planLine, type Goal 
 import { DEPOSITS_KEY, type Deposit } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
+import { GlowRing, HAS_FX } from '../components/fx';
 import { tone, useTheme } from '../lib/theme';
 
 function Ring({ pct, color, size = 56 }: { pct: number; color: string; size?: number }) {
   const { p } = useTheme();
+  if (p.modern && HAS_FX) return <GlowRing pct={pct} color={color} track={p.track} size={size} label={`${pct}%`} labelColor={p.text} />;
   const stroke = 6;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;

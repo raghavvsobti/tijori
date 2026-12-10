@@ -4,6 +4,7 @@ import { Text, TextInput } from './text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS, tone, useTheme, type IconName, type Tone } from '../lib/theme';
+import { EmptyArt, GlowBar, HAS_FX } from './fx';
 import { Enter, Fill, PressScale, SegmentThumb } from './motion';
 
 /** Building blocks that reproduce the approved design: grouped 16pt-radius cards on a gray
@@ -479,6 +480,7 @@ export function Empty({ title, body, testID }: { title: string; body?: string; t
   const { p } = useTheme();
   return (
     <View testID={testID} style={{ alignItems: 'center', paddingVertical: 48, gap: 6 }}>
+      {p.modern && HAS_FX ? <EmptyArt color={p.sub} accent={p.accent} /> : null}
       <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>
       {body ? <Text style={{ fontSize: 15, color: p.sub, textAlign: 'center', maxWidth: 280 }}>{body}</Text> : null}
     </View>
@@ -488,6 +490,7 @@ export function Empty({ title, body, testID }: { title: string; body?: string; t
 /** Thin progress bar, capped at 100%. */
 export function Bar({ pct, color, track }: { pct: number; color: string; track?: string | undefined }) {
   const { p } = useTheme();
+  if (p.modern && HAS_FX) return <GlowBar pct={Math.max(2, pct)} color={color} track={track ?? p.track} />;
   if (p.modern) {
     return (
       <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(pct, 100) }} style={{ height: 8, borderRadius: 4, backgroundColor: track ?? p.track, overflow: 'hidden' }}>

@@ -1,3 +1,4 @@
+import { RollingText } from '../../components/fx';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/text';
@@ -107,9 +108,7 @@ export default function Flow() {
           {kind === 'expense' ? 'Spent' : 'Earned'}
           {categoryId ? ` · ${name(categoryId)}` : ''} · {anchorLabel(range, anchor)}
         </Text>
-        <Text testID="flow.total" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 32, fontWeight: '700', letterSpacing: -0.5, color: p.text }}>
-          {fmt(total)}
-        </Text>
+        <RollingText testID="flow.total" text={fmt(total)} style={{ fontSize: 32, fontWeight: '700', letterSpacing: -0.5, color: p.text }} />
         <Text style={{ fontSize: 13, color: p.sub }}>
           {list.length} {list.length === 1 ? 'entry' : 'entries'}
           {avg ? ` · ${avg}` : ''}

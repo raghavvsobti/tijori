@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/text';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { HeroSurface, heroInk } from '../../components/hero';
-import { CountUp } from '../../components/motion';
+import { RollingText } from '../../components/fx';
 import { Bars, Donut, LegendRow } from '../../components/charts';
 import { FestiveBanner } from '../../components/festive';
 import { sceneFor } from '../../lib/festive-art';
@@ -140,11 +140,9 @@ export default function Home() {
                     </Text>
                     <Text style={{ fontSize: 13, fontWeight: '700', color: ink.sub2 }}>{code}</Text>
                   </View>
-                  <CountUp
+                  <RollingText
                     testID={`home.${view}.${code}.value`}
-                    value={view === 'balance' ? (netWorthByCurrency[code] ?? 0) : (byCurrency[code]?.total ?? 0)}
-                    format={(n) => formatMoney(money(n, code))}
-                    animate={p.modern}
+                    text={formatMoney(money(view === 'balance' ? (netWorthByCurrency[code] ?? 0) : (byCurrency[code]?.total ?? 0), code))}
                     style={{ fontSize: p.modern ? 38 : 36, fontWeight: p.modern ? '800' : '700', letterSpacing: -0.6, color: ink.text, fontVariant: ['tabular-nums'] }}
                   />
                   <Text numberOfLines={1} style={{ fontSize: 13, color: ink.sub }}>

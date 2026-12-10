@@ -11,6 +11,7 @@ import { todayIso } from '../../lib/plans';
 import { COUNT_OFF_KEY, isMetal } from '../../lib/assets';
 import { usePersisted } from '../../lib/persisted';
 import { useNetWorth } from '../../lib/use-networth';
+import { RollingText } from '../../components/fx';
 import { tone, useTheme, type IconName, type Tone } from '../../lib/theme';
 
 type Kind = 'deposits' | 'sips' | 'stocks' | 'property' | 'metals' | 'other';
@@ -159,18 +160,15 @@ export default function Invest() {
       >
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Invested · {c}</Text>
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
+          <RollingText
+            text={fmt(total)}
             style={{
               fontSize: 28,
               fontWeight: '700',
               letterSpacing: -0.4,
               color: p.text,
             }}
-          >
-            {fmt(total)}
-          </Text>
+          />
           {total > 0 ? (
             <Text
               style={{

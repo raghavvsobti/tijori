@@ -11,6 +11,8 @@ import { balanceAsOf } from '../../lib/clock';
 import { usePersisted } from '../../lib/persisted';
 import { todayIso } from '../../lib/plans';
 import { CURRENCY_NAME } from '../../lib/present';
+import { RollingText } from '../../components/fx';
+import { HeroCard, heroInk } from '../../components/hero';
 import { tone, useTheme } from '../../lib/theme';
 import { useNetWorth } from '../../lib/use-networth';
 import { DEFAULT_FX, FX_KEY, combine, rateFor, type FxConfig } from '../../lib/fx';
@@ -50,6 +52,7 @@ export function NetWorthSnapshot() {
 export default function NetWorth() {
   const router = useRouter();
   const { p } = useTheme();
+  const ink = heroInk(p);
   const { width } = useWindowDimensions();
   const { accounts, store, settings } = useAppState();
   const { currencies, byCurrency } = useNetWorth();
@@ -80,29 +83,27 @@ export default function NetWorth() {
   return (
     <Screen title="Net worth" actions={<CircleButton testID="wealth.add" icon="plus" label="Add investment" onPress={() => router.replace('/invest')} />}>
       {currencies.length > 1 ? (
-        <Card testID="wealth.combined" style={{ padding: 16, gap: 4 }}>
+        <HeroCard testID="wealth.combined" style={{ padding: 18, gap: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Total net worth · all currencies</Text>
-            <Text style={{ fontSize: 15, color: p.link }} onPress={() => router.push('/fx')}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: ink.sub }}>Total net worth · all currencies</Text>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: ink.text }} onPress={() => router.push('/fx')}>
               Rates
             </Text>
           </View>
-          <Text testID="wealth.combined.value" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 34, fontWeight: '700', letterSpacing: -0.6, color: p.text, fontVariant: ['tabular-nums'] }}>
-            {formatMoney(money(combined.minor, fx.base))}
-          </Text>
+          <RollingText testID="wealth.combined.value" text={formatMoney(money(combined.minor, fx.base))} style={{ fontSize: 34, fontWeight: '700', letterSpacing: -0.6, color: ink.text, fontVariant: ['tabular-nums'] }} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
             {currencies
               .filter((x) => x !== fx.base)
               .map((x) => {
                 const r = rateFor(fx, live, x);
                 return r ? (
-                  <Text key={x} testID={`wealth.combined.${x}`} style={{ fontSize: 20, fontWeight: '600', color: p.text, fontVariant: ['tabular-nums'] }}>
+                  <Text key={x} testID={`wealth.combined.${x}`} style={{ fontSize: 20, fontWeight: '600', color: ink.text, fontVariant: ['tabular-nums'] }}>
                     {formatMoney(money(Math.round(combined.minor / r.rate), x))}
                   </Text>
                 ) : null;
               })}
           </View>
-          <Text style={{ fontSize: 13, color: p.sub }}>
+          <Text style={{ fontSize: 13, color: ink.sub }}>
             {currencies
               .filter((x) => x !== fx.base)
               .map((x) => {
@@ -111,16 +112,15 @@ export default function NetWorth() {
               })
               .join(' · ')}
           </Text>
-        </Card>
+        </HeroCard>
       ) : null}
       {currencies.length > 1 ? <Segmented<CurrencyCode> options={currencies.map((x) => ({ key: x, label: x }))} value={c} onChange={setCur} /> : null}
 
       <Card style={{ padding: 16, gap: 4 }}>
         <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>{CURRENCY_NAME[c] ?? c} · Net worth</Text>
-        <Text
+        <RollingText
           testID="wealth.total"
-          numberOfLines={1}
-          adjustsFontSizeToFit
+          text={fmt(b?.total ?? 0)}
           style={{
             fontSize: 34,
             fontWeight: '700',
@@ -128,9 +128,7 @@ export default function NetWorth() {
             color: p.text,
             fontVariant: ['tabular-nums'],
           }}
-        >
-          {fmt(b?.total ?? 0)}
-        </Text>
+        />
         {change !== null ? (
           <Text
             style={{
