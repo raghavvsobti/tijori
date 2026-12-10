@@ -19,7 +19,8 @@ class BackgroundSmsReceiver : BroadcastReceiver() {
     }
     for (m in joinParts(parts)) {
       if (Notifier.isWatched(context, m.sender) && Notifier.looksLikePayment(m.body)) {
-        Notifier.show(context, "New transaction", Notifier.preview(m.body))
+        val sound = Notifier.soundFor(m.body)
+        Notifier.show(context, Notifier.titleFor(sound, "New transaction"), Notifier.preview(m.body), sound = sound)
       }
     }
   }

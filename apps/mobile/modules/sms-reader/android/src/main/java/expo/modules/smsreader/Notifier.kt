@@ -20,6 +20,9 @@ import androidx.core.content.ContextCompat
  */
 object Notifier {
   private const val CHANNEL = "transactions"
+  /** Money coming in gets its own channels, because on Android a sound belongs to the channel, not the alert. */
+  private const val CHANNEL_CREDIT = "credits"
+  private const val CHANNEL_CASH = "cashDeposits"
   private const val PREFS = "tijori_watch"
 
   fun canNotify(context: Context): Boolean =
@@ -49,19 +52,73 @@ object Notifier {
     context.getSharedPreferences(LOG, Context.MODE_PRIVATE).edit().remove("list").apply()
   }
 
-  fun show(context: Context, title: String, text: String, link: String = "tijori://prompt") {
+  /** The channel to post on. Money received rings like a cash register and a cash deposit sounds like a note counter, unless the person turned that off. */
+  private fun channelFor(context: Context, manager: NotificationManager, sound: String?): String {
+    val on = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("creditSound", true)
+    val want = if (!on) CHANNEL else when (sound) {
+      "credit" -> CHANNEL_CREDIT
+      "cash" -> CHANNEL_CASH
+      else -> CHANNEL
+    }
+    if (Build.VERSION.SDK_INT < 26) return want
+    if (manager.getNotificationChannel(CHANNEL) == null) {
+      manager.createNotificationChannel(NotificationChannel(CHANNEL, "Detected transactions", NotificationManager.IMPORTANCE_HIGH))
+    }
+    if (want != CHANNEL && manager.getNotificationChannel(want) == null) {
+      val ch = NotificationChannel(want, if (want == CHANNEL_CASH) "Cash deposited" else "Money received", NotificationManager.IMPORTANCE_HIGH)
+      val attrs = android.media.AudioAttributes.Builder()
+        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+      ch.setSound(soundUri(context, want), attrs)
+      ch.enableVibration(true)
+      manager.createNotificationChannel(ch)
+    }
+    return want
+  }
+
+  private fun soundUri(context: Context, channel: String): Uri =
+    Uri.parse("android.resource://${context.packageName}/${if (channel == CHANNEL_CASH) R.raw.tijori_cash_count else R.raw.tijori_kaching}")
+
+  fun setCreditSound(context: Context, on: Boolean) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("creditSound", on).apply()
+  }
+
+  private val CREDIT = Regex("(?i)\\b(credited|received|deposited|deposit|refund(ed)?|cashback|salary)\\b")
+  private val DEBIT = Regex("(?i)\\b(debited|spent|purchase|withdrawn|withdrawal)\\b")
+  private val CASH_IN = Regex("(?i)(\\bcash\\s+dep|\\bcash\\s+credit|\\bcdm\\b|deposited\\s+(in|by)\\s+cash|\\bby\\s+cash\\b)")
+
+  /**
+   * Cheap guess, for alerts raised while the app is closed: "cash" for a cash deposit, "credit" for other money coming in, null otherwise.
+   * Same rules as alertSound in the app's lib/alerts.ts.
+   */
+  fun soundFor(body: String): String? = when {
+    DEBIT.containsMatchIn(body) -> null
+    CASH_IN.containsMatchIn(body) -> "cash"
+    CREDIT.containsMatchIn(body) -> "credit"
+    else -> null
+  }
+
+  fun titleFor(sound: String?, fallback: String): String = when (sound) {
+    "cash" -> "Cash deposited"
+    "credit" -> "Money received"
+    else -> fallback
+  }
+
+  fun show(context: Context, title: String, text: String, link: String = "tijori://prompt", sound: String? = null) {
     if (!canNotify(context)) return
     val id = "n${System.currentTimeMillis()}${(100..999).random()}"
     record(context, id, title, text, link)
     // Every tap goes through tijori://notif-open, which marks this alert opened and then goes on to its own screen.
     val via = "tijori://notif-open?id=$id&to=${Uri.encode(link)}"
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL) == null) {
-      manager.createNotificationChannel(NotificationChannel(CHANNEL, "Detected transactions", NotificationManager.IMPORTANCE_HIGH))
-    }
+    val channel = channelFor(context, manager, sound)
     val open = Intent(Intent.ACTION_VIEW, Uri.parse(via)).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val tap = PendingIntent.getActivity(context, id.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    val n = NotificationCompat.Builder(context, CHANNEL)
+    val b = NotificationCompat.Builder(context, channel)
+    // Before Android 8 there are no channels: the sound rides on the alert itself.
+    if (channel != CHANNEL && Build.VERSION.SDK_INT < 26) b.setSound(soundUri(context, channel))
+    val n = b
       .setSmallIcon(R.drawable.ic_tijori_notification)
       .setColor(0xFF2C4337.toInt())
       .setContentTitle(title)

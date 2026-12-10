@@ -3,11 +3,11 @@ import { AppState, Platform } from 'react-native';
 import type { Settings } from '@tijori/capture';
 import type { InjectResult } from './app-state';
 import { useAppState } from './app-state';
-import { alertFor, watchedSenders } from './alerts';
+import { alertFor, alertSound, watchedSenders } from './alerts';
 import { nowLocal } from './clock';
 import { NOTIFY_SETTINGS_KEY, msToQuietChange, shouldAlert, withDefaults, type NotifySettings } from './notify-settings';
 import { readJson, usePersisted } from './persisted';
-import { canNotify, notify, requestNotifyPermission, setWatch } from '../modules/sms-reader';
+import { canNotify, notify, requestNotifyPermission, setCreditSound, setWatch } from '../modules/sms-reader';
 
 // Set by NativeAlertWatch, so alertIfAway can read the user's alert choices without a hook.
 let alertSettings: Settings | null = null;
@@ -16,13 +16,13 @@ const notifyChoices = (): NotifySettings => withDefaults(alertSettings ? readJso
 /** Alerts for every detected transaction the running app captures, foreground or background.
  *  (With the app closed, the native receivers alert on their own.) Respects the Notifications
  *  screen: nothing when that kind is off, and nothing in quiet hours (the payment still waits in Review). */
-export function alertIfAway(result: InjectResult): void {
+export function alertIfAway(result: InjectResult, body = ''): void {
   if (Platform.OS !== 'android') return;
   const choices = notifyChoices();
   if (result.notice) return shouldAlert('fdSip', choices, nowLocal()) ? notify(result.notice.title, result.notice.text) : undefined;
   if (!result.candidate || !shouldAlert('detected', choices, nowLocal())) return;
   const { title, text } = alertFor(result.candidate);
-  notify(title, text);
+  notify(title, text, choices.creditSound ? alertSound(result.candidate, body) : null);
 }
 
 /** Keeps the native side told which senders are the user's and whether tracking is on, so the
@@ -58,5 +58,8 @@ export function NativeAlertWatch() {
     // The native flag only gates background alerts; messages are still queued and read either way.
     if (Platform.OS === 'android') setWatch(key ? key.split('|') : [], trackingOn && alertsNow);
   }, [key, trackingOn, alertsNow]);
+  useEffect(() => {
+    if (Platform.OS === 'android') setCreditSound(choices.creditSound);
+  }, [choices.creditSound]);
   return null;
 }

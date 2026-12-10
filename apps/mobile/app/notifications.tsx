@@ -23,7 +23,19 @@ export default function Notifications() {
     <SheetScreen testID="notifications.screen" title="Notifications" left={<NavLink testID="notifications.back" label="Settings" onPress={close} />}>
       <GroupLabel>Money moving</GroupLabel>
       <Card>
-        <SettingRow testID="notifications.detected" icon="sms" iconTone="green" label="Detected transactions" hint="Instantly" switchValue={s.detected} onSwitch={(v) => set({ detected: v })} last />
+        <SettingRow testID="notifications.detected" icon="sms" iconTone="green" label="Detected transactions" hint="Instantly" switchValue={s.detected} onSwitch={(v) => set({ detected: v })} last={!s.detected} />
+        {s.detected ? (
+          <SettingRow
+            testID="notifications.creditSound"
+            icon="music"
+            iconTone="green"
+            label="Sounds for money coming in"
+            hint="Ka-ching for a credit, an ATM counting notes for a cash deposit"
+            switchValue={s.creditSound}
+            onSwitch={(v) => set({ creditSound: v })}
+            last
+          />
+        ) : null}
       </Card>
 
       <GroupLabel>Plans</GroupLabel>

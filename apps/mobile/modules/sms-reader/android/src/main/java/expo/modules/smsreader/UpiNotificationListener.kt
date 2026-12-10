@@ -32,7 +32,8 @@ class UpiNotificationListener : NotificationListenerService() {
       val body = n["body"] as String
       // UPI apps are the user's own, so alert without waiting for a linked account.
       if (Notifier.isTracking(applicationContext) && Notifier.looksLikePayment(body)) {
-        Notifier.show(applicationContext, "New UPI payment", Notifier.preview(body))
+        val sound = Notifier.soundFor(body)
+        Notifier.show(applicationContext, Notifier.titleFor(sound, "New UPI payment"), Notifier.preview(body), sound = sound)
       }
     }
   }

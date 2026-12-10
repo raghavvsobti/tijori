@@ -69,7 +69,9 @@ class SmsReaderModule : Module() {
 
     Function("cancelReminder") { id: String -> ReminderReceiver.cancel(reactContext(), id) }
 
-    Function("notify") { title: String, text: String -> Notifier.show(reactContext(), title, text) }
+    Function("notify") { title: String, text: String, sound: String? -> Notifier.show(reactContext(), title, text, sound = sound) }
+
+    Function("setCreditSound") { on: Boolean -> Notifier.setCreditSound(reactContext(), on) }
 
     // Which senders are the user's banks and UPI apps, and whether tracking is on: what the
     // background receivers check before alerting while the app is closed.

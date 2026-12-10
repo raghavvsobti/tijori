@@ -23,7 +23,8 @@ interface SmsReaderNativeModule {
   recentNotifications(): string;
   clearNotifications(): void;
   requestNotifyPermission(): Promise<{ status: string; granted: boolean }>;
-  notify(title: string, text: string): void;
+  notify(title: string, text: string, sound?: string | null): void;
+  setCreditSound(on: boolean): void;
   scheduleReminder(id: string, atMillis: number, title: string, text: string, link: string | null): void;
   cancelReminder(id: string): void;
   setWatch(senders: string[], tracking: boolean): void;
@@ -136,8 +137,14 @@ export async function requestNotifyPermission(): Promise<boolean> {
 }
 
 /** Posts a transaction alert; tapping it opens the categorize sheet. */
-export function notify(title: string, text: string): void {
-  native?.notify(title, text);
+/** With a sound, the alert goes out on its own channel: 'credit' rings like a cash register, 'cash' sounds like an ATM counting notes. */
+export function notify(title: string, text: string, sound: 'credit' | 'cash' | null = null): void {
+  native?.notify(title, text, sound);
+}
+
+/** Turns the sounds for money received and cash deposits on or off. Alerts still come either way. */
+export function setCreditSound(on: boolean): void {
+  native?.setCreditSound(on);
 }
 
 /** Tells the background receivers which senders are the user's and whether tracking is on. */

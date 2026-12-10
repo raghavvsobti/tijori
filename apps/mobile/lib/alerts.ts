@@ -10,5 +10,14 @@ export function alertFor(c: Pick<Candidate, 'money' | 'merchant'>): { title: str
   return { title, text: 'Tap to pick a category' };
 }
 
+const CASH_IN = /\bcash\s+dep|\bcash\s+credit|\bcdm\b|deposited\s+(in|by)\s+cash|\bby\s+cash\b/i;
+
+/** The sound an alert plays: an ATM counting notes for a cash deposit, a cash register for other money coming in, none for spending.
+ *  Notifier.soundFor in the Android module guesses the same from the message alone, for when the app is closed. */
+export function alertSound(c: Pick<Candidate, 'money' | 'merchant'>, body = ''): 'credit' | 'cash' | null {
+  if (c.money.minor <= 0) return null;
+  return CASH_IN.test(body) || CASH_IN.test(c.merchant ?? '') ? 'cash' : 'credit';
+}
+
 /** Every sender ID the background receivers should alert for: all of the user's accounts. */
 export const watchedSenders = (accounts: readonly { smsSenders: string[] }[]): string[] => [...new Set(accounts.flatMap((a) => a.smsSenders))];

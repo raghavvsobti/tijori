@@ -39,7 +39,7 @@ export function NativeSmsInbox() {
 
     const onMessage = (m: SmsMessage) => injectSms(m.sender, m.body, m.receivedAt);
     const onLive = (m: SmsMessage) => {
-      alertIfAway(onMessage(m));
+      alertIfAway(onMessage(m), m.body);
       noteLiveMessage(settings, m, trackingRef.current);
     };
 

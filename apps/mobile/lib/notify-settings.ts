@@ -5,6 +5,8 @@ export type AlertKind = 'detected' | 'budget' | 'bills' | 'fdSip' | 'daily' | 'w
 
 export interface NotifySettings {
   detected: boolean;
+  /** Money received rings like a cash register, a cash deposit sounds like an ATM counting notes. */
+  creditSound: boolean;
   budget: boolean;
   bills: boolean;
   /** How many days before a bill or premium is due. */
@@ -24,6 +26,7 @@ export interface NotifySettings {
 
 export const DEFAULT_NOTIFY: NotifySettings = {
   detected: true,
+  creditSound: true,
   budget: true,
   bills: true,
   billsDaysBefore: 3,

@@ -28,7 +28,7 @@ export function NativeUpiInbox() {
         const target = firstUpiTarget(accountsRef.current);
         if (target) linkUpi(accountsRef.current, target.id).forEach(saveAccount);
       }
-      for (const n of items) alertIfAway(injectSms(n.sender, n.body, n.receivedAt));
+      for (const n of items) alertIfAway(injectSms(n.sender, n.body, n.receivedAt), n.body);
     };
     drain();
     const nudge = addUpiNudgeListener(drain);
