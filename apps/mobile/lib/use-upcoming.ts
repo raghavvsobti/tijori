@@ -7,7 +7,7 @@ import { balanceAsOf } from './clock';
 import { INSURANCE_KEY, upcomingPremiums, type Policy } from './insurance';
 import { DEPOSITS_KEY, SIPS_KEY, type Deposit, type Sip } from './investments';
 import { LOANS_KEY, type Loan } from './loans';
-import { usePersisted } from './persisted';
+import { PEOPLE_KEY, usePersisted, type Person } from './persisted';
 import { todayIso } from './plans';
 import { premiumRows, upcomingRows, type UpcomingRow } from './upcoming';
 
@@ -20,11 +20,12 @@ export function useUpcoming(days: number): UpcomingRow[] {
   const [sips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
   const [policies] = usePersisted<Policy[]>(settings, INSURANCE_KEY, []);
   const [loans] = usePersisted<Loan[]>(settings, LOANS_KEY, []);
+  const [people] = usePersisted<Person[]>(settings, PEOPLE_KEY, []);
   const today = todayIso();
   return useMemo(() => {
     void version;
     const entries = store.entries();
     const cards = accounts.filter(isCard).map((account) => ({ account, outstandingMinor: outstandingOf(balanceOf(account.id, account.currency, entries, balanceAsOf()).minor) }));
-    return upcomingRows({ bills, cards, cardSettings, deposits, sips, loans, extra: premiumRows(upcomingPremiums(policies, today, days)) }, today, days);
-  }, [version, store, accounts, bills, cardSettings, deposits, sips, policies, loans, today, days]);
+    return upcomingRows({ bills, cards, cardSettings, deposits, sips, loans, people, extra: premiumRows(upcomingPremiums(policies, today, days)) }, today, days);
+  }, [version, store, accounts, bills, cardSettings, deposits, sips, policies, loans, people, today, days]);
 }

@@ -1,11 +1,12 @@
-import { addDays, addMonths, daysBetween, type Account, type CurrencyCode, type IsoDate } from '@tijori/core';
+import { addDays, addMonths, daysBetween, outstanding, type Account, type CurrencyCode, type IsoDate } from '@tijori/core';
 import { REPEAT_LABEL, billAmount, dueDatesBetween, paymentFor, prevDueDate, type Bill } from './bills';
 import { cardDueDate, cardName, isCard, type CardSettings } from './cards';
 import type { UpcomingPremium } from './insurance';
 import { endsOn, loanRows, type Loan } from './loans';
+import type { Person } from './persisted';
 import { depositMaturity, depositProgress, nextSipDate, type Deposit, type Sip } from './investments';
 
-export type UpcomingTag = 'Bill' | 'SIP' | 'FD' | 'RD' | 'Card' | 'Insurance' | 'EMI';
+export type UpcomingTag = 'Bill' | 'SIP' | 'FD' | 'RD' | 'Card' | 'Insurance' | 'EMI' | 'Give' | 'Take';
 
 export interface UpcomingRow {
   id: string;
@@ -31,6 +32,8 @@ export interface UpcomingSources {
   deposits?: readonly Deposit[];
   sips?: readonly Sip[];
   loans?: readonly Loan[];
+  /** Give & Take people with a due date. */
+  people?: readonly Person[];
   /** Rows built elsewhere, such as insurance premiums. */
   extra?: readonly UpcomingRow[];
 }
@@ -48,6 +51,23 @@ export function upcomingRows(src: UpcomingSources, today: IsoDate, days = 30): U
       if (paymentFor(b, due)) continue;
       rows.push({ ...base, id: `bill-${b.id}-${due}`, on: due, meta: `${REPEAT_LABEL[b.repeat]}${b.varies ? ' · Amount varies' : ''}` });
     }
+  }
+  for (const x of src.people ?? []) {
+    const left = outstanding(x);
+    if (!x.dueOn || left.minor <= 0 || x.dueOn > end) continue;
+    const late = x.dueOn < today;
+    rows.push({
+      id: `person-${x.id}-${x.dueOn}`,
+      on: x.dueOn,
+      name: x.direction === 'give' ? `${x.name} pays you back` : `Pay ${x.name} back`,
+      tag: x.direction === 'give' ? 'Give' : 'Take',
+      meta: late ? 'Overdue · Give & Take' : 'Give & Take',
+      amountMinor: left.minor,
+      currency: left.currency,
+      direction: x.direction === 'give' ? 'in' : 'out',
+      href: '/give-take',
+      ...(late ? { overdue: true } : {}),
+    });
   }
   for (const { account, outstandingMinor } of src.cards ?? []) {
     if (!isCard(account)) continue;

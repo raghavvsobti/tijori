@@ -10,12 +10,12 @@ import { balanceAsOf } from '../lib/clock';
 import { LOANS_KEY, type Loan } from '../lib/loans';
 import { INSURANCE_KEY, upcomingPremiums, type Policy } from '../lib/insurance';
 import { DEPOSITS_KEY, SIPS_KEY, type Deposit, type Sip } from '../lib/investments';
-import { usePersisted } from '../lib/persisted';
+import { PEOPLE_KEY, usePersisted, type Person } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { allHorizon, groupUpcoming, paginate, premiumRows, upcomingRows, upcomingTotals, type UpcomingTag } from '../lib/upcoming';
 import { tone, useTheme, type Tone } from '../lib/theme';
 
-const TAG_TONE: Record<UpcomingTag, Tone> = { Bill: 'orange', SIP: 'purple', FD: 'blue', RD: 'teal', Card: 'red', Insurance: 'green', EMI: 'red' };
+const TAG_TONE: Record<UpcomingTag, Tone> = { Bill: 'orange', SIP: 'purple', FD: 'blue', RD: 'teal', Card: 'red', Insurance: 'green', EMI: 'red', Give: 'green', Take: 'orange' };
 
 /** The next 30 days, or everything ahead, a page at a time: bills, card dues, SIP instalments, deposits maturing and insurance premiums. */
 export default function Upcoming() {
@@ -28,6 +28,7 @@ export default function Upcoming() {
   const [sips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
   const [policies] = usePersisted<Policy[]>(settings, INSURANCE_KEY, []);
   const [loans] = usePersisted<Loan[]>(settings, LOANS_KEY, []);
+  const [people] = usePersisted<Person[]>(settings, PEOPLE_KEY, []);
   const today = todayIso();
   const params = useLocalSearchParams<{ all?: string }>();
   const [all, setAll] = useState(params.all === '1');
@@ -39,8 +40,8 @@ export default function Upcoming() {
     const entries = store.entries();
     const cards = accounts.filter(isCard).map((account) => ({ account, outstandingMinor: outstandingOf(balanceOf(account.id, account.currency, entries, balanceAsOf()).minor) }));
     const days = all ? allHorizon({ deposits, loans }, today) : 30;
-    return upcomingRows({ bills, cards, cardSettings, deposits, sips, loans, extra: premiumRows(upcomingPremiums(policies, today, days)) }, today, days);
-  }, [version, store, accounts, bills, cardSettings, deposits, sips, policies, loans, today, all]);
+    return upcomingRows({ bills, cards, cardSettings, deposits, sips, loans, people, extra: premiumRows(upcomingPremiums(policies, today, days)) }, today, days);
+  }, [version, store, accounts, bills, cardSettings, deposits, sips, policies, loans, people, today, all]);
   const pg = paginate(rows, all ? page : 0, all ? undefined : Infinity);
   const days = groupUpcoming(pg.items, today);
   const totals = upcomingTotals(rows);

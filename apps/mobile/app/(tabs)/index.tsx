@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { HeroSurface, heroInk } from '../../components/hero';
 import { CountUp } from '../../components/motion';
 import { Bars, Donut } from '../../components/charts';
@@ -9,16 +9,19 @@ import { sceneFor } from '../../lib/festive-art';
 import { monthByCategory, weekSpend } from '../../lib/home-charts';
 import { formatMoney, money } from '@tijori/core';
 import { Bar, Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile, Segmented } from '../../components/ui';
-import { BUDGETS_KEY, PEOPLE_KEY, usePersisted, type Budget, type Person } from '../../lib/persisted';
-import { budgetRows, budgetTotal, todayIso, upcoming } from '../../lib/plans';
+import { BUDGETS_KEY, usePersisted, type Budget } from '../../lib/persisted';
+import { budgetRows, budgetTotal, todayIso } from '../../lib/plans';
 import { swipeGuard } from '../../lib/swipe';
-import { DEPOSITS_KEY, SIPS_KEY, STOCKS_KEY, upcomingInvestments, type Deposit, type Sip, type Stock } from '../../lib/investments';
-import { outstanding } from '@tijori/core';
+import { useUpcoming } from '../../lib/use-upcoming';
+import type { UpcomingTag } from '../../lib/upcoming';
+import type { IconName } from '../../lib/theme';
 import { useAppState } from '../../lib/app-state';
 import { useNetWorth } from '../../lib/use-networth';
 import { formatSigned } from '../../lib/format';
 import { CURRENCY_NAME, accountLabel, categoryName, entryMeta, longDate, spentThisMonth, whenLabel } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
+
+const TAG_ICON: Record<UpcomingTag, IconName> = { Bill: 'cash', SIP: 'insights', FD: 'bank', RD: 'bank', Card: 'bank', Insurance: 'insights', EMI: 'cash', Give: 'givetake', Take: 'givetake' };
 
 export default function Home() {
   const router = useRouter();
@@ -26,10 +29,6 @@ export default function Home() {
   const { width } = useWindowDimensions();
   const { netWorthByCurrency, cardOwedByCurrency, candidates, trackingOn, accounts, store, categories, settings, version } = useAppState();
   const [budgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
-  const [people] = usePersisted<Person[]>(settings, PEOPLE_KEY, []);
-  const [deposits] = usePersisted<Deposit[]>(settings, DEPOSITS_KEY, []);
-  const [sips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
-  const [stocks] = usePersisted<Stock[]>(settings, STOCKS_KEY, []);
   void version;
   const [index, setIndex] = useState(0);
   const [view, setView] = usePersisted<'networth' | 'balance'>(settings, 'homeView', 'networth');
@@ -43,8 +42,7 @@ export default function Home() {
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
     .slice(0, 4);
   const todayKey = todayIso(now);
-  const soon = upcoming(people, todayKey);
-  const soonInvest = upcomingInvestments(deposits, sips, todayKey);
+  const soon = useUpcoming(365);
   const cardWidth = Math.min(width, 520) - 32;
   const warn = tone(p, 'orange');
   const ink = heroInk(p);
@@ -277,36 +275,23 @@ export default function Home() {
       </Card>
 
       <SectionHeader testID="home.upcoming.all" title="Upcoming" onSeeAll={() => router.push('/upcoming?all=1')} />
-      {soon.length + soonInvest.length > 0 ? (
-        <>
-          <Card>
-            {soonInvest.map((u, i) => (
-              <Row
-                key={u.id}
-                icon={u.kind === 'deposit' ? 'bank' : 'insights'}
-                iconTone={u.kind === 'deposit' ? 'blue' : 'green'}
-                title={u.title}
-                meta={u.meta}
-                chevron
-                onPress={() => router.push(u.kind === 'deposit' ? '/deposits' : '/sips')}
-                last={i === soonInvest.length - 1 && soon.length === 0}
-              />
-            ))}
-            {soon.map((x, i) => (
-              <Row
-                key={x.id}
-                icon="givetake"
-                iconTone={x.direction === 'give' ? 'green' : 'orange'}
-                title={x.direction === 'give' ? `${x.name} pays you back` : `Pay ${x.name} back`}
-                meta={`${x.dueOn! < todayKey ? 'Overdue since' : 'Due'} ${x.dueOn}`}
-                metaColor={x.dueOn! < todayKey ? p.neg : p.sub}
-                value={formatMoney(outstanding(x))}
-                onPress={() => router.push('/give-take')}
-                last={i === soon.length - 1}
-              />
-            ))}
-          </Card>
-        </>
+      {soon.length > 0 ? (
+        <Card>
+          {soon.slice(0, 5).map((r, i, arr) => (
+            <Row
+              key={r.id}
+              testID={`home.upcoming.${r.id}`}
+              icon={TAG_ICON[r.tag]}
+              iconTone={r.direction === 'in' ? 'green' : 'orange'}
+              title={r.name}
+              meta={`${r.overdue ? 'Overdue since' : r.tag} · ${r.on}${r.overdue ? '' : ` · ${r.meta}`}`}
+              metaColor={r.overdue ? p.neg : p.sub}
+              {...(r.amountMinor ? { value: formatMoney(money(r.direction === 'in' ? r.amountMinor : -r.amountMinor, r.currency), { signed: true }) } : {})}
+              {...(r.href ? { onPress: () => router.push(r.href as Href) } : {})}
+              last={i === arr.length - 1}
+            />
+          ))}
+        </Card>
       ) : null}
 
       <SectionHeader title="Quick actions" />

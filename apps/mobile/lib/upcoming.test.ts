@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Account } from '@tijori/core';
+import { money, type Account } from '@tijori/core';
+import type { Person } from './persisted';
 import { markPaid, type Bill } from './bills';
 import type { Deposit, Sip } from './investments';
 import { allHorizon, groupUpcoming, paginate, premiumRows, upcomingRows, upcomingTotals, type UpcomingRow } from './upcoming';
@@ -86,5 +87,15 @@ describe('view all', () => {
     expect(paginate(list, -1).page).toBe(0);
     expect(paginate([], 0)).toEqual({ items: [], page: 0, pages: 1 });
     expect(paginate(list, 0, Infinity).items).toHaveLength(45);
+  });
+
+  it('lists Give & Take dues with the same rows the home screen shows', () => {
+    const lent: Person = { id: 'p1', name: 'Asha', direction: 'give', money: money(50_000, 'AED'), payments: [money(10_000, 'AED')], dueOn: '2026-12-12' };
+    const owed: Person = { id: 'p2', name: 'Ravi', direction: 'take', money: money(20_000, 'AED'), payments: [], dueOn: '2026-12-01' };
+    const settled: Person = { id: 'p3', name: 'Neha', direction: 'give', money: money(5_000, 'AED'), payments: [money(5_000, 'AED')], dueOn: '2026-12-10' };
+    const out = upcomingRows({ people: [lent, owed, settled] }, today);
+    expect(out.map((r) => r.id)).toEqual(['person-p2-2026-12-01', 'person-p1-2026-12-12']);
+    expect(out[0]).toMatchObject({ tag: 'Take', direction: 'out', overdue: true, amountMinor: 20_000 });
+    expect(out[1]).toMatchObject({ tag: 'Give', direction: 'in', amountMinor: 40_000, name: 'Asha pays you back' });
   });
 });
