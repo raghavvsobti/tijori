@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/text';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { LockBackdrop } from '../components/lock-backdrop';
@@ -9,10 +9,12 @@ import { usePersisted } from './persisted';
 import { isTestMode } from './test-mode';
 import { mix, useTheme } from './theme';
 import { onHold } from './lock-hold';
+import { playUnlockSound, prepareUnlockSound } from './unlock-sound';
 
 export { withoutLock } from './lock-hold';
 
 export const APP_LOCK_KEY = 'appLock';
+export const UNLOCK_SOUND_KEY = 'unlockSound';
 
 /** True when this phone has a fingerprint, face or screen lock Tijori can ask for. */
 export async function canLock(): Promise<boolean> {
@@ -33,40 +35,58 @@ export async function unlock(): Promise<boolean> {
 export function AppLock({ children }: { children: ReactNode }) {
   const { settings, onboarded } = useAppState();
   const [enabled] = usePersisted<boolean>(settings, APP_LOCK_KEY, true);
+  const [sound] = usePersisted<boolean>(settings, UNLOCK_SOUND_KEY, true);
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
   const [supported, setSupported] = useState<boolean | null>(null);
   const [locked, setLocked] = useState(true);
   const [failed, setFailed] = useState(false);
   const asking = useRef(false);
+  const [opening, setOpening] = useState(false);
+  const open = useRef(new Animated.Value(0)).current;
   const active = enabled && onboarded && supported === true;
 
   useEffect(() => {
     void canLock().then(setSupported);
   }, []);
+  useEffect(() => {
+    if (active && sound) prepareUnlockSound();
+  }, [active, sound]);
 
   const ask = useCallback(async () => {
     if (asking.current) return;
     asking.current = true;
     setFailed(false);
     try {
-      if (await unlock()) setLocked(false);
-      else setFailed(true);
+      if (await unlock()) {
+        // The app is unlocked now. The door stays on screen a moment longer, only to swing open.
+        setOpening(true);
+        setLocked(false);
+        if (soundRef.current) playUnlockSound();
+        playOpen(open, () => setOpening(false));
+      } else setFailed(true);
     } finally {
       // the PIN screen hands back 'active' a moment after it closes
       setTimeout(() => {
         asking.current = false;
       }, 1000);
     }
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       // The phone PIN screen and the camera also send Tijori to the background: don't lock for those.
-      if (s === 'background' && !asking.current && !onHold()) setLocked(true);
+      if (s === 'background' && !asking.current && !onHold()) {
+        setLocked(true);
+        open.stopAnimation();
+        open.setValue(0);
+        setOpening(false);
+      }
       // Coming back to a locked app asks for the fingerprint straight away, no tap needed.
       if (s === 'active' && lockedRef.current && activeRef.current) setTimeout(() => void askRef.current(), 250);
     });
     return () => sub.remove();
-  }, []);
+  }, [open]);
 
   const showing = active && locked;
   const lockedRef = useRef(locked);
@@ -82,13 +102,34 @@ export function AppLock({ children }: { children: ReactNode }) {
   return (
     <View style={{ flex: 1 }}>
       {children}
-      {showing || (enabled && onboarded && supported === null) ? <LockView failed={failed} canUnlock={supported === true} onUnlock={() => void ask()} /> : null}
+      {showing || opening || (enabled && onboarded && supported === null) ? <LockView failed={failed} canUnlock={supported === true} onUnlock={() => void ask()} open={opening ? open : undefined} /> : null}
     </View>
   );
 }
 
+/** Runs the door-opening effect from 0 to 1, then calls `done`. With reduced motion on, it is a short fade. */
+export function playOpen(open: Animated.Value, done: () => void): void {
+  open.setValue(0);
+  const run = (reduce: boolean) => {
+    if (reduce) open.setValue(0.9);
+    Animated.timing(open, { toValue: 1, duration: reduce ? 180 : 1050, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }).start(() => done());
+  };
+  AccessibilityInfo.isReduceMotionEnabled().then(run, () => run(false));
+}
+
 /** The lock screen itself. The themed designs lock behind the hero colour, Basic keeps its plain page. */
-export function LockView({ failed, canUnlock, onUnlock }: { failed: boolean; canUnlock: boolean; onUnlock: () => void }) {
+export function LockView({
+  failed,
+  canUnlock,
+  onUnlock,
+  open,
+}: {
+  failed: boolean;
+  canUnlock: boolean;
+  onUnlock: () => void;
+  /** 0 to 1 while the door opens: the dial turns, then the whole screen swings away on its left hinges. */
+  open?: Animated.Value | undefined;
+}) {
   const { p } = useTheme();
   const { height } = useWindowDimensions();
   const wall = p.modern ? p.hero[0] : p.bg;
@@ -98,24 +139,45 @@ export function LockView({ failed, canUnlock, onUnlock }: { failed: boolean; can
   const btn = same ? ink : p.accent;
   const onBtn = same ? wall : p.onAccent;
   const sub = p.modern ? mix(p.onHero, p.hero[0], 0.25) : p.sub;
+  const ease = Easing.inOut(Easing.cubic);
+  const spin = open?.interpolate({ inputRange: [0, 0.42, 1], outputRange: ['0deg', '-150deg', '-150deg'], easing: ease });
+  const swing = open?.interpolate({ inputRange: [0, 0.42, 1], outputRange: ['0deg', '0deg', '-98deg'], easing: Easing.inOut(Easing.quad) });
+  const doorOpacity = open?.interpolate({ inputRange: [0, 0.9, 1], outputRange: [1, 1, 0] });
+  const wordsOpacity = open?.interpolate({ inputRange: [0, 0.22, 1], outputRange: [1, 0, 0] });
+  const pulse = open?.interpolate({ inputRange: [0, 0.34, 0.42, 0.5, 1], outputRange: [1, 1, 1.12, 1, 1] });
+  const shade = open?.interpolate({ inputRange: [0, 0.42, 1], outputRange: [0, 0, 0.32] });
+  const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
   return (
-    <View testID="lock.screen" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-      <LockBackdrop ink={ink} fill={wall} />
+    <Animated.View
+      testID="lock.screen"
+      pointerEvents={open ? 'none' : 'auto'}
+      style={{ ...fill, alignItems: 'center', justifyContent: 'center', padding: 32, transformOrigin: 'left center', ...(open ? { opacity: doorOpacity, transform: [{ perspective: 1400 }, { rotateY: swing! }] } : {}) }}
+    >
+      <LockBackdrop ink={ink} fill={wall} spin={spin} />
       <View style={{ alignItems: 'center', gap: 14, marginTop: -height * 0.1 }}>
-        <BrandMark size={92} />
-        <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: ink }}>Tijori is locked</Text>
-        <Text style={{ fontSize: 15, lineHeight: 21, color: failed ? (p.modern ? p.heroBar : p.neg) : sub, textAlign: 'center', maxWidth: 260 }}>{failed ? 'That did not match. Try again.' : 'Use your fingerprint, face or phone PIN.'}</Text>
+        <Animated.View style={pulse ? { transform: [{ scale: pulse }] } : undefined}>
+          <BrandMark size={92} />
+        </Animated.View>
+        <Animated.View style={{ alignItems: 'center', gap: 14, ...(wordsOpacity ? { opacity: wordsOpacity } : {}) }}>
+          <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: ink }}>Tijori is locked</Text>
+          <Text style={{ fontSize: 15, lineHeight: 21, color: failed ? (p.modern ? p.heroBar : p.neg) : sub, textAlign: 'center', maxWidth: 260 }}>
+            {failed ? 'That did not match. Try again.' : 'Use your fingerprint, face or phone PIN.'}
+          </Text>
+        </Animated.View>
       </View>
       {canUnlock ? (
-        <Pressable testID="lock.unlock" onPress={onUnlock} accessibilityLabel="Unlock with fingerprint" style={{ position: 'absolute', bottom: 72, alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 92, height: 92, borderRadius: 46, borderWidth: 1.5, borderColor: ink, borderStyle: 'solid', opacity: 0.9, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: btn, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="fingerprint" size={38} color={onBtn} width={1.8} />
+        <Animated.View style={{ position: 'absolute', bottom: 72, ...(wordsOpacity ? { opacity: wordsOpacity } : {}) }}>
+          <Pressable testID="lock.unlock" onPress={onUnlock} accessibilityLabel="Unlock with fingerprint" style={{ alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 92, height: 92, borderRadius: 46, borderWidth: 1.5, borderColor: ink, borderStyle: 'solid', opacity: 0.9, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: btn, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="fingerprint" size={38} color={onBtn} width={1.8} />
+              </View>
             </View>
-          </View>
-          <Text style={{ fontSize: 15, fontWeight: '700', color: ink }}>Touch to unlock</Text>
-        </Pressable>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: ink }}>Touch to unlock</Text>
+          </Pressable>
+        </Animated.View>
       ) : null}
-    </View>
+      {shade ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#000000', opacity: shade }} /> : null}
+    </Animated.View>
   );
 }

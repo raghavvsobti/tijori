@@ -8,7 +8,7 @@ import { CELEBRATE_KEY } from '../../lib/celebrate';
 import { useAppState } from '../../lib/app-state';
 import { useTheme, type Appearance } from '../../lib/theme';
 import { upiAccount } from '../../lib/upi-link';
-import { APP_LOCK_KEY, canLock, unlock } from '../../lib/app-lock';
+import { APP_LOCK_KEY, UNLOCK_SOUND_KEY, canLock, unlock } from '../../lib/app-lock';
 import { usePersisted } from '../../lib/persisted';
 import { canNotify, getPermissionStatus, notify, requestNotifyPermission, requestPermission, type SmsPermissionStatus } from '../../modules/sms-reader';
 
@@ -63,6 +63,7 @@ export default function Settings() {
   const themes = useThemePicker();
   const { trackingOn, setTracking, catchup, catchupTotal, accounts, settings } = useAppState();
   const [lockOn, setLockOn] = usePersisted<boolean>(settings, APP_LOCK_KEY, true);
+  const [lockSound, setLockSound] = usePersisted<boolean>(settings, UNLOCK_SOUND_KEY, true);
   const [lockable, setLockable] = useState(false);
   const [simple, setSimple] = usePersisted<boolean>(settings, 'simpleMode', false);
   const [celebrate, setCelebrate] = usePersisted<boolean>(settings, CELEBRATE_KEY, true);
@@ -140,6 +141,9 @@ export default function Settings() {
               else void unlock().then((ok) => ok && setLockOn(false));
             }}
           />
+        ) : null}
+        {lockable && lockOn ? (
+          <SettingRow testID="settings.lockSound" icon="music" iconTone="purple" label="Unlock sound" hint="The safe opens with a click and a clunk. Silent when the phone is on silent" switchValue={lockSound} onSwitch={setLockSound} />
         ) : null}
         <SettingRow testID="settings.hide" icon="eyeOff" iconTone="gray" label="Hide amounts" hint="Shows •••• instead of numbers. The eye on Home does the same" switchValue={hidden} onSwitch={setHidden} />
         <SettingRow

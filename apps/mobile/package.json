@@ -20,6 +20,7 @@
     "@tijori/ui": "workspace:*",
     "debug": "^4.4.3",
     "expo": "~58.1.0",
+    "expo-audio": "~58.0.12",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "*",
     "expo-document-picker": "~58.0.5",
