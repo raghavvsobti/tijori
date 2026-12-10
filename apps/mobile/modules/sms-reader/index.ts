@@ -1,9 +1,9 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
-import type { NativeSmsMessage, NativeUpiNotification, SmsMessage, SmsPermissionStatus } from './src/SmsReader.types';
+import type { NativeSmsMessage, NativeUpiNotification, PostedNotification, SmsMessage, SmsPermissionStatus } from './src/SmsReader.types';
 import { localIsoFromMillis } from './src/time';
 
-export type { SmsMessage, SmsPermissionStatus };
+export type { PostedNotification, SmsMessage, SmsPermissionStatus };
 
 // Every native module returned by requireNativeModule/requireOptionalNativeModule is itself an
 // event emitter (expo-modules-core's NativeModule extends EventEmitter at runtime) — addListener
@@ -20,6 +20,8 @@ interface SmsReaderNativeModule {
   drainUpiNotifications(): NativeUpiNotification[];
   lastUpiNotification(): NativeUpiNotification | null;
   canNotify(): boolean;
+  recentNotifications(): string;
+  clearNotifications(): void;
   requestNotifyPermission(): Promise<{ status: string; granted: boolean }>;
   notify(title: string, text: string): void;
   scheduleReminder(id: string, atMillis: number, title: string, text: string, link: string | null): void;
@@ -107,6 +109,20 @@ export function addUpiNudgeListener(listener: () => void): EventSubscription | n
 export function lastUpiNotification(): { body: string; receivedAt: string } | null {
   const n = native?.lastUpiNotification();
   return n ? { body: n.body, receivedAt: localIsoFromMillis(n.receivedAtMillis) } : null;
+}
+
+/** The alerts Tijori posted, newest first (up to 100). Empty where there is no native module. */
+export function recentNotifications(): PostedNotification[] {
+  try {
+    const raw = JSON.parse(native?.recentNotifications() ?? '[]') as { id: string; title: string; text: string; link: string; at: number }[];
+    return raw.map((n) => ({ id: n.id, title: n.title, text: n.text, link: n.link, at: localIsoFromMillis(n.at).slice(0, 16) }));
+  } catch {
+    return [];
+  }
+}
+
+export function clearNotifications(): void {
+  native?.clearNotifications();
 }
 
 /** Can Tijori post transaction alerts? (Android 13+ asks; older Android always allows.) */

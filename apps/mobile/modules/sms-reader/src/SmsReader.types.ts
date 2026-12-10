@@ -25,3 +25,14 @@ export interface NativeUpiNotification {
   body: string;
   receivedAtMillis: number;
 }
+
+/** One alert Tijori posted, as the phone logged it. */
+export interface PostedNotification {
+  id: string;
+  title: string;
+  text: string;
+  /** Where a tap goes, such as tijori://recap?period=day. */
+  link: string;
+  /** Local time, YYYY-MM-DDTHH:mm. */
+  at: string;
+}

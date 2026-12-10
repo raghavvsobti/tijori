@@ -25,17 +25,45 @@ object Notifier {
   fun canNotify(context: Context): Boolean =
     Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
+  private const val LOG = "tijori_notifs"
+  private const val LOG_MAX = 100
+
+  /** Every alert Tijori posts, newest first, so the app can list them and see which were opened. */
+  private fun record(context: Context, id: String, title: String, text: String, link: String) {
+    try {
+      val prefs = context.getSharedPreferences(LOG, Context.MODE_PRIVATE)
+      val old = org.json.JSONArray(prefs.getString("list", "[]"))
+      val next = org.json.JSONArray()
+      next.put(org.json.JSONObject().put("id", id).put("title", title).put("text", text).put("link", link).put("at", System.currentTimeMillis()))
+      for (i in 0 until minOf(old.length(), LOG_MAX - 1)) next.put(old.get(i))
+      prefs.edit().putString("list", next.toString()).apply()
+    } catch (e: Exception) {
+      android.util.Log.w("Tijori", "notification log failed", e)
+    }
+  }
+
+  /** The log as JSON, for the app's notification list. */
+  fun recent(context: Context): String = context.getSharedPreferences(LOG, Context.MODE_PRIVATE).getString("list", "[]") ?: "[]"
+
+  fun clearLog(context: Context) {
+    context.getSharedPreferences(LOG, Context.MODE_PRIVATE).edit().remove("list").apply()
+  }
+
   fun show(context: Context, title: String, text: String, link: String = "tijori://prompt") {
     if (!canNotify(context)) return
+    val id = "n${System.currentTimeMillis()}${(100..999).random()}"
+    record(context, id, title, text, link)
+    // Every tap goes through tijori://notif-open, which marks this alert opened and then goes on to its own screen.
+    val via = "tijori://notif-open?id=$id&to=${Uri.encode(link)}"
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL) == null) {
       manager.createNotificationChannel(NotificationChannel(CHANNEL, "Detected transactions", NotificationManager.IMPORTANCE_HIGH))
     }
-    val open = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val tap = PendingIntent.getActivity(context, link.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val open = Intent(Intent.ACTION_VIEW, Uri.parse(via)).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val tap = PendingIntent.getActivity(context, id.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val n = NotificationCompat.Builder(context, CHANNEL)
       .setSmallIcon(R.drawable.ic_tijori_notification)
-      .setColor(0xFF0A66D6.toInt())
+      .setColor(0xFF2C4337.toInt())
       .setContentTitle(title)
       .setContentText(text)
       .setStyle(NotificationCompat.BigTextStyle().bigText(text))

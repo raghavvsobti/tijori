@@ -37,6 +37,7 @@ export default function RootLayout() {
             <Stack.Screen name="setup" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="prompt" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="notif-open" options={{ animation: 'none' }} />
             <Stack.Screen name="add-log" options={{ presentation: 'modal' }} />
             <Stack.Screen name="cash" options={{ presentation: 'modal' }} />
             <Stack.Screen name="give-take" options={{ presentation: 'modal' }} />

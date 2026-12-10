@@ -14,6 +14,7 @@ import { BUDGETS_KEY, usePersisted, type Budget } from '../../lib/persisted';
 import { budgetRows, budgetTotal, todayIso } from '../../lib/plans';
 import { swipeGuard } from '../../lib/swipe';
 import { useUpcoming } from '../../lib/use-upcoming';
+import { useNotificationLog } from '../../lib/notification-log';
 import type { UpcomingTag } from '../../lib/upcoming';
 import type { IconName, Tone } from '../../lib/theme';
 import { useAppState } from '../../lib/app-state';
@@ -33,13 +34,14 @@ const QUICK: { icon: IconName; tone: Tone; title: string; meta: string; href: Hr
 
 export default function Home() {
   const router = useRouter();
-  const { p, setAppearance, design, demo, hidden, setHidden } = useTheme();
+  const { p, design, demo, hidden, setHidden } = useTheme();
   const { width } = useWindowDimensions();
   const { netWorthByCurrency, cardOwedByCurrency, candidates, trackingOn, accounts, store, categories, settings, version } = useAppState();
   const [budgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
   void version;
   const [index, setIndex] = useState(0);
   const [catPick, setCatPick] = useState(-1);
+  const inbox = useNotificationLog();
   const [view, setView] = usePersisted<'networth' | 'balance'>(settings, 'homeView', 'networth');
   const now = new Date();
   const pending = trackingOn ? candidates : [];
@@ -74,7 +76,17 @@ export default function Home() {
       title="Overview"
       actions={
         <>
-          <CircleButton icon={p.dark ? 'sun' : 'moon'} label={p.dark ? 'Switch to light mode' : 'Switch to dark mode'} onPress={() => setAppearance(p.dark ? 'light' : 'dark')} />
+          <View>
+            <CircleButton testID="home.inbox" icon="bell" label={inbox.unread ? `Notifications, ${inbox.unread} new` : 'Notifications'} onPress={() => router.push('/inbox')} />
+            {inbox.unread ? (
+              <View
+                pointerEvents="none"
+                style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: p.neg, borderWidth: 2, borderColor: p.bg, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF' }}>{inbox.unread > 9 ? '9+' : inbox.unread}</Text>
+              </View>
+            ) : null}
+          </View>
           <CircleButton testID="home.hide" icon={hidden ? 'eyeOff' : 'eye'} label={hidden ? 'Show amounts' : 'Hide amounts'} onPress={() => setHidden(!hidden)} />
           <CircleButton testID="home.add-log" icon="plus" label="Add log" onPress={() => router.push('/add-log')} />
         </>

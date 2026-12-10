@@ -54,6 +54,10 @@ class SmsReaderModule : Module() {
     // Transaction alerts.
     Function("canNotify") { Notifier.canNotify(reactContext()) }
 
+    Function("recentNotifications") { Notifier.recent(reactContext()) }
+
+    Function("clearNotifications") { Notifier.clearLog(reactContext()) }
+
     AsyncFunction("requestNotifyPermission") { promise: expo.modules.kotlin.Promise ->
       if (Build.VERSION.SDK_INT < 33) promise.resolve(mapOf("status" to "granted", "granted" to true))
       else Permissions.askForPermissionsWithPermissionsManager(appContext.permissions, promise, Manifest.permission.POST_NOTIFICATIONS)
