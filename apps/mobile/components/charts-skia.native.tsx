@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { BlurMask, Canvas, Circle, Group, Line, LinearGradient, Path, vec } from '@shopify/react-native-skia';
 import { Easing, ReduceMotion, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
-import { arcPath, barPath, type Box } from '../lib/chart-geom';
+import { barPath, donutSlice, type Box } from '../lib/chart-geom';
 import { withAlpha, type BarsDraw, type ChartRenderers, type DonutDraw, type LineDraw, type PairDraw, BLEED } from './chart-draw';
 
 const SHIFT = [{ translateX: BLEED }, { translateY: BLEED }];
@@ -19,29 +19,41 @@ function useGrow(key: string) {
 
 const dim = (selected: number, i: number) => (selected < 0 || selected === i ? 1 : 0.32);
 
+function DonutSlice({ size, stroke, arc, color, selected, i, t }: { size: number; stroke: number; arc: DonutDraw['arcs'][number]; color: string; selected: number; i: number; t: ReturnType<typeof useGrow> }) {
+  const on = selected === i;
+  const sl = donutSlice(size, stroke, arc, on);
+  const level = dim(selected, i);
+  const opacity = useDerivedValue(() => t.value * level);
+  if (!sl) return null;
+  return (
+    <Group opacity={opacity}>
+      {on ? (
+        <Path path={sl.d} fillType="evenOdd" color={withAlpha(color, 0.45)}>
+          <BlurMask blur={10} style="normal" />
+        </Path>
+      ) : null}
+      <Path path={sl.d} fillType="evenOdd" color={color} />
+      {sl.inset ? <Path path={sl.d} style="stroke" strokeWidth={sl.inset * 2} strokeJoin="round" color={color} /> : null}
+    </Group>
+  );
+}
+
 function Donut({ size, stroke, arcs, colors, track, selected, dataKey }: DonutDraw) {
   const t = useGrow(dataKey);
   const c = size / 2;
   const r = (size - stroke) / 2;
+  const empty = arcs.every((a) => a.end <= a.start);
+  // Grows in: a slight turn and scale from the centre while the slices fade up.
+  const transform = useDerivedValue(() => [{ rotate: (t.value - 1) * 0.5 }, { scale: 0.9 + 0.1 * t.value }]);
   return (
     <Canvas style={{ width: size + BLEED * 2, height: size + BLEED * 2, margin: -BLEED }}>
       <Group transform={SHIFT}>
-        <Circle cx={c} cy={c} r={r} style="stroke" strokeWidth={stroke} color={track} />
-        {arcs.map((a, i) => {
-          const d = arcPath(c, c, r, a, arcs.length > 1 ? 3 : 0);
-          if (!d) return null;
-          const on = selected === i;
-          return (
-            <Group key={i} opacity={dim(selected, i)}>
-              {on ? (
-                <Path path={d} style="stroke" strokeWidth={stroke + 8} color={withAlpha(colors[i] ?? '#888888', 0.45)} end={t}>
-                  <BlurMask blur={10} style="normal" />
-                </Path>
-              ) : null}
-              <Path path={d} style="stroke" strokeWidth={on ? stroke + 6 : stroke} color={colors[i] ?? '#888888'} end={t} />
-            </Group>
-          );
-        })}
+        {empty ? <Circle cx={c} cy={c} r={r} style="stroke" strokeWidth={stroke} color={track} /> : null}
+        <Group origin={vec(c, c)} transform={transform}>
+          {arcs.map((a, i) => (
+            <DonutSlice key={i} size={size} stroke={stroke} arc={a} color={colors[i] ?? '#888888'} selected={selected} i={i} t={t} />
+          ))}
+        </Group>
       </Group>
     </Canvas>
   );

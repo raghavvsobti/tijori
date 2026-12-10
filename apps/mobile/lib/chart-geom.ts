@@ -127,6 +127,55 @@ export function arcPath(cx: number, cy: number, r: number, arc: Arc, gap = 0): s
   return `M${f(a.x)} ${f(a.y)}A${f(r)} ${f(r)} 0 ${e - s > Math.PI ? 1 : 0} 1 ${f(b.x)} ${f(b.y)}`;
 }
 
+export interface Slice {
+  /** A closed outline to fill. Fill it and stroke it with the same colour at `2 * inset`, with round joins, to get rounded corners. */
+  d: string;
+  /** Half the stroke width that rounds the corners. Zero for a whole ring. */
+  inset: number;
+}
+
+/** One ring slice as a filled outline: edges stand a fixed `gap` apart (not a fixed angle) and corners are rounded by `round`.
+ *  The outline is drawn shrunk by `round`, so the matching stroke grows it back to the true size. A whole ring has no edges. */
+export function slicePath(cx: number, cy: number, ro: number, ri: number, arc: Arc, gap: number, round: number): Slice | null {
+  const sweep = arc.end - arc.start;
+  if (sweep <= 0) return null;
+  const circle = (r: number) => `M${f(cx + r)} ${f(cy)}A${f(r)} ${f(r)} 0 1 1 ${f(cx - r)} ${f(cy)}A${f(r)} ${f(r)} 0 1 1 ${f(cx + r)} ${f(cy)}Z`;
+  if (sweep >= TAU - 1e-6) return { d: circle(ro) + circle(ri), inset: 0 };
+  const fit = (cr: number) => {
+    const h = gap / 2 + cr;
+    const rO = ro - cr;
+    const rI = ri + cr;
+    const turn = (r: number) => Math.asin(Math.min(1, h / r));
+    return {
+      rO,
+      rI,
+      aiS: arc.start + turn(rI),
+      aoS: arc.start + turn(rO),
+      aiE: arc.end - turn(rI),
+      aoE: arc.end - turn(rO),
+    };
+  };
+  let cr = Math.max(0, Math.min(round, (ro - ri) / 2 - 0.5, (sweep * ri - gap) / 2 - 0.5));
+  let g = fit(cr);
+  if (g.aiE <= g.aiS || g.aoE <= g.aoS) {
+    cr = 0;
+    g = fit(0);
+    if (g.aiE <= g.aiS || g.aoE <= g.aoS) return null;
+  }
+  const p1 = polar(cx, cy, g.rI, g.aiS);
+  const p2 = polar(cx, cy, g.rO, g.aoS);
+  const p3 = polar(cx, cy, g.rO, g.aoE);
+  const p4 = polar(cx, cy, g.rI, g.aiE);
+  const d = `M${f(p1.x)} ${f(p1.y)}L${f(p2.x)} ${f(p2.y)}A${f(g.rO)} ${f(g.rO)} 0 ${g.aoE - g.aoS > Math.PI ? 1 : 0} 1 ${f(p3.x)} ${f(p3.y)}L${f(p4.x)} ${f(p4.y)}A${f(g.rI)} ${f(g.rI)} 0 ${g.aiE - g.aiS > Math.PI ? 1 : 0} 0 ${f(p1.x)} ${f(p1.y)}Z`;
+  return { d, inset: cr };
+}
+
+/** A donut slice drawn the way the app shows it: a gap and corner size that follow the ring's thickness. A picked slice grows 3px each way. */
+export function donutSlice(size: number, stroke: number, arc: Arc, popped = false): Slice | null {
+  const pop = popped ? 3 : 0;
+  return slicePath(size / 2, size / 2, size / 2 + pop, size / 2 - stroke - pop, arc, Math.max(3, stroke * 0.16), stroke * 0.26);
+}
+
 /** Which part of a ring a touch at (x, y) lands on, or -1 for the hole and outside. A little slack makes thin rings easy to hit. */
 export function hitDonut(x: number, y: number, size: number, stroke: number, arcs: readonly Arc[], slack = 12): number {
   const c = size / 2;

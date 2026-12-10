@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arcPath, barPath, barsLayout, donutArcs, hitDonut, hitPoint, hitSlot, lineLayout, pairLayout, sharePct, tipLeft } from './chart-geom';
+import { arcPath, barPath, donutSlice, slicePath, barsLayout, donutArcs, hitDonut, hitPoint, hitSlot, lineLayout, pairLayout, sharePct, tipLeft } from './chart-geom';
 
 describe('bars', () => {
   it('scales to the tallest value and skips empty ones', () => {
@@ -57,6 +57,31 @@ describe('donut', () => {
     expect(arcPath(50, 50, 40, arcs[0]!, 2)).toMatch(/^M.*A/);
     expect(arcPath(50, 50, 40, donutArcs([5])[0]!).match(/A/g)).toHaveLength(2);
     expect(arcPath(50, 50, 40, { start: 1, end: 1 })).toBe('');
+  });
+  it('draws slices as closed outlines with rounded corners and a gap', () => {
+    const sl = slicePath(50, 50, 50, 30, arcs[0]!, 4, 5)!;
+    expect(sl.d).toMatch(/^M.*L.*A.*L.*A.*Z$/);
+    expect(sl.inset).toBe(5);
+    // first corner sits off the start edge by half the gap plus the corner, at the shrunk inner radius
+    const [x, y] = sl.d.slice(1).split(/[ L]/).map(Number);
+    expect(Math.hypot(x! - 50, y! - 50)).toBeCloseTo(35, 0);
+    expect(x! - 50).toBeCloseTo(7, 0);
+  });
+  it('keeps a lone part as a whole ring and drops empty parts', () => {
+    const whole = slicePath(50, 50, 50, 30, donutArcs([5])[0]!, 4, 5)!;
+    expect(whole.inset).toBe(0);
+    expect(whole.d.match(/Z/g)).toHaveLength(2);
+    expect(slicePath(50, 50, 50, 30, { start: 1, end: 1 }, 4, 5)).toBeNull();
+  });
+  it('shrinks the corner on thin slices and drops slices thinner than the gap', () => {
+    const thin = slicePath(50, 50, 50, 30, { start: 0, end: 0.3 }, 4, 5)!;
+    expect(thin.inset).toBeLessThan(5);
+    expect(slicePath(50, 50, 50, 30, { start: 0, end: 0.05 }, 4, 5)).toBeNull();
+  });
+  it('grows a picked slice', () => {
+    const a = donutSlice(100, 20, arcs[2]!)!;
+    const b = donutSlice(100, 20, arcs[2]!, true)!;
+    expect(a.d).not.toBe(b.d);
   });
 });
 

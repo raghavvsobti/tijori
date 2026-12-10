@@ -3,7 +3,7 @@ import { PanResponder, Pressable, View } from 'react-native';
 import { Icon } from './ui';
 import { Text } from './text';
 import Svg, { Circle, Defs, G, LinearGradient, Line, Path, Stop } from 'react-native-svg';
-import { arcPath, barPath, barsLayout, donutArcs, hitDonut, hitPoint, hitSlot, lineLayout, pairLayout, sharePct, tipLeft } from '../lib/chart-geom';
+import { barPath, donutSlice, barsLayout, donutArcs, hitDonut, hitPoint, hitSlot, lineLayout, pairLayout, sharePct, tipLeft } from '../lib/chart-geom';
 import { swipeGuard } from '../lib/swipe';
 import { tone, useTheme, type Tone } from '../lib/theme';
 import { BLEED, withAlpha, type BarsDraw, type ChartRenderers, type DonutDraw, type LineDraw, type PairDraw } from './chart-draw';
@@ -20,13 +20,15 @@ const dim = (selected: number, i: number) => (selected < 0 || selected === i ? 1
 function SvgDonut({ size, stroke, arcs, colors, track, selected }: DonutDraw) {
   const c = size / 2;
   const r = (size - stroke) / 2;
+  const empty = arcs.every((a) => a.end <= a.start);
   return (
     <Svg width={size + BLEED * 2} height={size + BLEED * 2} style={{ margin: -BLEED }}>
       <G transform={`translate(${BLEED} ${BLEED})`}>
-        <Circle cx={c} cy={c} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+        {empty ? <Circle cx={c} cy={c} r={r} fill="none" stroke={track} strokeWidth={stroke} /> : null}
         {arcs.map((a, i) => {
-          const d = arcPath(c, c, r, a, arcs.length > 1 ? 2 : 0);
-          return d ? <Path key={i} d={d} fill="none" stroke={colors[i] ?? '#888888'} strokeWidth={selected === i ? stroke + 6 : stroke} opacity={dim(selected, i)} /> : null;
+          const sl = donutSlice(size, stroke, a, selected === i);
+          const color = colors[i] ?? '#888888';
+          return sl ? <Path key={i} d={sl.d} fillRule="evenodd" fill={color} stroke={sl.inset ? color : 'none'} strokeWidth={sl.inset * 2} strokeLinejoin="round" opacity={dim(selected, i)} /> : null;
         })}
       </G>
     </Svg>
