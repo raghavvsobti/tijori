@@ -112,7 +112,16 @@ export default function Flow() {
         </Text>
         {series.length ? (
           <View style={{ marginTop: 10 }}>
-            <Bars values={series.map((s) => s.minor)} labels={series.map((s) => (range === 'year' ? s.label.slice(0, 1) : s.label))} width={chartW} color={color} every={range === 'month' ? 5 : 1} />
+            <Bars
+              testID="flow.bars"
+              values={series.map((s) => s.minor)}
+              labels={series.map((s) => (range === 'year' ? s.label.slice(0, 1) : s.label))}
+              tipLabels={series.map((s) => (range === 'month' ? `Day ${s.label}` : s.label))}
+              width={chartW}
+              color={color}
+              every={range === 'month' ? 5 : 1}
+              format={fmt}
+            />
           </View>
         ) : null}
       </Card>
@@ -122,11 +131,19 @@ export default function Flow() {
           <GroupLabel>By category</GroupLabel>
           <Card style={{ padding: 16, gap: 12 }}>
             <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-              <Donut parts={cats.map((x) => ({ minor: x.minor, tone: categoryLook(x.categoryId, kind).tone }))} size={180} stroke={24} />
-              <View style={{ position: 'absolute', alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, color: p.sub }}>{kind === 'expense' ? 'Spent' : 'Earned'}</Text>
-                <Text style={{ fontSize: 18, fontWeight: '700', color: p.text }}>{fmt(total)}</Text>
-              </View>
+              <Donut
+                testID="flow.donut"
+                format={fmt}
+                parts={cats.map((x) => ({ minor: x.minor, tone: categoryLook(x.categoryId, kind).tone, label: categoryName(categories, x.categoryId) ?? 'Uncategorized' }))}
+                size={180}
+                stroke={24}
+                center={
+                  <View style={{ alignItems: 'center' }}>
+                    <Text style={{ fontSize: 13, color: p.sub }}>{kind === 'expense' ? 'Spent' : 'Earned'}</Text>
+                    <Text style={{ fontSize: 18, fontWeight: '700', color: p.text }}>{fmt(total)}</Text>
+                  </View>
+                }
+              />
             </View>
             {cats.map((x) => (
               <Pressable key={x.categoryId} onPress={() => setCategoryId(x.categoryId)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

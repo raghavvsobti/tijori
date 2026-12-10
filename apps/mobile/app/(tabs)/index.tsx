@@ -1,6 +1,12 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { HeroSurface, heroInk } from '../../components/hero';
+import { CountUp } from '../../components/motion';
+import { Bars, Donut } from '../../components/charts';
+import { FestiveBanner } from '../../components/festive';
+import { sceneFor } from '../../lib/festive-art';
+import { monthByCategory, weekSpend } from '../../lib/home-charts';
 import { formatMoney, money } from '@tijori/core';
 import { Bar, Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile, Segmented } from '../../components/ui';
 import { BUDGETS_KEY, PEOPLE_KEY, usePersisted, type Budget, type Person } from '../../lib/persisted';
@@ -16,7 +22,7 @@ import { categoryLook, tone, useTheme } from '../../lib/theme';
 
 export default function Home() {
   const router = useRouter();
-  const { p, setAppearance } = useTheme();
+  const { p, setAppearance, design } = useTheme();
   const { width } = useWindowDimensions();
   const { netWorthByCurrency, cardOwedByCurrency, candidates, trackingOn, accounts, store, categories, settings, version } = useAppState();
   const [budgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
@@ -41,6 +47,18 @@ export default function Home() {
   const soonInvest = upcomingInvestments(deposits, sips, todayKey);
   const cardWidth = Math.min(width, 520) - 32;
   const warn = tone(p, 'orange');
+  const ink = heroInk(p);
+  const scene = sceneFor(design);
+  const chartCode = currencies[Math.min(index, currencies.length - 1)];
+  const week = weekSpend(entries, chartCode ?? '', todayKey);
+  const cats = monthByCategory(entries, chartCode ?? '', todayKey);
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
 
   return (
     <Screen
@@ -87,22 +105,28 @@ export default function Home() {
               const cardCount = accounts.filter((a) => a.currency === code && a.kind === 'card').length;
               const budget = budgetTotal(budgetRows(budgets, entries, code, now));
               return (
-                <Pressable
+                <HeroSurface
                   key={code}
                   testID={`home.networth.${code}`}
+                  width={cardWidth}
+                  active={focused}
                   onPress={() => router.push({ pathname: '/balance', params: { currency: code, view } })}
-                  style={{ width: cardWidth, backgroundColor: p.card, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 18, gap: 6 }}
+                  style={{ paddingVertical: 16, paddingHorizontal: 18, gap: 6 }}
                 >
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: ink.sub }}>
                       {CURRENCY_NAME[code] ?? code} · {view === 'balance' ? 'Total balance' : 'Net worth'}
                     </Text>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: p.sub2 }}>{code}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: ink.sub2 }}>{code}</Text>
                   </View>
-                  <Text testID={`home.${view}.${code}.value`} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 36, fontWeight: '700', letterSpacing: -0.6, color: p.text, fontVariant: ['tabular-nums'] }}>
-                    {formatMoney(money(view === 'balance' ? (netWorthByCurrency[code] ?? 0) : (byCurrency[code]?.total ?? 0), code))}
-                  </Text>
-                  <Text numberOfLines={1} style={{ fontSize: 13, color: p.sub }}>
+                  <CountUp
+                    testID={`home.${view}.${code}.value`}
+                    value={view === 'balance' ? (netWorthByCurrency[code] ?? 0) : (byCurrency[code]?.total ?? 0)}
+                    format={(n) => formatMoney(money(n, code))}
+                    animate={p.modern}
+                    style={{ fontSize: p.modern ? 38 : 36, fontWeight: p.modern ? '800' : '700', letterSpacing: -0.6, color: ink.text, fontVariant: ['tabular-nums'] }}
+                  />
+                  <Text numberOfLines={1} style={{ fontSize: 13, color: ink.sub }}>
                     {view === 'balance'
                       ? `${held.length} account${held.length === 1 ? '' : 's'} · Net worth ${formatMoney(money(byCurrency[code]?.total ?? 0, code))}`
                       : (byCurrency[code]?.total ?? 0) !== (netWorthByCurrency[code] ?? 0)
@@ -111,21 +135,21 @@ export default function Home() {
                   </Text>
                   {cardCount ? (
                     <Pressable testID={`home.cards.${code}`} onPress={() => router.push('/cards')} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                      <Text style={{ fontSize: 13, color: p.sub }}>Credit cards · {cardCount}</Text>
-                      <Text testID={`home.cards.${code}.owed`} style={{ fontSize: 15, fontWeight: '600', color: (cardOwedByCurrency[code] ?? 0) > 0 ? p.neg : p.text }}>
+                      <Text style={{ fontSize: 13, color: ink.sub }}>Credit cards · {cardCount}</Text>
+                      <Text testID={`home.cards.${code}.owed`} style={{ fontSize: 15, fontWeight: '600', color: (cardOwedByCurrency[code] ?? 0) > 0 ? ink.neg : ink.text }}>
                         {(cardOwedByCurrency[code] ?? 0) > 0 ? `Owed ${formatMoney(money(cardOwedByCurrency[code] ?? 0, code))}` : 'Nothing owed'}
                       </Text>
                     </Pressable>
                   ) : null}
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                    <Text style={{ fontSize: 13, color: p.sub }}>Spent this month</Text>
-                    <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>
+                    <Text style={{ fontSize: 13, color: ink.sub }}>Spent this month</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '600', color: ink.text }}>
                       {formatMoney(money(spent[code] ?? 0, code))}
-                      {budget.limit ? <Text style={{ fontSize: 13, fontWeight: '400', color: p.sub }}> of {formatMoney(money(budget.limit, code))}</Text> : null}
+                      {budget.limit ? <Text style={{ fontSize: 13, fontWeight: '400', color: ink.sub }}> of {formatMoney(money(budget.limit, code))}</Text> : null}
                     </Text>
                   </View>
-                  {budget.limit ? <Bar pct={budget.pct} color={budget.pct >= 100 ? p.neg : budget.pct >= 80 ? warn.fg : p.on} /> : null}
-                </Pressable>
+                  {budget.limit ? <Bar pct={budget.pct} color={ink.bar || (budget.pct >= 100 ? p.neg : budget.pct >= 80 ? warn.fg : p.on)} /> : null}
+                </HeroSurface>
               );
             })}
           </ScrollView>
@@ -139,6 +163,8 @@ export default function Home() {
         </View>
       ) : null}
 
+      {scene ? <FestiveBanner testID="home.festive" scene={scene} width={cardWidth} active={focused} /> : null}
+
       {pending.length > 0 ? (
         <Pressable testID="home.pending" onPress={() => router.push('/prompt')} style={{ backgroundColor: p.card, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: warn.tint, alignItems: 'center', justifyContent: 'center' }}>
@@ -150,12 +176,80 @@ export default function Home() {
             </Text>
             <Text style={{ fontSize: 13, color: p.sub }}>Choose a category to save {pending.length === 1 ? 'it' : 'them'}</Text>
           </View>
-          <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#0A66D6', alignItems: 'center', justifyContent: 'center' }}>
-            <Text testID="home.pending.count" style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600' }}>
+          <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Text testID="home.pending.count" style={{ color: p.onAccent, fontSize: 13, fontWeight: '600' }}>
               {pending.length}
             </Text>
           </View>
         </Pressable>
+      ) : null}
+
+      {chartCode && week.values.some((v) => v > 0) ? (
+        <>
+          <SectionHeader title="This week" onSeeAll={() => router.push('/recap?period=week')} testID="home.week.all" />
+          <Card style={{ padding: 16 }}>
+            <Bars
+              testID="home.week"
+              values={week.values}
+              labels={week.labels}
+              tipLabels={week.names}
+              width={cardWidth - 32}
+              height={150}
+              color={p.accent}
+              colors={week.values.map((_, i) => (i === week.todayIndex ? p.accent : tone(p, 'purple').fg))}
+              format={(n) => formatMoney(money(n, chartCode))}
+            />
+          </Card>
+        </>
+      ) : null}
+
+      {chartCode && cats.length ? (
+        <>
+          <SectionHeader title="By category" onSeeAll={() => router.replace('/flow')} testID="home.cats.all" />
+          <Card style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+            <Donut
+              testID="home.cats"
+              size={140}
+              stroke={20}
+              format={(n) => formatMoney(money(n, chartCode))}
+              parts={cats.map((c) => ({ minor: c.minor, tone: c.rest ? 'gray' : categoryLook(c.categoryId, 'expense').tone, label: c.rest ? 'Everything else' : (categoryName(categories, c.categoryId) ?? 'Uncategorized') }))}
+              center={
+                <View style={{ alignItems: 'center' }}>
+                  <Text style={{ fontSize: 12, color: p.sub }}>This month</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 15, fontWeight: '700', color: p.text, maxWidth: 90 }}>
+                    {formatMoney(
+                      money(
+                        cats.reduce((a, c) => a + c.minor, 0),
+                        chartCode,
+                      ),
+                    )}
+                  </Text>
+                </View>
+              }
+            />
+            <View style={{ flex: 1, gap: 6 }}>
+              {cats.map((c) => (
+                <View key={c.categoryId ?? 'rest'} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tone(p, c.rest ? 'gray' : categoryLook(c.categoryId, 'expense').tone).fg }} />
+                  <Text numberOfLines={1} style={{ flex: 1, fontSize: 13, color: p.text }}>
+                    {c.rest ? 'Everything else' : (categoryName(categories, c.categoryId) ?? 'Uncategorized')}
+                  </Text>
+                  <Text style={{ fontSize: 13, color: p.sub }}>
+                    {Math.round(
+                      (c.minor /
+                        Math.max(
+                          1,
+                          cats.reduce((a, x) => a + x.minor, 0),
+                        )) *
+                        100,
+                    )}
+                    %
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+        </>
       ) : null}
 
       <SectionHeader title="Recent" onSeeAll={() => router.replace('/activity')} testID="home.see-all" />

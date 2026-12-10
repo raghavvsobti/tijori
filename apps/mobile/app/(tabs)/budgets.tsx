@@ -95,17 +95,23 @@ export default function Budgets() {
             <Card testID="budgets.chart" style={{ padding: 16, gap: 14 }}>
               <View style={{ alignItems: 'center', justifyContent: 'center' }}>
                 <Donut
+                  testID="budgets.donut"
+                  format={fmt}
                   parts={spentRows.map((r) => ({
                     minor: r.spent,
                     tone: categoryLook(r.categoryId).tone,
+                    label: nameOf(r.categoryId),
+                    ...(r.limit ? { detail: `${Math.round((r.spent / r.limit) * 100)}% of budget` } : {}),
                   }))}
                   size={188}
                   stroke={24}
+                  center={
+                    <View style={{ alignItems: 'center' }}>
+                      <Text style={{ fontSize: 13, color: p.sub }}>Spent</Text>
+                      <Text style={{ fontSize: 20, fontWeight: '700', color: p.text }}>{fmt(total.spent)}</Text>
+                    </View>
+                  }
                 />
-                <View style={{ position: 'absolute', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 13, color: p.sub }}>Spent</Text>
-                  <Text style={{ fontSize: 20, fontWeight: '700', color: p.text }}>{fmt(total.spent)}</Text>
-                </View>
               </View>
               {spentRows.length === 0 ? <Text style={{ textAlign: 'center', fontSize: 15, color: p.sub }}>Nothing spent on your budgets this month.</Text> : null}
               {spentRows

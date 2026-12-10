@@ -5,8 +5,20 @@ import { usePersisted } from './persisted';
 
 /** The approved Tijori design's palette, copied from the design canvas (pam/theme.js). Light and
  *  dark variants share role names, so a screen never branches on the mode itself. */
+export type Decor = 'none' | 'snow' | 'sparkle' | 'stars';
+
 export interface Palette {
   dark: boolean;
+  /** The Modern design: brighter colours, rounder cards, motion. Basic is the original look. */
+  modern: boolean;
+  /** Card corner radius. */
+  radius: number;
+  /** Hero card gradient, left to right. */
+  hero: [string, string, string];
+  /** Text on an accent-coloured fill. */
+  onAccent: string;
+  /** What drifts over the hero card: nothing, falling snow, sparkles or twinkling stars. */
+  decor: Decor;
   bg: string;
   card: string;
   text: string;
@@ -32,6 +44,11 @@ export interface Palette {
 
 const LIGHT: Palette = {
   dark: false,
+  modern: false,
+  onAccent: '#FFFFFF',
+  decor: 'none',
+  radius: 16,
+  hero: ['#0A66D6', '#0A66D6', '#0A66D6'],
   bg: '#F2F2F7',
   card: '#FFFFFF',
   text: '#000000',
@@ -57,6 +74,11 @@ const LIGHT: Palette = {
 
 const DARK: Palette = {
   dark: true,
+  modern: false,
+  onAccent: '#FFFFFF',
+  decor: 'none',
+  radius: 16,
+  hero: ['#4C9BFF', '#4C9BFF', '#4C9BFF'],
   bg: '#000000',
   card: '#1C1C1E',
   text: '#FFFFFF',
@@ -80,9 +102,269 @@ const DARK: Palette = {
   segOn: '#636366',
 };
 
+const MODERN_LIGHT: Palette = {
+  dark: false,
+  modern: true,
+  onAccent: '#FFFFFF',
+  decor: 'none',
+  radius: 22,
+  hero: ['#5B3DF5', '#A43BF0', '#F0478F'],
+  bg: '#F5F4FC',
+  card: '#FFFFFF',
+  text: '#15122B',
+  sub: '#6B6886',
+  sub2: '#3A3654',
+  fill: '#ECE9FC',
+  bar: 'rgba(255,255,255,0.95)',
+  line: '#E4E1F5',
+  sep: '#EFEDF8',
+  accent: '#6447F5',
+  chev: '#B5B2CC',
+  on: '#16B364',
+  off: '#E3E1F2',
+  pos: '#0F9F5A',
+  neg: '#E5484D',
+  track: '#ECE9FC',
+  scrim: 'rgba(15,10,40,0.45)',
+  toastBg: '#15122B',
+  toastFg: '#FFFFFF',
+  toastLink: '#A996FF',
+  segOn: '#6447F5',
+};
+
+const MODERN_DARK: Palette = {
+  dark: true,
+  modern: true,
+  onAccent: '#FFFFFF',
+  decor: 'none',
+  radius: 22,
+  hero: ['#4A30E0', '#8C2FE0', '#D93A80'],
+  bg: '#0B0A16',
+  card: '#17152A',
+  text: '#F5F3FF',
+  sub: '#9C98B8',
+  sub2: '#D6D3EC',
+  fill: '#24213D',
+  bar: 'rgba(23,21,42,0.95)',
+  line: '#2E2A4A',
+  sep: '#2A2744',
+  accent: '#8B74FF',
+  chev: '#5D5A78',
+  on: '#3DDC84',
+  off: '#34304F',
+  pos: '#4ADE80',
+  neg: '#FF6B6B',
+  track: '#24213D',
+  scrim: 'rgba(0,0,0,0.6)',
+  toastBg: '#ECE9FC',
+  toastFg: '#15122B',
+  toastLink: '#6447F5',
+  segOn: '#8B74FF',
+};
+
+/** A Modern theme's own colours; the rest comes from the shared Modern base. */
+interface Look {
+  bg: string;
+  card?: string;
+  text: string;
+  sub: string;
+  sub2: string;
+  fill: string;
+  line: string;
+  sep: string;
+  accent: string;
+  chev: string;
+  toastBg: string;
+  toastLink: string;
+  hero: [string, string, string];
+  onAccent?: string;
+  decor?: Decor;
+}
+
+function modernLight(l: Look): Palette {
+  return {
+    ...MODERN_LIGHT,
+    ...l,
+    card: l.card ?? '#FFFFFF',
+    track: l.fill,
+    off: l.fill,
+    segOn: l.accent,
+    onAccent: l.onAccent ?? '#FFFFFF',
+    decor: l.decor ?? 'none',
+    toastFg: '#FFFFFF',
+  };
+}
+
+/** The dark side of a light Modern theme: a shared night base, the theme's own hero and a brighter accent. */
+function modernDarkOf(light: Palette, accent: string): Palette {
+  return {
+    ...MODERN_DARK,
+    hero: light.hero,
+    decor: light.decor,
+    accent,
+    segOn: accent,
+    toastLink: accent,
+    bg: '#0B0B12',
+    card: '#17161F',
+    text: '#F5F4F8',
+    sub: '#9C9AA8',
+    sub2: '#D3D1DC',
+    fill: '#24222E',
+    track: '#24222E',
+    off: '#34323F',
+    line: '#2E2C3A',
+    sep: '#2A2836',
+    chev: '#5C5A6A',
+    toastBg: '#ECEAF2',
+    toastFg: '#15141C',
+  };
+}
+
+/** A theme that is always dark, whatever the phone's setting. */
+function modernNight(l: Look): Palette {
+  return { ...MODERN_DARK, ...l, card: l.card ?? '#141726', track: l.fill, off: l.fill, segOn: l.accent, onAccent: l.onAccent ?? '#FFFFFF', decor: l.decor ?? 'none', toastFg: '#FFFFFF' };
+}
+
+const MINT = modernLight({
+  bg: '#F1F7F4',
+  text: '#0E2A22',
+  sub: '#5B7069',
+  sub2: '#2E4A41',
+  fill: '#E2F3EA',
+  line: '#DCEAE3',
+  sep: '#E8F1EC',
+  accent: '#0E9F6E',
+  chev: '#A9BDB5',
+  toastBg: '#0E2A22',
+  toastLink: '#FF8A65',
+  hero: ['#0E9F6E', '#14B8A6', '#38BDF8'],
+});
+const CHRISTMAS = modernLight({
+  bg: '#F8F4EE',
+  text: '#1D2A1F',
+  sub: '#66705F',
+  sub2: '#3A4636',
+  fill: '#F1E7DD',
+  line: '#E6DCCF',
+  sep: '#EFE7DE',
+  accent: '#C8102E',
+  chev: '#C9BFB3',
+  toastBg: '#1D2A1F',
+  toastLink: '#F2C14E',
+  hero: ['#0B5D3B', '#14804F', '#C8102E'],
+  decor: 'snow',
+});
+const DIWALI = modernLight({
+  bg: '#FFF6EA',
+  text: '#2B1406',
+  sub: '#7A5A44',
+  sub2: '#4D2E1A',
+  fill: '#FDE8CF',
+  line: '#EFDCC4',
+  sep: '#F6E6D2',
+  accent: '#D9480F',
+  chev: '#D6C2AD',
+  toastBg: '#2B1406',
+  toastLink: '#FFD43B',
+  hero: ['#7A1F5C', '#D9480F', '#F59F00'],
+  decor: 'sparkle',
+});
+const EID = modernLight({
+  bg: '#F2F7F3',
+  text: '#0F241B',
+  sub: '#5D7066',
+  sub2: '#2C463B',
+  fill: '#E0EFE8',
+  line: '#D9E7DF',
+  sep: '#E6F0EA',
+  accent: '#0F766E',
+  chev: '#B3C4BB',
+  toastBg: '#0F241B',
+  toastLink: '#E9C46A',
+  hero: ['#064E3B', '#0F766E', '#C9A227'],
+  decor: 'stars',
+});
+const MIDNIGHT = modernNight({
+  bg: '#07080F',
+  text: '#F2F4FF',
+  sub: '#8B90A8',
+  sub2: '#C9CDE0',
+  fill: '#1C2033',
+  line: '#262B45',
+  sep: '#1E2235',
+  accent: '#7C6CFF',
+  chev: '#3A3F5C',
+  toastBg: '#262B52',
+  toastLink: '#C6FF4D',
+  hero: ['#1E1B4B', '#4338CA', '#06B6D4'],
+});
+const NEW_YEAR = modernNight({
+  bg: '#0A0910',
+  card: '#16141F',
+  text: '#F8F4EA',
+  sub: '#9C97A8',
+  sub2: '#D6D0C2',
+  fill: '#221F2E',
+  line: '#2E2A3C',
+  sep: '#221F2E',
+  accent: '#E9C46A',
+  onAccent: '#1A1406',
+  chev: '#45405A',
+  toastBg: '#2A2340',
+  toastLink: '#FFD166',
+  hero: ['#1B1530', '#4A3880', '#C9A227'],
+  decor: 'stars',
+});
+
+export type ThemeId = 'basic' | 'aurora' | 'mint' | 'midnight' | 'christmas' | 'diwali' | 'newyear' | 'eid';
+
+export interface ThemeInfo {
+  id: ThemeId;
+  name: string;
+  hint: string;
+  festive: boolean;
+  light: Palette;
+  /** Absent for a theme that is always dark. */
+  dark?: Palette;
+}
+
+/** Every theme, in the order Settings shows them. */
+export const THEMES: ThemeInfo[] = [
+  { id: 'basic', name: 'Basic', hint: 'The original, calm and plain', festive: false, light: LIGHT, dark: DARK },
+  { id: 'aurora', name: 'Aurora', hint: 'Violet to pink', festive: false, light: MODERN_LIGHT, dark: MODERN_DARK },
+  { id: 'mint', name: 'Fresh Mint', hint: 'Green to sky', festive: false, light: MINT, dark: modernDarkOf(MINT, '#34D399') },
+  { id: 'midnight', name: 'Midnight Neon', hint: 'Always dark, cyan glow', festive: false, light: MIDNIGHT },
+  { id: 'christmas', name: 'Christmas', hint: 'Pine, berry red, snow', festive: true, light: CHRISTMAS, dark: modernDarkOf(CHRISTMAS, '#FF4D5E') },
+  { id: 'diwali', name: 'Diwali', hint: 'Marigold, magenta, sparkle', festive: true, light: DIWALI, dark: modernDarkOf(DIWALI, '#FF8C42') },
+  { id: 'newyear', name: 'New Year', hint: 'Night sky and gold', festive: true, light: NEW_YEAR },
+  { id: 'eid', name: 'Eid', hint: 'Emerald and gold', festive: true, light: EID, dark: modernDarkOf(EID, '#2DD4BF') },
+];
+
+export const themeInfo = (id: string): ThemeInfo => THEMES.find((t) => t.id === id) ?? THEMES[0]!;
+
 export type Tone = 'green' | 'blue' | 'orange' | 'purple' | 'red' | 'gray' | 'pink' | 'teal';
 
-const TONES: Record<'light' | 'dark', Record<Tone, [string, string]>> = {
+const TONES: Record<'light' | 'dark' | 'modernLight' | 'modernDark', Record<Tone, [string, string]>> = {
+  modernLight: {
+    green: ['#DCFCE7', '#16A34A'],
+    blue: ['#DBEAFE', '#2563EB'],
+    orange: ['#FFEDD5', '#EA580C'],
+    purple: ['#EDE9FE', '#7C3AED'],
+    red: ['#FFE4E6', '#E11D48'],
+    gray: ['#F1F0F7', '#4B4868'],
+    pink: ['#FCE7F3', '#DB2777'],
+    teal: ['#CCFBF1', '#0D9488'],
+  },
+  modernDark: {
+    green: ['rgba(52,211,153,0.2)', '#4ADE80'],
+    blue: ['rgba(96,165,250,0.22)', '#7DB4FF'],
+    orange: ['rgba(251,146,60,0.22)', '#FDA65D'],
+    purple: ['rgba(167,139,250,0.24)', '#B9A6FF'],
+    red: ['rgba(251,113,133,0.22)', '#FF8A9B'],
+    gray: ['#24213D', '#D6D3EC'],
+    pink: ['rgba(244,114,182,0.22)', '#FF8AC6'],
+    teal: ['rgba(45,212,191,0.2)', '#5EEAD4'],
+  },
   light: {
     green: ['#E6F4EA', '#1E7F3A'],
     blue: ['#E5EEFB', '#0A66D6'],
@@ -106,7 +388,7 @@ const TONES: Record<'light' | 'dark', Record<Tone, [string, string]>> = {
 };
 
 export const tone = (p: Palette, t: Tone): { tint: string; fg: string } => {
-  const [tint, fg] = TONES[p.dark ? 'dark' : 'light'][t];
+  const [tint, fg] = TONES[p.modern ? (p.dark ? 'modernDark' : 'modernLight') : p.dark ? 'dark' : 'light'][t];
   return { tint, fg };
 };
 
@@ -238,37 +520,53 @@ export function categoryLook(categoryId: string | undefined, kind?: string): { i
 
 export type Appearance = 'system' | 'light' | 'dark';
 const APPEARANCE_KEY = 'appearance';
+/** Old name, kept for callers: the chosen theme. */
+export type Design = ThemeId;
+const DESIGN_KEY = 'design';
+/** Reads the saved theme. "modern" was the first Modern theme's name. */
+export const savedTheme = (raw: unknown): ThemeId => (raw === 'modern' ? 'aurora' : themeInfo(String(raw ?? 'basic')).id);
 
 interface ThemeValue {
   p: Palette;
   appearance: Appearance;
   setAppearance: (a: Appearance) => void;
+  design: Design;
+  setDesign: (d: Design) => void;
   /** Sets the icon and colour for one category; every screen redraws with it. */
   setLook: (categoryId: string, look: { icon: IconName; tone: Tone }) => void;
 }
 
-const ThemeContext = createContext<ThemeValue>({ p: LIGHT, appearance: 'system', setAppearance: () => undefined, setLook: () => undefined });
+const ThemeContext = createContext<ThemeValue>({ p: LIGHT, appearance: 'system', setAppearance: () => undefined, design: 'basic', setDesign: () => undefined, setLook: () => undefined });
 
 /** Follows the phone's light/dark setting unless the user picked one; the choice persists. */
 export function ThemeProvider({ settings, children }: { settings: Settings; children: ReactNode }) {
   const scheme = useColorScheme();
   const [appearance, setState] = useState<Appearance>(() => (settings.get(APPEARANCE_KEY) as Appearance | null) ?? 'system');
   const [looks, setLooks] = usePersisted<LookMap>(settings, LOOKS_KEY, {});
+  const [design, setDesignState] = useState<Design>(() => savedTheme(settings.get(DESIGN_KEY)));
   userLooks = looks;
   const value = useMemo<ThemeValue>(() => {
     const dark = appearance === 'dark' || (appearance === 'system' && scheme === 'dark');
     return {
-      p: dark ? DARK : LIGHT,
+      p: (() => {
+        const t = themeInfo(design);
+        return dark && t.dark ? t.dark : t.light;
+      })(),
       appearance,
+      design,
+      setDesign: (d) => {
+        settings.set(DESIGN_KEY, d);
+        setDesignState(d);
+      },
       setAppearance: (a) => {
         settings.set(APPEARANCE_KEY, a);
         setState(a);
       },
       setLook: (categoryId, look) => setLooks({ ...looks, [categoryId]: look }),
     };
-  }, [appearance, scheme, settings, looks, setLooks]);
+  }, [appearance, design, scheme, settings, looks, setLooks]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export const useTheme = (): ThemeValue => useContext(ThemeContext);
-export const palettes = { light: LIGHT, dark: DARK };
+export const palettes = { light: LIGHT, dark: DARK, modernLight: MODERN_LIGHT, modernDark: MODERN_DARK };

@@ -143,7 +143,7 @@ export default function NetWorth() {
         )}
         {points.length > 1 ? (
           <View style={{ marginTop: 8 }}>
-            <TrendLine values={points.map((x) => x.minor)} width={chartW} height={80} color={change !== null && change < 0 ? p.neg : p.on} />
+            <TrendLine testID="wealth.trend" values={points.map((x) => x.minor)} labels={points.map((x) => x.date)} format={fmt} width={chartW} height={80} color={change !== null && change < 0 ? p.neg : p.on} />
           </View>
         ) : null}
       </Card>
@@ -153,7 +153,7 @@ export default function NetWorth() {
           <GroupLabel>Breakup</GroupLabel>
           <Card style={{ padding: 16, gap: 14 }}>
             <View style={{ alignItems: 'center' }}>
-              <Donut parts={positive} size={168} stroke={22} />
+              <Donut testID="wealth.donut" parts={positive} format={fmt} size={168} stroke={22} />
             </View>
             {b.assets.map((x) => (
               <View key={x.key} testID={`wealth.part.${x.key}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

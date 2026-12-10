@@ -143,7 +143,7 @@ export default function Holding() {
           {loading ? (
             <ActivityIndicator />
           ) : values.length > 1 ? (
-            <TrendLine values={values} width={chartW} height={150} color={(change ?? 0) >= 0 ? p.pos : p.neg} />
+            <TrendLine testID="holding.trend" values={values} width={chartW} height={150} color={(change ?? 0) >= 0 ? p.pos : p.neg} format={(n) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })} />
           ) : (
             <Text style={{ fontSize: 13, color: p.sub, textAlign: 'center' }}>{fund && !fund.schemeCode ? 'The chart needs the fund’s ISIN. Import it from a CAS or Zerodha.' : 'No chart data right now.'}</Text>
           )}

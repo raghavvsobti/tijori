@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Dimensions, Keyboard, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Dimensions, Keyboard, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS, tone, useTheme, type IconName, type Tone } from '../lib/theme';
+import { Backdrop } from './glow';
+import { Enter, Fill, PressScale, SegmentThumb } from './motion';
 
 /** Building blocks that reproduce the approved design: grouped 16pt-radius cards on a gray
  *  background, 34pt large titles, 32pt tinted icon tiles, 15/13 row text. */
@@ -19,7 +21,7 @@ export function IconTile({ name, tint, size = 32 }: { name: IconName; tint: Tone
   const { p } = useTheme();
   const t = tone(p, tint);
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 4, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: p.modern ? size * 0.34 : size / 4, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={name} size={Math.round(size * 0.56)} color={t.fg} />
     </View>
   );
@@ -40,7 +42,12 @@ export function BrandMark({ size = 34 }: { size?: number }) {
       <Rect x={622} y={722} width={80} height={62} rx={18} fill="#fff" />
       <Rect x={252} y={222} width={520} height={520} rx={76} fill="#fff" />
       <Rect x={304} y={274} width={416} height={416} rx={44} fill="none" stroke="#1F6FDB" strokeWidth={18} />
-      <Path d="M606.0 482.0L628.0 482.0M589.4 544.0L608.4 555.0M544.0 589.4L555.0 608.4M482.0 606.0L482.0 628.0M420.0 589.4L409.0 608.4M374.6 544.0L355.6 555.0M358.0 482.0L336.0 482.0M374.6 420.0L355.6 409.0M420.0 374.6L409.0 355.6M482.0 358.0L482.0 336.0M544.0 374.6L555.0 355.6M589.4 420.0L608.4 409.0" stroke="#1F6FDB" strokeWidth={14} strokeLinecap="round" />
+      <Path
+        d="M606.0 482.0L628.0 482.0M589.4 544.0L608.4 555.0M544.0 589.4L555.0 608.4M482.0 606.0L482.0 628.0M420.0 589.4L409.0 608.4M374.6 544.0L355.6 555.0M358.0 482.0L336.0 482.0M374.6 420.0L355.6 409.0M420.0 374.6L409.0 355.6M482.0 358.0L482.0 336.0M544.0 374.6L555.0 355.6M589.4 420.0L608.4 409.0"
+        stroke="#1F6FDB"
+        strokeWidth={14}
+        strokeLinecap="round"
+      />
       <Circle cx={482} cy={482} r={100} fill="#1F6FDB" />
       <Circle cx={482} cy={482} r={26} fill="#fff" />
       <Path d="M482 456V398" stroke="#fff" strokeWidth={20} strokeLinecap="round" />
@@ -51,30 +58,16 @@ export function BrandMark({ size = 34 }: { size?: number }) {
 
 /** A tab screen: a fixed header (Tijori mark, title, round action buttons) over scrolling content.
  *  Content runs under the floating tab bar, so the bottom padding clears it. */
-export function Screen({
-  title,
-  eyebrow,
-  actions,
-  children,
-  testID,
-  bottomInset = 100,
-  footer,
-}: {
-  title?: string;
-  eyebrow?: string;
-  actions?: ReactNode;
-  children: ReactNode;
-  testID?: string;
-  bottomInset?: number;
-  footer?: ReactNode;
-}) {
+export function Screen({ title, eyebrow, actions, children, testID, bottomInset = 100, footer }: { title?: string; eyebrow?: string; actions?: ReactNode; children: ReactNode; testID?: string; bottomInset?: number; footer?: ReactNode }) {
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
   const kb = useKeyboardRoom();
+  const { width } = useWindowDimensions();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
+      {p.modern ? <Backdrop width={width} colors={p.hero} /> : null}
       {title ? (
-        <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.bg }}>
+        <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.modern ? 'transparent' : p.bg }}>
           <BrandMark size={36} />
           <View style={{ flex: 1, minWidth: 0 }}>
             {eyebrow ? (
@@ -89,12 +82,7 @@ export function Screen({
           {actions ? <View style={{ flexDirection: 'row', gap: 8 }}>{actions}</View> : null}
         </View>
       ) : null}
-      <ScrollView
-        testID={testID}
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset + insets.bottom + kb.room, gap: 12 }}
-        {...kb.scrollProps}
-      >
+      <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset + insets.bottom + kb.room, gap: 12 }} {...kb.scrollProps}>
         {children}
       </ScrollView>
       {footer}
@@ -142,24 +130,14 @@ export function useKeyboardRoom() {
   };
 }
 
-export function SheetScreen({
-  title,
-  left,
-  right,
-  children,
-  testID,
-}: {
-  title: string;
-  left?: ReactNode;
-  right?: ReactNode;
-  children: ReactNode;
-  testID?: string;
-}) {
+export function SheetScreen({ title, left, right, children, testID }: { title: string; left?: ReactNode; right?: ReactNode; children: ReactNode; testID?: string }) {
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
   const kb = useKeyboardRoom();
+  const { width } = useWindowDimensions();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
+      {p.modern ? <Backdrop width={width} colors={p.hero} /> : null}
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, height: insets.top + 50, flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1, alignItems: 'flex-start' }}>{left}</View>
         <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>
@@ -183,6 +161,31 @@ export function NavLink({ label, onPress, testID, color, bold }: { label: string
 
 export function CircleButton({ icon, onPress, label, testID }: { icon: IconName; onPress: () => void; label: string; testID?: string }) {
   const { p } = useTheme();
+  if (p.modern) {
+    return (
+      <PressScale
+        testID={testID}
+        accessibilityLabel={label}
+        onPress={onPress}
+        scaleTo={0.9}
+        style={{
+          width: 44,
+          height: 44,
+          borderRadius: 22,
+          backgroundColor: p.card,
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: p.accent,
+          shadowOpacity: 0.18,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 3,
+        }}
+      >
+        <Icon name={icon} size={20} color={p.accent} width={2.3} />
+      </PressScale>
+    );
+  }
   return (
     <Pressable
       testID={testID}
@@ -197,6 +200,14 @@ export function CircleButton({ icon, onPress, label, testID }: { icon: IconName;
 
 export function Card({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   const { p } = useTheme();
+  if (p.modern) {
+    // The shadow sits on the outer view; the inner one clips rows to the rounded corners.
+    return (
+      <Enter testID={testID} style={[{ borderRadius: p.radius, backgroundColor: p.card, shadowColor: '#2A1B7A', shadowOpacity: p.dark ? 0 : 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: p.dark ? 0 : 2 }, style]}>
+        <View style={{ borderRadius: p.radius, overflow: 'hidden' }}>{children}</View>
+      </Enter>
+    );
+  }
   return (
     <View testID={testID} style={[{ backgroundColor: p.card, borderRadius: 16, overflow: 'hidden' }, style]}>
       {children}
@@ -207,6 +218,7 @@ export function Card({ children, style, testID }: { children: ReactNode; style?:
 /** Uppercase 13pt group label above a card. */
 export function GroupLabel({ children, color }: { children: string; color?: string }) {
   const { p } = useTheme();
+  if (p.modern) return <Text style={{ marginTop: 6, marginHorizontal: 4, fontSize: 15, fontWeight: '700', letterSpacing: -0.2, color: color ?? p.text }}>{children}</Text>;
   return <Text style={{ marginTop: 4, marginHorizontal: 4, fontSize: 13, fontWeight: '600', color: color ?? p.sub, textTransform: 'uppercase' }}>{children}</Text>;
 }
 
@@ -327,16 +339,7 @@ export function SettingRow({
         {hint ? <Text style={{ fontSize: 12, color: p.sub, marginTop: 1 }}>{hint}</Text> : null}
       </View>
       {value ? <Text style={{ fontSize: 15, color: p.sub }}>{value}</Text> : null}
-      {onSwitch ? (
-        <Switch
-          testID={testID}
-          value={!!switchValue}
-          onValueChange={onSwitch}
-          trackColor={{ false: p.off, true: p.on }}
-          thumbColor="#FFFFFF"
-          ios_backgroundColor={p.off}
-        />
-      ) : null}
+      {onSwitch ? <Switch testID={testID} value={!!switchValue} onValueChange={onSwitch} trackColor={{ false: p.off, true: p.on }} thumbColor="#FFFFFF" ios_backgroundColor={p.off} /> : null}
       {onPress ? <Icon name="chevron" size={14} color={p.chev} width={2.4} /> : null}
     </View>
   );
@@ -356,6 +359,26 @@ export function SettingRow({
 
 export function Segmented<T extends string>({ options, value, onChange, testID }: { options: { key: T; label: string }[]; value: T; onChange: (v: T) => void; testID?: string }) {
   const { p } = useTheme();
+  const [w, setW] = useState(0);
+  if (p.modern) {
+    const index = Math.max(
+      0,
+      options.findIndex((o) => o.key === value),
+    );
+    return (
+      <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', padding: 3, borderRadius: 14, backgroundColor: p.fill }}>
+        <SegmentThumb index={index} count={options.length} width={w} inset={3} radius={11} color={p.accent} />
+        {options.map((o) => {
+          const on = o.key === value;
+          return (
+            <Pressable key={o.key} testID={testID ? `${testID}.${o.key}` : undefined} onPress={() => onChange(o.key)} style={{ flex: 1, height: 34, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: on ? p.onAccent : p.sub2 }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
   return (
     <View testID={testID} style={{ flexDirection: 'row', padding: 2, borderRadius: 9, backgroundColor: p.fill }}>
       {options.map((o) => {
@@ -389,6 +412,33 @@ export function Segmented<T extends string>({ options, value, onChange, testID }
 
 export function Pill({ label, dot, onPress, testID }: { label: string; dot?: string; onPress?: () => void; testID?: string }) {
   const { p } = useTheme();
+  if (p.modern) {
+    return (
+      <PressScale
+        testID={testID}
+        onPress={onPress}
+        scaleTo={0.94}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          paddingVertical: 7,
+          paddingHorizontal: 13,
+          borderRadius: 16,
+          backgroundColor: p.card,
+          alignSelf: 'flex-start',
+          shadowColor: '#2A1B7A',
+          shadowOpacity: p.dark ? 0 : 0.08,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: p.dark ? 0 : 1,
+        }}
+      >
+        {dot ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /> : null}
+        <Text style={{ fontSize: 13, fontWeight: '600', color: p.text }}>{label}</Text>
+      </PressScale>
+    );
+  }
   return (
     <Pressable testID={testID} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: p.card, alignSelf: 'flex-start' }}>
       {dot ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /> : null}
@@ -400,6 +450,43 @@ export function Pill({ label, dot, onPress, testID }: { label: string; dot?: str
 export function PrimaryButton({ label, onPress, testID, disabled, tone: t = 'accent' }: { label: string; onPress: () => void; testID?: string; disabled?: boolean; tone?: 'accent' | 'plain' }) {
   const { p } = useTheme();
   const plain = t === 'plain';
+  if (p.modern) {
+    return (
+      <PressScale
+        testID={testID}
+        disabled={disabled}
+        onPress={onPress}
+        scaleTo={0.97}
+        style={{
+          height: 52,
+          borderRadius: 16,
+          overflow: 'hidden',
+          backgroundColor: plain ? p.card : p.accent,
+          opacity: disabled ? 0.4 : 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: plain ? '#000' : p.accent,
+          shadowOpacity: plain ? 0.04 : 0.3,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: plain ? 1 : 4,
+        }}
+      >
+        {plain ? null : (
+          <Svg style={{ position: 'absolute' }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 52">
+            <Defs>
+              <LinearGradient id="btn" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.22} />
+                <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            <Rect width={100} height={52} fill="url(#btn)" />
+          </Svg>
+        )}
+        <Text style={{ fontSize: 17, fontWeight: '700', color: plain ? p.accent : p.onAccent }}>{label}</Text>
+      </PressScale>
+    );
+  }
   return (
     <Pressable
       testID={testID}
@@ -465,6 +552,13 @@ export function Empty({ title, body, testID }: { title: string; body?: string; t
 /** Thin progress bar, capped at 100%. */
 export function Bar({ pct, color }: { pct: number; color: string }) {
   const { p } = useTheme();
+  if (p.modern) {
+    return (
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(pct, 100) }} style={{ height: 8, borderRadius: 4, backgroundColor: p.track, overflow: 'hidden' }}>
+        <Fill pct={Math.max(2, Math.min(pct, 100))} color={color} radius={4} />
+      </View>
+    );
+  }
   return (
     <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(pct, 100) }} style={{ height: 6, borderRadius: 3, backgroundColor: p.track, overflow: 'hidden' }}>
       <View style={{ width: `${Math.max(2, Math.min(pct, 100))}%`, height: '100%', borderRadius: 3, backgroundColor: color }} />

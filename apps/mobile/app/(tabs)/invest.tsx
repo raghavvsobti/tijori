@@ -117,6 +117,8 @@ export default function Invest() {
   const parts = KINDS.filter((k) => value[k.key] > 0 && counted(k.key)).map((k) => ({
     minor: value[k.key],
     tone: k.tone,
+    label: k.label,
+    value: fmt(value[k.key]),
   }));
   const soon = upcomingInvestments(h.deposits, h.sips, today);
 

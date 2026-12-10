@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Card, GroupLabel, Screen, Segmented, SettingRow } from '../../components/ui';
+import { useThemePicker } from '../../components/theme-picker';
+import { CELEBRATE_KEY } from '../../lib/celebrate';
 import { useAppState } from '../../lib/app-state';
 import { useTheme, type Appearance } from '../../lib/theme';
 import { upiAccount } from '../../lib/upi-link';
@@ -57,10 +59,12 @@ function AlertsRow() {
 export default function Settings() {
   const router = useRouter();
   const { p, appearance, setAppearance } = useTheme();
+  const themes = useThemePicker();
   const { trackingOn, setTracking, catchup, catchupTotal, accounts, settings } = useAppState();
   const [lockOn, setLockOn] = usePersisted<boolean>(settings, APP_LOCK_KEY, true);
   const [lockable, setLockable] = useState(false);
   const [simple, setSimple] = usePersisted<boolean>(settings, 'simpleMode', false);
+  const [celebrate, setCelebrate] = usePersisted<boolean>(settings, CELEBRATE_KEY, true);
   useEffect(() => {
     void canLock().then(setLockable);
   }, []);
@@ -139,7 +143,16 @@ export default function Settings() {
         <SettingRow icon="lock" iconTone="green" label="Storage" value="On this phone" last />
       </Card>
 
-      <GroupLabel>Appearance</GroupLabel>
+      <GroupLabel>Theme</GroupLabel>
+      {themes.everyday}
+      <GroupLabel>Festival themes</GroupLabel>
+      {themes.festive}
+
+      <Card>
+        <SettingRow testID="settings.celebrate" icon="income" iconTone="green" label="Confetti when money comes in" hint="Salary, interest, any income" switchValue={celebrate} onSwitch={setCelebrate} last />
+      </Card>
+
+      <GroupLabel>Light or dark</GroupLabel>
       <Segmented<Appearance>
         testID="settings.appearance"
         options={[

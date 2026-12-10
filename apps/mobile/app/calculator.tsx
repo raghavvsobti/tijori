@@ -236,7 +236,7 @@ export default function Calculator() {
           ) : null}
           {groups.length ? (
             <View style={{ alignItems: 'center' }}>
-              <PairBars groups={groups} width={chartW} colorA={p.sub2} colorB={p.accent} />
+              <PairBars testID="calc.bars" groups={groups} width={chartW} colorA={p.sub2} colorB={p.accent} names={['Put in', 'Grows to']} format={fmt} />
             </View>
           ) : null}
           <View style={{ height: 0.5, backgroundColor: p.sep }} />
@@ -308,9 +308,7 @@ export default function Calculator() {
               const val = b ? b.value : lumpValue!;
               return (
                 <>
-                  <Text style={{ fontSize: 15, color: p.sub }}>
-                    {mode === 'sip' ? `${fmt(amount)} every month for the last ${backYears} years` : `${fmt(lump)} put in ${backYears} years ago`}
-                  </Text>
+                  <Text style={{ fontSize: 15, color: p.sub }}>{mode === 'sip' ? `${fmt(amount)} every month for the last ${backYears} years` : `${fmt(lump)} put in ${backYears} years ago`}</Text>
                   <Text testID="calc.backtest" style={{ fontSize: 22, fontWeight: '700', color: p.text }}>
                     {fmt(val)}
                   </Text>
