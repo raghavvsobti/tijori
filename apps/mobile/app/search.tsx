@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useRouter } from 'expo-router';
-import { formatMoney, type CurrencyCode } from '@tijori/core';
+import { formatMoney, type CurrencyCode, balancesAfter } from '@tijori/core';
 import { Card, Empty, GroupLabel, Icon, NavLink, Row, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
-import { formatSigned } from '../lib/format';
+import { balanceLine, formatSigned } from '../lib/format';
 import { entryMeta } from '../lib/present';
 import { groupByMonth, searchEntries, totalsOf, type Scope } from '../lib/search';
 import { categoryLook, useTheme } from '../lib/theme';
@@ -34,6 +34,7 @@ export default function Search() {
   const [currency, setCurrency] = useState<CurrencyCode | null>(null);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/activity'));
   const currencies = [...new Set(accounts.map((a) => a.currency))];
+  const after = useMemo(() => balancesAfter(store.entries()), [store, version]);
   const pool = store.entries().filter((e) => !currency || e.money.currency === currency);
   const results = searchEntries(pool, query, scope, categories, accounts);
   const totals = totalsOf(results);
@@ -101,6 +102,8 @@ export default function Search() {
                         meta={`${entryMeta(e, categories)} · ${Number(e.occurredAt.slice(8, 10))} ${g.month.slice(0, 3)}${e.note ? ` · ${e.note}` : ''}`}
                         value={formatSigned(e.money)}
                         valueColor={e.kind === 'transfer' ? p.sub : e.money.minor > 0 ? p.pos : p.text}
+                        {...balanceLine(after.get(e.id), accounts.find((a) => a.id === e.accountId)?.kind === 'card')}
+                        {...balanceLine(after.get(e.id), accounts.find((a) => a.id === e.accountId)?.kind === 'card')}
                         onPress={() => router.push({ pathname: '/entry', params: { id: e.id } })}
                         last={i === g.rows.length - 1}
                       />

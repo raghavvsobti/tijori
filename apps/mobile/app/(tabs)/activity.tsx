@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text, TextInput } from '../../components/text';
 import { useRouter } from 'expo-router';
-import type { CurrencyCode } from '@tijori/core';
+import { type CurrencyCode, balancesAfter } from '@tijori/core';
 import { Card, CircleButton, Empty, GroupLabel, Icon, Row, Screen, Segmented, Toast, noOutline } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
-import { formatSigned } from '../../lib/format';
+import { balanceLine, formatSigned } from '../../lib/format';
 import { accountLabel, categoryName, entryMeta, groupByDay, timeOf } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
 import { RECEIPTS_KEY, openAttachment, type Receipts } from '../../lib/attachments';
@@ -33,6 +33,7 @@ export default function Activity() {
     .filter((e) => e.kind !== 'opening' && keep(e.money.currency) && matches(e.merchant, categoryName(categories, e.categoryId), e.kind))
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
   const pending = trackingOn ? candidates.filter((c) => keep(c.money.currency) && matches(c.merchant)) : [];
+  const after = useMemo(() => balancesAfter(store.entries()), [store, version]);
   const currencies = [...new Set(accounts.map((a) => a.currency))];
   const warn = tone(p, 'orange');
 
@@ -108,6 +109,7 @@ export default function Activity() {
                       meta={`${entryMeta(e, categories)}${receipts[e.id] ? ' · Bill' : ''}`}
                       value={formatSigned(e.money)}
                       valueColor={e.kind === 'transfer' ? p.sub : e.money.minor > 0 ? p.pos : p.text}
+                      {...balanceLine(after.get(e.id), accounts.find((a) => a.id === e.accountId)?.kind === 'card')}
                       onPress={() => setRevealed((r) => (r === e.id ? null : e.id))}
                       last={i === g.rows.length - 1 && !open}
                     />

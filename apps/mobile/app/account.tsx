@@ -3,7 +3,8 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { balanceOf, formatMoney, money } from '@tijori/core';
+import { balanceOf, balancesAfter, formatMoney, money } from '@tijori/core';
+import { balanceLine } from '../lib/format';
 import { Card, GroupLabel, Icon, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
 import { detailLines, flowOf, transferText } from '../lib/account-view';
 import { useAppState } from '../lib/app-state';
@@ -35,6 +36,7 @@ export default function AccountScreen() {
   }
   const today = todayIso();
   const entries = store.entries();
+  const after = balancesAfter(entries);
   const fm = (minor: number) => formatMoney(money(minor, a.currency));
   const balance = balanceOf(a.id, a.currency, entries, balanceAsOf()).minor;
   const isCard = a.kind === 'card';
@@ -181,7 +183,15 @@ export default function AccountScreen() {
       {recent.length ? (
         <Card>
           {recent.map((e, i) => (
-            <Row key={e.id} title={e.merchant ?? e.kind} meta={e.occurredAt.slice(0, 10)} value={formatMoney(e.money, { signed: true })} valueColor={e.money.minor < 0 ? p.text : p.pos} last={i === recent.length - 1} />
+            <Row
+              key={e.id}
+              title={e.merchant ?? e.kind}
+              meta={e.occurredAt.slice(0, 10)}
+              value={formatMoney(e.money, { signed: true })}
+              valueColor={e.money.minor < 0 ? p.text : p.pos}
+              {...balanceLine(after.get(e.id), a.kind === 'card')}
+              last={i === recent.length - 1}
+            />
           ))}
         </Card>
       ) : (

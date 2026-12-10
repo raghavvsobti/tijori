@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { formatMoney, money, outstanding, entryKindFor } from '@tijori/core';
+import { balancesAfter, formatMoney, money, outstanding, entryKindFor } from '@tijori/core';
 import { Card, Empty, GroupLabel, Icon, IconTile, NavLink, SheetScreen, noOutline } from '../components/ui';
 import { FormInput, FormRow } from '../components/form';
 import { useAppState } from '../lib/app-state';
@@ -57,6 +57,7 @@ export default function EntryDetail() {
   const sms = sourceMessage(entry, store.recentMessages());
   const bill = receipts[entry.id];
   const look = categoryLook(edit.categoryId, entry.kind);
+  const after = balancesAfter(store.entries()).get(entry.id);
   // Cash withdrawals and pot moves are transfers the app made itself; their category stays put.
   const categorized = entry.kind === 'expense' || entry.kind === 'income' || entry.kind === 'refund' || entry.kind === 'investment' || (entry.kind === 'transfer' && (!entry.transferId || !!entry.categoryId));
   const cats = categorized ? categories.filter((c) => (entry.money.minor > 0 ? c.kind === 'income' || c.kind === 'transfer' : c.kind !== 'income')) : [];
@@ -109,6 +110,15 @@ export default function EntryDetail() {
         <Text style={{ fontSize: 13, color: p.sub }}>
           {whenLabel(entry.occurredAt, new Date())} · {accountLabel(accounts.find((a) => a.id === entry.accountId))}
         </Text>
+        {after ? (
+          <Text testID="entry.balance-after" style={{ fontSize: 13, fontWeight: '600', color: p.text }}>
+            {accounts.find((a) => a.id === entry.accountId)?.kind === 'card'
+              ? after.minor < 0
+                ? `Owed ${formatMoney(money(-after.minor, after.currency))} after this`
+                : 'Nothing owed after this'
+              : `Balance after this: ${formatMoney(after)}`}
+          </Text>
+        ) : null}
       </View>
 
       {error ? (

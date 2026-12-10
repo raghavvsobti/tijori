@@ -56,3 +56,14 @@ describe('transfers', () => {
     expect(f.singles.map((x) => x.id)).toEqual(['s']);
   });
 });
+
+describe('balancesAfter', () => {
+  it('gives each entry its account balance right after it, like a statement', async () => {
+    const { balancesAfter } = await import('./ledger');
+    const list = [e('o', 'liv', 625114, '2026-12-01T00:00', { kind: 'opening' }), e('b', 'liv', -600000, '2026-12-10T22:59'), e('x', 'enbd', -500, '2026-12-10T22:00'), e('a', 'liv', 1000, '2026-12-05T10:00')];
+    const m = balancesAfter(list);
+    expect(m.get('a')?.minor).toBe(626114);
+    expect(m.get('b')?.minor).toBe(26114);
+    expect(m.get('x')?.minor).toBe(-500);
+  });
+});

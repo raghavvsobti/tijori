@@ -211,6 +211,7 @@ export function Row({
   metaColor,
   value,
   valueColor,
+  subValue,
   chevron,
   onPress,
   onLongPress,
@@ -226,6 +227,8 @@ export function Row({
   metaColor?: string;
   value?: string;
   valueColor?: string;
+  /** A small second line under the value, such as the balance after this entry. */
+  subValue?: string;
   chevron?: boolean;
   onPress?: () => void;
   /** Hold the row: for a second action such as Duplicate. */
@@ -248,7 +251,16 @@ export function Row({
           </Text>
         ) : null}
       </View>
-      {value ? <Text style={{ fontSize: 15, fontWeight: '500', color: valueColor ?? p.text }}>{value}</Text> : null}
+      {value && subValue ? (
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={{ fontSize: 15, fontWeight: '500', color: valueColor ?? p.text }}>{value}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 12, color: p.sub2, fontVariant: ['tabular-nums'] }}>
+            {subValue}
+          </Text>
+        </View>
+      ) : value ? (
+        <Text style={{ fontSize: 15, fontWeight: '500', color: valueColor ?? p.text }}>{value}</Text>
+      ) : null}
       {trailing}
       {chevron ? <Icon name="chevron" size={14} color={p.chev} width={2.4} /> : null}
     </View>

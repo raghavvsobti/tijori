@@ -57,6 +57,22 @@ export function makeTransfer(t: TransferInput): Transfer {
   return out;
 }
 
+/**
+ * Each entry's account balance right after it, like the balance column on a bank statement.
+ * Entries at the same minute keep the order they were saved in.
+ */
+export function balancesAfter(entries: readonly Entry[]): Map<string, Money> {
+  const order = entries.map((e, i) => ({ e, i })).sort((a, b) => a.e.occurredAt.localeCompare(b.e.occurredAt) || a.i - b.i);
+  const run = new Map<string, number>();
+  const out = new Map<string, Money>();
+  for (const { e } of order) {
+    const bal = (run.get(e.accountId) ?? 0) + e.money.minor;
+    run.set(e.accountId, bal);
+    out.set(e.id, money(bal, e.money.currency));
+  }
+  return out;
+}
+
 export const REFUND_WINDOW_DAYS = 60;
 
 /** Find the purchase a refund belongs to: same merchant, refund ≤ purchase, within 60 days before. */
