@@ -1,5 +1,25 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BANK_PROFILES, DEFAULT_CATEGORIES, balanceOf, checkBalance, money, ruleFromChoice, type Account, type Category, type CategoryKind, type CurrencyCode, type Entry } from '@tijori/core';
+import {
+  BANK_PROFILES,
+  DEFAULT_CATEGORIES,
+  DEPOSIT_CATEGORY_ID,
+  PAIR_MINUTES,
+  TRANSFER_CATEGORY_ID,
+  asTransfer,
+  entryKindFor,
+  findPartner,
+  looksLikeTransfer,
+  transferCategory,
+  balanceOf,
+  checkBalance,
+  money,
+  ruleFromChoice,
+  type Account,
+  type Category,
+  type CategoryKind,
+  type CurrencyCode,
+  type Entry,
+} from '@tijori/core';
 import { processMessage, type AppStorage, type CaptureStore, type Candidate, type Settings, type StoreSeed } from '@tijori/capture';
 import { openStorage } from './store-factory';
 import { newId } from './ids';
@@ -92,18 +112,86 @@ interface AppStateValue {
   replaceEntries: (removeIds: readonly string[], add: readonly Entry[]) => void;
   /** Saves edits to an existing entry (same id): category, note, merchant, time, account. */
   updateEntry: (entry: Entry) => void;
+  /** Turns found pairs into linked transfers and files lone transfer-category entries as transfers. Returns how many entries changed. */
+  fixTransfers: (pairs: readonly (readonly [Entry, Entry])[], singles: readonly Entry[]) => number;
   undoDelete: () => void;
   canUndo: boolean;
   /** "<merchant|kind> deleted", for the undo toast. Null once there's nothing to undo. */
   lastDeletedLabel: string | null;
 }
 
+type Store = AppStorage['store'];
+
+/**
+ * Saves an entry. A transfer with no twin yet looks for the other leg on another account (a saved entry or a
+ * waiting SMS) and links both, so the move counts as neither spending nor earning.
+ */
+function linkTransfer(store: Store, entry: Entry): void {
+  if (entry.kind !== 'transfer' || entry.transferId) {
+    store.saveEntry(entry);
+    return;
+  }
+  const entries = store.entries().filter((e) => e.id !== entry.id && !e.transferId && (e.kind === 'expense' || e.kind === 'income' || e.kind === 'transfer'));
+  const candidates = store.candidates();
+  const twin = findPartner(entry, [...entries.map((e) => ({ ...e, isCandidate: false as const })), ...candidates.map((c) => ({ ...c, isCandidate: true as const }))], PAIR_MINUTES);
+  if (!twin) {
+    store.saveEntry(entry);
+    return;
+  }
+  const transferId = newId('trf');
+  let other: Entry;
+  if (twin.isCandidate) {
+    store.removeCandidate(twin.id);
+    other = { id: newId('ent'), accountId: twin.accountId, kind: 'transfer', money: twin.money, occurredAt: twin.occurredAt, source: 'sms', rawMessageId: twin.rawMessageId, ...(twin.merchant ? { merchant: twin.merchant } : {}) };
+  } else {
+    const { isCandidate: _c, ...e } = twin;
+    store.deleteEntry(e.id);
+    other = e;
+  }
+  for (const e of asTransfer(entry, other, transferId, entry.categoryId ?? transferCategory(store.categories())?.id)) store.saveEntry(e);
+}
+
+/**
+ * Once per install: adds the Internal transfer and Deposit categories, and turns a category the user made for
+ * transfers ("Internal Transfer") into a transfer category, so its entries stop counting as spending.
+ */
+function upgradeTransferCategories(storage: AppStorage): void {
+  const store = storage.store;
+  const cats = store.categories();
+  if (!cats.length) return;
+  const theirs = cats.filter((c) => c.id !== TRANSFER_CATEGORY_ID && c.kind !== 'transfer' && looksLikeTransfer(c.name));
+  for (const c of theirs) {
+    store.saveCategory({ ...c, kind: 'transfer' });
+    for (const e of store.entries().filter((x) => x.categoryId === c.id && (x.kind === 'expense' || x.kind === 'income'))) {
+      store.deleteEntry(e.id);
+      store.saveEntry({ ...e, kind: 'transfer' });
+    }
+  }
+  const builtIn = DEFAULT_CATEGORIES.find((c) => c.id === TRANSFER_CATEGORY_ID)!;
+  if (!cats.some((c) => c.id === TRANSFER_CATEGORY_ID) && !theirs.length && !cats.some((c) => c.kind === 'transfer')) store.saveCategory(builtIn);
+  if (!cats.some((c) => c.id === DEPOSIT_CATEGORY_ID)) store.saveCategory(DEFAULT_CATEGORIES.find((c) => c.id === DEPOSIT_CATEGORY_ID)!);
+  // Their own transfer category gets the transfer icon, unless they picked one.
+  const looks = readJson<Record<string, unknown>>(storage.settings, 'categoryLooks', {});
+  const next = { ...looks };
+  for (const c of theirs) if (!next[c.id]) next[c.id] = { icon: 'transfer', tone: 'blue' };
+  if (theirs.length) writeJson(storage.settings, 'categoryLooks', next);
+}
+
+const TRANSFER_UPGRADE = 'transferCategoriesV1';
+
 const AppStateContext = createContext<AppStateValue | null>(null);
 
 export function AppStateProvider({ children, storage: injected }: { children: ReactNode; storage?: AppStorage }) {
   // Opened once per launch. Re-running this on every render would reopen (and on a device,
   // wipe) the database each time a screen updated.
-  const [storage] = useState<AppStorage>(() => injected ?? openStorage());
+  const [storage] = useState<AppStorage>(() => {
+    const s = injected ?? openStorage();
+    if (s.settings.get(TRANSFER_UPGRADE) !== '1') {
+      upgradeTransferCategories(s);
+      if (s.store.categories().length) s.settings.set(TRANSFER_UPGRADE, '1');
+    }
+    return s;
+  });
   const offlineInbox = useRef<{ sender: string; body: string; at: string }[]>([]);
   const lastDeleted = useRef<Entry | null>(null);
   const [version, setVersion] = useState(0);
@@ -236,7 +324,10 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       const entry: Entry = {
         id: newId('ent'),
         accountId: candidate.accountId,
-        kind: candidate.money.minor < 0 ? 'expense' : 'income',
+        kind: entryKindFor(
+          store.categories().find((c) => c.id === categoryId),
+          candidate.money.minor,
+        ),
         money: candidate.money,
         occurredAt: candidate.occurredAt,
         source: 'sms',
@@ -244,9 +335,9 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
         categoryId,
         ...(candidate.merchant ? { merchant: candidate.merchant } : {}),
       };
-      store.saveEntry(entry);
-      if (alwaysUse && candidate.merchant) store.addRule(ruleFromChoice(candidate.merchant, categoryId, newId('rule')));
       store.removeCandidate(candidateId);
+      linkTransfer(store, entry);
+      if (alwaysUse && candidate.merchant) store.addRule(ruleFromChoice(candidate.merchant, categoryId, newId('rule')));
       setCatchup((prev) => (prev ? prev.filter((c) => c.id !== candidateId) : prev));
       bump();
     },
@@ -375,10 +466,46 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
 
   const updateEntry = useCallback(
     (entry: Entry) => {
+      const store = storage.store;
+      const before = store.entries().find((e) => e.id === entry.id);
+      // Moved out of transfers: the twin keeps its own kind but is no longer linked to this one.
+      if (before?.transferId && entry.kind !== 'transfer') {
+        const twin = store.entries().find((e) => e.transferId === before.transferId && e.id !== entry.id);
+        if (twin) {
+          const { transferId: _t, ...rest } = twin;
+          store.deleteEntry(twin.id);
+          store.saveEntry(rest);
+        }
+        const { transferId: _drop, ...plain } = entry;
+        entry = plain;
+      }
       // The store has no update: saveEntry is an insert, so swap the old row for the edited one.
-      storage.store.deleteEntry(entry.id);
-      storage.store.saveEntry(entry);
+      store.deleteEntry(entry.id);
+      linkTransfer(store, entry);
       bump();
+    },
+    [bump, storage],
+  );
+
+  const fixTransfers = useCallback(
+    (pairs: readonly (readonly [Entry, Entry])[], singles: readonly Entry[]): number => {
+      const store = storage.store;
+      const categoryId = transferCategory(store.categories())?.id;
+      let n = 0;
+      for (const [a, b] of pairs) {
+        for (const e of asTransfer(a, b, newId('trf'), categoryId)) {
+          store.deleteEntry(e.id);
+          store.saveEntry(e);
+          n++;
+        }
+      }
+      for (const e of singles) {
+        store.deleteEntry(e.id);
+        store.saveEntry({ ...e, kind: 'transfer' });
+        n++;
+      }
+      bump();
+      return n;
     },
     [bump, storage],
   );
@@ -451,6 +578,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     deleteEntry,
     replaceEntries,
     updateEntry,
+    fixTransfers,
     undoDelete,
     canUndo: lastDeleted.current !== null,
     lastDeletedLabel,

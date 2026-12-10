@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { findTransferFixes } from '@tijori/core';
 import { AppState, Linking, Platform, View } from 'react-native';
 import { Text } from '../../components/text';
 import { useRouter } from 'expo-router';
@@ -61,7 +62,11 @@ export default function Settings() {
   const router = useRouter();
   const { p, appearance, setAppearance, demo, setDemo, hidden, setHidden } = useTheme();
   const themes = useThemePicker();
-  const { trackingOn, setTracking, catchup, catchupTotal, accounts, settings } = useAppState();
+  const { trackingOn, setTracking, catchup, catchupTotal, accounts, settings, store, categories, version } = useAppState();
+  const twice = useMemo(() => {
+    const f = findTransferFixes(store.entries(), categories);
+    return f.pairs.length + f.singles.length;
+  }, [store, categories, version]);
   const [lockOn, setLockOn] = usePersisted<boolean>(settings, APP_LOCK_KEY, true);
   const [lockSound, setLockSound] = usePersisted<boolean>(settings, UNLOCK_SOUND_KEY, true);
   const [lockable, setLockable] = useState(false);
@@ -126,6 +131,14 @@ export default function Settings() {
       <GroupLabel>Data & privacy</GroupLabel>
       <Card>
         <SettingRow testID="settings.statements" icon="bills" iconTone="blue" label="Statements & audit" hint="Check a month against your bank" onPress={() => router.push('/statements')} />
+        <SettingRow
+          testID="settings.transfers"
+          icon="transfer"
+          iconTone="blue"
+          label="Own account transfers"
+          hint={twice ? `${twice} counted twice. Tap to fix` : 'Moves between your accounts, kept out of spending'}
+          onPress={() => router.push('/transfers')}
+        />
         <SettingRow testID="settings.activity-log" icon="log" iconTone="gray" label="Activity log" onPress={() => router.push('/activity-log')} />
         {lockable ? (
           <SettingRow

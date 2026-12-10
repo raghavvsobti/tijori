@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_CATEGORIES, money, profilesFor } from '@tijori/core';
+import { aRawMessage, anAccount } from '@tijori/test-kit';
+import { MemoryStore } from './memory-store';
+import { processMessage } from './pipeline';
+
+const hdfc = anAccount({ id: 'hdfc', currency: 'INR', institution: 'HDFC', last4: '1234', smsSenders: ['HDFCBK'] });
+const sbi = anAccount({ id: 'sbi', currency: 'INR', institution: 'SBI', last4: '5678', smsSenders: ['SBIINB'] });
+
+function setup() {
+  const store = new MemoryStore([hdfc, sbi], [], [], [...DEFAULT_CATEGORIES]);
+  let n = 0;
+  const ctx = { store, trackingOn: true, newId: (p: string) => `${p}_${++n}`, profiles: profilesFor([hdfc, sbi]) };
+  return { store, ctx };
+}
+const out = (at: string, amount = '2,000.00') => aRawMessage({ sender: 'VM-HDFCBK-S', body: `Rs ${amount} debited from a/c **1234 on 10-12-26`, receivedAt: at });
+const inn = (at: string, amount = '2,000.00') => aRawMessage({ sender: 'VM-SBIINB-S', body: `Your A/c XX5678 is credited with Rs ${amount} on 10-12-26 by NEFT`, receivedAt: at });
+
+describe('own account transfers', () => {
+  it('pairs a debit and the same credit on another own account into one transfer', () => {
+    const { store, ctx } = setup();
+    expect(processMessage(out('2026-12-10T22:26'), ctx)).toBe('candidate');
+    expect(processMessage(inn('2026-12-10T22:27'), ctx)).toBe('saved');
+    expect(store.candidates()).toHaveLength(0);
+    const legs = store.entries().filter((e) => e.kind === 'transfer');
+    expect(legs.map((e) => e.money)).toEqual(expect.arrayContaining([money(-200000, 'INR'), money(200000, 'INR')]));
+    expect(new Set(legs.map((e) => e.transferId)).size).toBe(1);
+    expect(legs.every((e) => e.categoryId === 'own-transfer')).toBe(true);
+    expect(store.entries().some((e) => e.kind === 'expense' || e.kind === 'income')).toBe(false);
+    expect(store.events()).toContainEqual(expect.objectContaining({ type: 'own-transfer' }));
+  });
+
+  it('pairs with an already saved spend too', () => {
+    const { store, ctx } = setup();
+    processMessage(out('2026-12-10T10:00'), ctx);
+    const c = store.candidates()[0]!;
+    store.removeCandidate(c.id);
+    store.saveEntry({ id: 'e1', accountId: 'hdfc', kind: 'expense', money: c.money, occurredAt: c.occurredAt, source: 'sms', categoryId: 'shopping' });
+    expect(processMessage(inn('2026-12-10T10:05'), ctx)).toBe('saved');
+    expect(store.entries().find((e) => e.id === 'e1')).toMatchObject({ kind: 'transfer', categoryId: 'own-transfer' });
+  });
+
+  it('leaves a different amount, or one hours later, alone', () => {
+    const { store, ctx } = setup();
+    processMessage(out('2026-12-10T10:00'), ctx);
+    expect(processMessage(inn('2026-12-10T10:02', '2,000.50'), ctx)).toBe('candidate');
+    expect(processMessage(inn('2026-12-10T14:00'), ctx)).toBe('candidate');
+    expect(store.candidates()).toHaveLength(3);
+  });
+});

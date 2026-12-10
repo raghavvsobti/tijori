@@ -49,7 +49,7 @@ export default function Prompt() {
       position={position}
       total={catchupTotal}
       queued={list.length}
-      categories={categories.filter((c) => (current.money.minor < 0 ? c.kind === 'expense' : c.kind === 'income'))}
+      categories={categories.filter((c) => (current.money.minor < 0 ? c.kind !== 'income' : c.kind === 'income' || c.kind === 'transfer'))}
       account={accounts.find((a) => a.id === current.accountId)}
       sms={raw?.body}
       sender={raw?.sender}

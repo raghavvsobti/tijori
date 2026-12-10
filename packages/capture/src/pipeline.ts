@@ -7,6 +7,9 @@ import {
   normalizeSender,
   UPI_SENDERS,
   makeTransfer,
+  findPartner,
+  transferCategory,
+  AUTO_PAIR_MINUTES,
   pairRefund,
   parseBankSms,
   senderMatches,
@@ -69,6 +72,8 @@ export type LogEvent =
   /** Money moved between a bank and its savings pot. */
   | { type: 'pot-transfer'; transferId: string }
   | { type: 'pot-interest'; entryId: string }
+  /** A debit on one own account and the same credit on another, minutes apart: one transfer, not a spend and an income. */
+  | { type: 'own-transfer'; transferId: string }
   | { type: 'balance-check'; accountId: string; check: BalanceCheck }
   /** A bank SMS and a UPI app notification for one payment: the later one is not counted again. */
   | { type: 'echo'; messageId: string; matchedMessageId: string };
@@ -175,6 +180,14 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
     return 'saved';
   }
 
+  if (!parsed.isRefund) {
+    const own = ownTransfer(ctx, raw, account, signed);
+    if (own) {
+      if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
+      return 'saved';
+    }
+  }
+
   if (parsed.isRefund) {
     const entry: Entry = { id: ctx.newId('ent'), accountId: account.id, kind: 'refund', money: signed, occurredAt: raw.receivedAt, source: 'sms', rawMessageId: raw.id, ...(parsed.merchant ? { merchant: parsed.merchant } : {}) };
     const original = pairRefund(entry, store.entries());
@@ -218,6 +231,49 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   // The candidate is not yet an entry, so compare the SMS balance against entries plus this amount.
   if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt, signed);
   return 'candidate';
+}
+
+/**
+ * The other leg of a move between two of the user's own accounts: the same amount the other way, on another
+ * account, minutes ago. Both become one linked transfer, so the move counts as neither spending nor earning.
+ */
+function ownTransfer(ctx: CaptureContext, raw: RawMessage, account: Account, signed: Money): boolean {
+  const { store } = ctx;
+  const legs = [
+    ...store
+      .entries()
+      .filter((e) => e.source === 'sms' && !e.transferId && (e.kind === 'expense' || e.kind === 'income'))
+      .map((e) => ({ accountId: e.accountId, money: e.money, occurredAt: e.occurredAt, entry: e as Entry | undefined, candidate: undefined as Candidate | undefined })),
+    ...store.candidates().map((c) => ({ accountId: c.accountId, money: c.money, occurredAt: c.occurredAt, entry: undefined as Entry | undefined, candidate: c as Candidate | undefined })),
+  ];
+  const twin = findPartner({ accountId: account.id, money: signed, occurredAt: raw.receivedAt }, legs, AUTO_PAIR_MINUTES);
+  if (!twin) return false;
+  const transferId = ctx.newId('trf');
+  const categoryId = transferCategory(store.categories())?.id;
+  const leg = (e: Entry): Entry => ({ ...e, kind: 'transfer', transferId, ...(categoryId ? { categoryId } : {}) });
+  if (twin.entry) {
+    store.deleteEntry(twin.entry.id);
+    store.saveEntry(leg(twin.entry));
+  } else if (twin.candidate) {
+    const c = twin.candidate;
+    store.removeCandidate(c.id);
+    store.saveEntry(leg({ id: ctx.newId('ent'), accountId: c.accountId, kind: 'transfer', money: c.money, occurredAt: c.occurredAt, source: 'sms', rawMessageId: c.rawMessageId, ...(c.merchant ? { merchant: c.merchant } : {}) }));
+  }
+  const toName = store.accounts().find((a) => a.id === twin.accountId)?.institution;
+  store.saveEntry(
+    leg({
+      id: ctx.newId('ent'),
+      accountId: account.id,
+      kind: 'transfer',
+      money: signed,
+      occurredAt: raw.receivedAt,
+      source: 'sms',
+      rawMessageId: raw.id,
+      merchant: toName ? `${signed.minor < 0 ? 'To' : 'From'} ${toName}` : 'Own account transfer',
+    }),
+  );
+  store.log({ type: 'own-transfer', transferId });
+  return true;
 }
 
 function skip(ctx: CaptureContext, raw: RawMessage, reason: Extract<LogEvent, { type: 'skipped' }>['reason']): Outcome {

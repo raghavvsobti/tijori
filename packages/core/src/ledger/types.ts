@@ -36,7 +36,8 @@ export interface Entry {
   note?: string;
 }
 
-export type CategoryKind = 'expense' | 'income' | 'investment';
+/** `transfer`: money between the user's own accounts. Entries filed under it never count as spending or earning. */
+export type CategoryKind = 'expense' | 'income' | 'investment' | 'transfer';
 
 export interface Category {
   id: string;

@@ -13,4 +13,6 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'family-support', name: 'Family Support', kind: 'expense' },
   { id: 'salary', name: 'Salary', kind: 'income' },
   { id: 'other-income', name: 'Other income', kind: 'income' },
+  { id: 'own-transfer', name: 'Internal transfer', kind: 'transfer' },
+  { id: 'deposit', name: 'Deposit (FD/RD)', kind: 'investment' },
 ];

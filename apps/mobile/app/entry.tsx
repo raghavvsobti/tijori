@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { formatMoney, money, outstanding } from '@tijori/core';
+import { formatMoney, money, outstanding, entryKindFor } from '@tijori/core';
 import { Card, Empty, GroupLabel, Icon, IconTile, NavLink, SheetScreen, noOutline } from '../components/ui';
 import { FormInput, FormRow } from '../components/form';
 import { useAppState } from '../lib/app-state';
@@ -57,8 +57,9 @@ export default function EntryDetail() {
   const sms = sourceMessage(entry, store.recentMessages());
   const bill = receipts[entry.id];
   const look = categoryLook(edit.categoryId, entry.kind);
-  const categorized = entry.kind === 'expense' || entry.kind === 'income' || entry.kind === 'refund';
-  const cats = categorized ? categories.filter((c) => (entry.money.minor > 0 ? c.kind !== 'expense' : c.kind === 'expense')) : [];
+  // Cash withdrawals and pot moves are transfers the app made itself; their category stays put.
+  const categorized = entry.kind === 'expense' || entry.kind === 'income' || entry.kind === 'refund' || entry.kind === 'investment' || (entry.kind === 'transfer' && (!entry.transferId || !!entry.categoryId));
+  const cats = categorized ? categories.filter((c) => (entry.money.minor > 0 ? c.kind === 'income' || c.kind === 'transfer' : c.kind !== 'income')) : [];
   const sameCurrency = accounts.filter((a) => a.currency === entry.money.currency);
   const canSplit = entry.money.minor < 0 && entry.kind !== 'transfer';
   const splitWith = (splits[entry.id] ?? []).map((pid) => people.find((x) => x.id === pid)).filter((x): x is Person => !!x);
@@ -83,7 +84,10 @@ export default function EntryDetail() {
       setPeople([...people, ...made]);
       setSplits({ ...splits, [entry.id]: [...(splits[entry.id] ?? []), ...made.map((x) => x.id)] });
     }
-    updateEntry(r.entry);
+    const picked = categories.find((c) => c.id === r.entry.categoryId);
+    // The category decides the kind: transfers and deposits stop counting as spending. A refund stays a refund.
+    const kind = categorized && picked ? (entry.kind === 'refund' && (picked.kind === 'expense' || picked.kind === 'income') ? 'refund' : entryKindFor(picked, entry.money.minor)) : r.entry.kind;
+    updateEntry({ ...r.entry, kind });
     close();
   };
 
