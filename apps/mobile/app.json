@@ -16,7 +16,7 @@
       "package": "com.tijori.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#EFEBE1"
+        "backgroundColor": "#1E3328"
       },
       "permissions": ["android.permission.READ_SMS", "android.permission.RECEIVE_SMS"]
     },
