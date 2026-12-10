@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, Vie
 import { Text } from '../components/text';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { LockBackdrop } from '../components/lock-backdrop';
+import { DoorHardware, OPEN, OPEN_MS } from '../components/lock-door';
 import { BrandMark, Icon } from '../components/ui';
 import { useAppState } from './app-state';
 import { usePersisted } from './persisted';
@@ -88,6 +89,24 @@ export function AppLock({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [open]);
 
+  // What is inside the safe: a warm light as the door cracks open, and the app easing forward into place.
+  const glow = open.interpolate({ inputRange: [0, OPEN.swing, OPEN.swing + 0.1, 1], outputRange: [0, 0.75, 0.6, 0] });
+  const settle = open.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: [0.92, 0.92, 1], easing: Easing.out(Easing.cubic) });
+
+  // Test builds on the web have no fingerprint: a 'tijori-test-lock' event shows the lock so the opening can be watched.
+  const [demo, setDemo] = useState(false);
+  useEffect(() => {
+    if (!isTestMode() || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const on = () => setDemo(true);
+    window.addEventListener('tijori-test-lock', on);
+    return () => window.removeEventListener('tijori-test-lock', on);
+  }, []);
+  const openDemo = () => {
+    setOpening(true);
+    setDemo(false);
+    playOpen(open, () => setOpening(false));
+  };
+
   const showing = active && locked;
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
@@ -101,8 +120,9 @@ export function AppLock({ children }: { children: ReactNode }) {
 
   return (
     <View style={{ flex: 1 }}>
-      {children}
-      {showing || opening || (enabled && onboarded && supported === null) ? <LockView failed={failed} canUnlock={supported === true} onUnlock={() => void ask()} open={opening ? open : undefined} /> : null}
+      <Animated.View style={{ flex: 1, ...(opening ? { transform: [{ scale: settle }] } : {}) }}>{children}</Animated.View>
+      {opening ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#F6DC8A', opacity: glow }} /> : null}
+      {showing || opening || demo || (enabled && onboarded && supported === null) ? <LockView failed={failed} canUnlock={supported === true || demo} onUnlock={demo ? openDemo : () => void ask()} open={opening ? open : undefined} /> : null}
     </View>
   );
 }
@@ -111,8 +131,8 @@ export function AppLock({ children }: { children: ReactNode }) {
 export function playOpen(open: Animated.Value, done: () => void): void {
   open.setValue(0);
   const run = (reduce: boolean) => {
-    if (reduce) open.setValue(0.9);
-    Animated.timing(open, { toValue: 1, duration: reduce ? 180 : 1050, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }).start(() => done());
+    if (reduce) open.setValue(0.92);
+    Animated.timing(open, { toValue: 1, duration: reduce ? 180 : OPEN_MS, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }).start(() => done());
   };
   AccessibilityInfo.isReduceMotionEnabled().then(run, () => run(false));
 }
@@ -139,23 +159,33 @@ export function LockView({
   const btn = same ? ink : p.accent;
   const onBtn = same ? wall : p.onAccent;
   const sub = p.modern ? mix(p.onHero, p.hero[0], 0.25) : p.sub;
-  const ease = Easing.inOut(Easing.cubic);
-  const spin = open?.interpolate({ inputRange: [0, 0.42, 1], outputRange: ['0deg', '-150deg', '-150deg'], easing: ease });
-  const swing = open?.interpolate({ inputRange: [0, 0.42, 1], outputRange: ['0deg', '0deg', '-98deg'], easing: Easing.inOut(Easing.quad) });
-  const doorOpacity = open?.interpolate({ inputRange: [0, 0.9, 1], outputRange: [1, 1, 0] });
-  const wordsOpacity = open?.interpolate({ inputRange: [0, 0.22, 1], outputRange: [1, 0, 0] });
-  const pulse = open?.interpolate({ inputRange: [0, 0.34, 0.42, 0.5, 1], outputRange: [1, 1, 1.12, 1, 1] });
-  const shade = open?.interpolate({ inputRange: [0, 0.42, 1], outputRange: [0, 0, 0.32] });
+  const { width } = useWindowDimensions();
+  // The rings behind turn with the dial. Then a small jolt as the lever drops, and the door swings away on its left hinges.
+  const spin = open?.interpolate({ inputRange: [0, OPEN.zoom, OPEN.turnA, OPEN.turnB, 1], outputRange: ['0deg', '0deg', '-60deg', '-20deg', '-20deg'], easing: Easing.inOut(Easing.quad) });
+  const swing = open?.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: ['0deg', '0deg', '-100deg'], easing: Easing.bezier(0.55, 0, 0.35, 1) });
+  const jolt = open?.interpolate({ inputRange: [0, OPEN.lever - 0.03, OPEN.lever, OPEN.lever + 0.03, OPEN.lever + 0.06, 1], outputRange: [0, 0, 4, -2, 0, 0] });
+  const doorOpacity = open?.interpolate({ inputRange: [0, 0.92, 1], outputRange: [1, 1, 0] });
+  const wordsOpacity = open?.interpolate({ inputRange: [0, OPEN.zoom * 0.7, 1], outputRange: [1, 0, 0] });
+  const markOpacity = open?.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [1, 0, 0] });
+  const markGrow = open?.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [1, 2.4, 2.4], easing: Easing.out(Easing.cubic) });
+  const shade = open?.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: [0, 0, 0.38] });
   const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
   return (
     <Animated.View
       testID="lock.screen"
       pointerEvents={open ? 'none' : 'auto'}
-      style={{ ...fill, alignItems: 'center', justifyContent: 'center', padding: 32, transformOrigin: 'left center', ...(open ? { opacity: doorOpacity, transform: [{ perspective: 1400 }, { rotateY: swing! }] } : {}) }}
+      style={{
+        ...fill,
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 32,
+        transformOrigin: 'left center',
+        ...(open ? { opacity: doorOpacity, transform: [{ perspective: 1400 }, { translateX: jolt! }, { rotateY: swing! }] } : {}),
+      }}
     >
       <LockBackdrop ink={ink} fill={wall} spin={spin} />
       <View style={{ alignItems: 'center', gap: 14, marginTop: -height * 0.1 }}>
-        <Animated.View style={pulse ? { transform: [{ scale: pulse }] } : undefined}>
+        <Animated.View style={markGrow ? { opacity: markOpacity, transform: [{ scale: markGrow }] } : undefined}>
           <BrandMark size={92} />
         </Animated.View>
         <Animated.View style={{ alignItems: 'center', gap: 14, ...(wordsOpacity ? { opacity: wordsOpacity } : {}) }}>
@@ -177,6 +207,7 @@ export function LockView({
           </Pressable>
         </Animated.View>
       ) : null}
+      {open ? <DoorHardware open={open} width={Math.min(width, 460)} cy={height * 0.4} ink={ink} /> : null}
       {shade ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#000000', opacity: shade }} /> : null}
     </Animated.View>
   );
