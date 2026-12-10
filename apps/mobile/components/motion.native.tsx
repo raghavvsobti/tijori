@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, Text, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Text } from './text';
 import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 /** Motion for the Modern design, on the phone. Everything runs on the UI thread; the web build and tests use motion.tsx instead. */

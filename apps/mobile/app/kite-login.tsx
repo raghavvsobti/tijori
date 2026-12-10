@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
+import { Text } from '../components/text';
 import { WebView } from 'react-native-webview';
 import { useRouter } from 'expo-router';
 import { NavLink, SheetScreen } from '../components/ui';

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BANK_PROFILES, balanceOf, findProfile, formatMoney, type Account, type AccountKind, type CurrencyCode } from '@tijori/core';
 import { Card, GroupLabel, NavLink, PrimaryButton, Segmented, SheetScreen, noOutline } from '../components/ui';

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../components/text';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { balanceOf, formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, Empty, GroupLabel, NavLink, PrimaryButton, Segmented, SheetScreen } from '../components/ui';

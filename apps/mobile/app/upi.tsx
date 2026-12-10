@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AppState, Platform, Text } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { UPI_APPS } from '@tijori/core';
 import { Card, GroupLabel, Icon, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';

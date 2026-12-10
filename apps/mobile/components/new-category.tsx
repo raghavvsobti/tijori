@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from './text';
 import type { Category, CategoryKind } from '@tijori/core';
 import { useAppState } from '../lib/app-state';
 import { useTheme } from '../lib/theme';

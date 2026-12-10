@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { balanceOf, formatMoney, money, type Account, type CurrencyCode, type Entry } from '@tijori/core';
 import { FormInput, FormRow, num } from '../components/form';

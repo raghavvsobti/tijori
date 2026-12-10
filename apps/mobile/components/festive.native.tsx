@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './text';
 import { Canvas, Circle, Group, LinearGradient, Path, Rect, vec, Skia } from '@shopify/react-native-skia';
 import { Easing, ReduceMotion, cancelAnimation, useDerivedValue, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { ART_H, ART_W, burstRays, pieces, type Burst, type Scene, type Shape } from '../lib/festive-art';

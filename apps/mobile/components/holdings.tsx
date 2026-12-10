@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Text } from './text';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, Icon } from './ui';
 import { SORT_LABEL, summarize, viewRows, type HoldingRow, type RowFilter, type SortKey } from '../lib/portfolio';

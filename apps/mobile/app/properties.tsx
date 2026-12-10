@@ -1,4 +1,5 @@
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
 import { Card, CircleButton, Empty, IconTile, NavLink, PrimaryButton, SheetScreen } from '../components/ui';

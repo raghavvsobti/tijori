@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Dimensions, Keyboard, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Dimensions, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Text, TextInput } from './text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS, tone, useTheme, type IconName, type Tone } from '../lib/theme';
@@ -106,7 +107,7 @@ export function useKeyboardRoom() {
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
       const kb = e.endCoordinates.height;
       setRoom(kb);
-      const input = TextInput.State.currentlyFocusedInput() as unknown as { measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null;
+      const input = RNTextInput.State.currentlyFocusedInput() as unknown as { measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null;
       // wait a frame so the padding is in place before scrolling
       setTimeout(() => {
         input?.measureInWindow?.((_x, y, _w, h) => {

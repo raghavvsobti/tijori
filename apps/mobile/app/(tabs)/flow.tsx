@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Text } from '../../components/text';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Bars, Donut } from '../../components/charts';
 import { Card, Empty, GroupLabel, Icon, NavLink, Row, Screen, Segmented } from '../../components/ui';

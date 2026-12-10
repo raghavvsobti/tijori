@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../components/text';
 import { formatMoney } from '@tijori/core';
 import { Card, Empty, Row, Screen } from '../../components/ui';
 import { useRouter } from 'expo-router';

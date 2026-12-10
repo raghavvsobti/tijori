@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform, Pressable, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, View } from 'react-native';
+import { Text } from '../components/text';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { BrandMark, Icon } from '../components/ui';
 import { useAppState } from './app-state';

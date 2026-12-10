@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatMoney } from '@tijori/core';
 import { Confetti } from '../components/confetti';

@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
@@ -11,11 +12,15 @@ import { ReminderSync } from '../lib/reminder-sync';
 import { PriceSync } from '../lib/price-sync';
 import { AppLock } from '../lib/app-lock';
 import { IncomeCelebration } from '../lib/celebrate-watch';
+import { FONT_FILES } from '../components/text';
 
 // Loaded only in test builds, so a release bundle never contains the harness or its seed data.
 const TestHarness: (() => null) | null = isTestMode() ? (require('../lib/test-harness') as { TestHarness: () => null }).TestHarness : null;
 
 export default function RootLayout() {
+  const [fontsReady, fontError] = useFonts(FONT_FILES);
+  // The files ship inside the app, so this takes a blink. A failure falls back to the phone's own font.
+  if (!fontsReady && !fontError) return null;
   return (
     <AppStateProvider>
       {TestHarness ? <TestHarness /> : null}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import { Text, TextInput } from '../../components/text';
 import { useRouter } from 'expo-router';
 import { Card, CircleButton, Empty, Icon, Screen, Segmented, noOutline } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { PanResponder, Text, View } from 'react-native';
+import { PanResponder, View } from 'react-native';
+import { Text } from './text';
 import Svg, { Circle, Defs, G, LinearGradient, Line, Path, Stop } from 'react-native-svg';
 import { arcPath, barPath, barsLayout, donutArcs, hitDonut, hitPoint, hitSlot, lineLayout, pairLayout, sharePct, tipLeft } from '../lib/chart-geom';
 import { swipeGuard } from '../lib/swipe';

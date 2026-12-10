@@ -1,4 +1,4 @@
-import { Text } from 'react-native';
+import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { Card, Empty, NavLink, Row, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';

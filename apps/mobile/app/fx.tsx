@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import type { CurrencyCode } from '@tijori/core';
 import { FormInput, FormRow, num } from '../components/form';

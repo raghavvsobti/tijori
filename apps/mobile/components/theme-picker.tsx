@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './text';
 import { THEMES, useTheme, type ThemeInfo } from '../lib/theme';
 import { Icon } from './ui';
 import { PressScale } from './motion';

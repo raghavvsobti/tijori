@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, View } from 'react-native';
+import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { FormInput, FormRow } from '../components/form';
 import { Card, GroupLabel, NavLink, PrimaryButton, SettingRow, SheetScreen } from '../components/ui';

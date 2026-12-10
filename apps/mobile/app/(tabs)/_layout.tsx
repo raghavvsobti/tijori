@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, PanResponder, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { Text } from '../../components/text';
 import { isSideways, swipeGuard, swipeTarget } from '../../lib/swipe';
 import { Slot, useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

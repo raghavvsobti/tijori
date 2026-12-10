@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Text } from '../../components/text';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { HeroSurface, heroInk } from '../../components/hero';
 import { CountUp } from '../../components/motion';

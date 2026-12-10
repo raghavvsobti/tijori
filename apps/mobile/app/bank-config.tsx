@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Card, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';

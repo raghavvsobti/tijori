@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
+import { Text } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { CurrencyCode } from '@tijori/core';
 import { FormInput, FormRow, isDate, num } from '../components/form';

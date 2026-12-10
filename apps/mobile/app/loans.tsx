@@ -1,4 +1,4 @@
-import { Text } from 'react-native';
+import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
 import { Card, Empty, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';

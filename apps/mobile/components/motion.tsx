@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Text } from './text';
 
 /** The web build and tests: the same parts as motion.native.tsx, without motion. */
 export const HAS_MOTION = false;

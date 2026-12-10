@@ -1,4 +1,5 @@
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
+import { Text } from '../components/text';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { balanceOf, formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { GroupLabel, IconTile, NavLink, Segmented, SheetScreen } from '../components/ui';

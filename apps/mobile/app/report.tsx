@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '../components/text';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { balanceOf, type CurrencyCode } from '@tijori/core';

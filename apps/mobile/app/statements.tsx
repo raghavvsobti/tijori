@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { Text, TextInput } from '../components/text';
 import * as DocumentPicker from 'expo-document-picker';
 import { withoutLock } from '../lib/lock-hold';
 import { readPdfText } from '../modules/sms-reader';

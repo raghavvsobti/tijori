@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, Platform, Text, View } from 'react-native';
+import { AppState, Linking, Platform, View } from 'react-native';
+import { Text } from '../../components/text';
 import { useRouter } from 'expo-router';
 import { Card, GroupLabel, Screen, Segmented, SettingRow } from '../../components/ui';
 import { useThemePicker } from '../../components/theme-picker';

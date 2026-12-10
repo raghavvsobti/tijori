@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Share, Text, View } from 'react-native';
+import { Share, View } from 'react-native';
+import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, Empty, NavLink, PrimaryButton, Segmented, SheetScreen } from '../components/ui';

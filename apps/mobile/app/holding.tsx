@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
 import { TrendLine } from '../components/charts';

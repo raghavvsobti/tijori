@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
+import { Text } from '../../components/text';
 import { useRouter } from 'expo-router';
 import { balanceOf, formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, CircleButton, GroupLabel, Row, Screen, Segmented } from '../../components/ui';

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Switch, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { Switch, View, type KeyboardTypeOptions } from 'react-native';
+import { Text, TextInput } from './text';
 import { noOutline } from './ui';
 import { useTheme } from '../lib/theme';
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text, TextInput } from '../components/text';
 import { useRouter } from 'expo-router';
 import { formatMoney, type CurrencyCode } from '@tijori/core';
 import { Card, Empty, GroupLabel, Icon, NavLink, Row, noOutline } from '../components/ui';

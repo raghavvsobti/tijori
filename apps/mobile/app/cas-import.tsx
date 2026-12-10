@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { Text } from '../components/text';
 import * as DocumentPicker from 'expo-document-picker';
 import { withoutLock } from '../lib/lock-hold';
 import { useRouter } from 'expo-router';

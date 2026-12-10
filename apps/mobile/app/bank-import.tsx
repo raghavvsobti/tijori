@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Platform, Text } from 'react-native';
+import { Platform } from 'react-native';
+import { Text } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { File } from 'expo-file-system';
 import { formatMoney, money } from '@tijori/core';
