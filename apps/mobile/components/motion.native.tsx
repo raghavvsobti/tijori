@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text } from './text';
-import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 /** Motion for the Modern design, on the phone. Everything runs on the UI thread; the web build and tests use motion.tsx instead. */
 export const HAS_MOTION = true;
 
 const SPRING = { damping: 18, stiffness: 260, mass: 0.6, reduceMotion: ReduceMotion.System };
-const ENTER = FadeInDown.duration(300).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System);
-
-/** Slides and fades in once, when first shown. */
+/**
+ * Slides and fades in once, when first shown.
+ * Runs on opacity and translate only. A layout "entering" animation froze the card's height on Android,
+ * so rows that arrived later (App lock, Unlock sound) were clipped.
+ */
 export function Enter({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string | undefined }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System });
+  }, [t]);
+  const a = useAnimatedStyle(() => ({ opacity: t.value, transform: [{ translateY: (1 - t.value) * 20 }] }));
   return (
-    <Animated.View entering={ENTER} style={style} testID={testID}>
+    <Animated.View style={[style, a]} testID={testID}>
       {children}
     </Animated.View>
   );
