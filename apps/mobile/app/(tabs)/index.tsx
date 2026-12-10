@@ -33,7 +33,7 @@ const QUICK: { icon: IconName; tone: Tone; title: string; meta: string; href: Hr
 
 export default function Home() {
   const router = useRouter();
-  const { p, setAppearance, design } = useTheme();
+  const { p, setAppearance, design, demo, hidden, setHidden } = useTheme();
   const { width } = useWindowDimensions();
   const { netWorthByCurrency, cardOwedByCurrency, candidates, trackingOn, accounts, store, categories, settings, version } = useAppState();
   const [budgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
@@ -75,6 +75,7 @@ export default function Home() {
       actions={
         <>
           <CircleButton icon={p.dark ? 'sun' : 'moon'} label={p.dark ? 'Switch to light mode' : 'Switch to dark mode'} onPress={() => setAppearance(p.dark ? 'light' : 'dark')} />
+          <CircleButton testID="home.hide" icon={hidden ? 'eyeOff' : 'eye'} label={hidden ? 'Show amounts' : 'Hide amounts'} onPress={() => setHidden(!hidden)} />
           <CircleButton testID="home.add-log" icon="plus" label="Add log" onPress={() => router.push('/add-log')} />
         </>
       }
@@ -82,6 +83,7 @@ export default function Home() {
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Pill testID="home.tracking" label={trackingOn ? 'Tracking on' : 'Tracking paused'} dot={trackingOn ? p.on : warn.fg} onPress={() => router.replace('/settings')} />
         <Pill testID="home.recap" label="Today's recap" dot={p.accent} onPress={() => router.push('/recap')} />
+        {demo ? <Pill testID="home.demo" label="Demo mode" dot={tone(p, 'orange').fg} onPress={() => router.replace('/settings')} /> : null}
       </View>
 
       {currencies.length > 0 ? (

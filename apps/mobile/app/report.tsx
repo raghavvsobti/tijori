@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { balanceOf, type CurrencyCode } from '@tijori/core';
+import { balanceOf, withRealMoney, type CurrencyCode } from '@tijori/core';
 import { Card, GroupLabel, NavLink, PrimaryButton, Row, SettingRow, SheetScreen, Segmented, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { CARD_SETTINGS_KEY, cardName, type CardSettings } from '../lib/cards';
@@ -108,9 +108,12 @@ export default function ReportScreen() {
       netWorth: nw.currencies.map((c) => nw.byCurrency[c]!),
     });
     const id = newId('rep');
-    saveFile(id, 'html', reportHtml(data));
-    saveFile(id, 'txt', reportText(data));
-    saveFile(id, 'csv', reportCsv(data));
+    // Reports leave the app, so they always carry real amounts, even in demo mode or with amounts hidden.
+    withRealMoney(() => {
+      saveFile(id, 'html', reportHtml(data));
+      saveFile(id, 'txt', reportText(data));
+      saveFile(id, 'csv', reportCsv(data));
+    });
     const rec: SavedReport = { id, createdAt: nowLocal(), preset: f.preset, label: `${PRESET_LABEL[f.preset]} ${f.from} to ${f.to}`, filters: f, sections: f.sections.length };
     const next = addSaved(saved, rec);
     for (const gone of saved.filter((s) => !next.some((n) => n.id === s.id))) removeFiles(gone.id);

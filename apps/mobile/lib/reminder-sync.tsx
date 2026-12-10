@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { withRealMoney } from '@tijori/core';
 import { Platform } from 'react-native';
 import { cancelReminder, scheduleReminder } from '../modules/sms-reader';
 import { useAppState } from './app-state';
@@ -37,14 +38,15 @@ export function ReminderSync() {
     const now = nowLocal();
     // Each kind follows its switch in Notifications, and nothing rings in quiet hours.
     const ns = withDefaults(notify);
-    const plan = [
+    // Notifications ring later, maybe after demo mode is off: build them with real amounts.
+    const plan = withRealMoney(() => [
       ...planReminders(remindersFor(deposits, sips, now), ns, 'fdSip'),
       ...planReminders([...billReminders(bills, now), ...cardReminders(accounts, cardSettings, now), ...insuranceReminders(policies, now), ...emiReminders(loans, now), ...docReminders(docs, now)], ns, 'bills'),
-    ];
+    ]);
     // Recaps and the daily broker sync open their own screen on tap.
     const today = now.slice(0, 10);
     const synced = (k: 'zerodha' | 'groww') => !brokerKeys[k] || (syncStatus[k]?.at.slice(0, 10) === today && !syncStatus[k]?.error);
-    const routine = routineReminders(now, ns, { hasBrokers: !!(brokerKeys.zerodha || brokerKeys.groww), syncedToday: synced('zerodha') && synced('groww') });
+    const routine = withRealMoney(() => routineReminders(now, ns, { hasBrokers: !!(brokerKeys.zerodha || brokerKeys.groww), syncedToday: synced('zerodha') && synced('groww') }));
     plan.forEach((r) => scheduleReminder(r.id, r.at, r.title, r.text));
     routine.forEach((r) => scheduleReminder(r.id, r.at, r.title, r.text, r.link));
     writeJson(settings, SCHEDULED_KEY, [...plan.map((r) => r.id), ...routine.map((r) => r.id)]);

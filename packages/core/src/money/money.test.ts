@@ -1,17 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import {
-  CurrencyMismatchError,
-  add,
-  allocate,
-  formatMoney,
-  isZero,
-  money,
-  negate,
-  parseAmount,
-  subtract,
-  sum,
-} from './money';
+import { MASKED, setMoneyDisplay, withRealMoney, CurrencyMismatchError, add, allocate, formatMoney, isZero, money, negate, parseAmount, subtract, sum } from './money';
 
 describe('money', () => {
   it('stores amounts as integer minor units', () => {
@@ -52,14 +41,10 @@ describe('money', () => {
 
     it('always adds back to the total (property)', () => {
       fc.assert(
-        fc.property(
-          fc.integer({ min: -10_000_000, max: 10_000_000 }),
-          fc.array(fc.integer({ min: 1, max: 100 }), { minLength: 1, maxLength: 8 }),
-          (minor, ratios) => {
-            const parts = allocate(money(minor, 'AED'), ratios);
-            return parts.reduce((a, p) => a + p.minor, 0) === minor;
-          },
-        ),
+        fc.property(fc.integer({ min: -10_000_000, max: 10_000_000 }), fc.array(fc.integer({ min: 1, max: 100 }), { minLength: 1, maxLength: 8 }), (minor, ratios) => {
+          const parts = allocate(money(minor, 'AED'), ratios);
+          return parts.reduce((a, p) => a + p.minor, 0) === minor;
+        }),
       );
     });
 
@@ -100,5 +85,33 @@ describe('money', () => {
       expect(formatMoney(money(-2499, 'USD'))).toBe('−$24.99');
       expect(formatMoney(money(8900, 'AED'), { signed: true })).toBe('+AED 89.00');
     });
+  });
+});
+
+describe('money display', () => {
+  afterEach(() => setMoneyDisplay({ scale: 1, mask: false }));
+
+  it('scales every amount the same way in demo mode, so totals still add up', () => {
+    setMoneyDisplay({ scale: 0.5, mask: false });
+    expect(formatMoney(money(20_000, 'AED'))).toBe('AED 100.00');
+    expect(formatMoney(money(-9_500, 'AED'))).toBe('−AED 47.50');
+    expect(formatMoney(money(1_000_000, 'INR'))).toBe('Rs 5,000');
+  });
+
+  it('hides digits but keeps the sign and currency', () => {
+    setMoneyDisplay({ scale: 1, mask: true });
+    expect(formatMoney(money(-9_500, 'AED'))).toBe(`−AED ${MASKED}`);
+    expect(formatMoney(money(5_000, 'AED'), { signed: true })).toBe(`+AED ${MASKED}`);
+  });
+
+  it('gives real amounts inside withRealMoney, then goes back', () => {
+    setMoneyDisplay({ scale: 0.3, mask: true });
+    expect(withRealMoney(() => formatMoney(money(9_500, 'AED')))).toBe('AED 95.00');
+    expect(formatMoney(money(9_500, 'AED'))).toBe(`AED ${MASKED}`);
+  });
+
+  it('ignores a scale of zero or less', () => {
+    setMoneyDisplay({ scale: 0, mask: false });
+    expect(formatMoney(money(9_500, 'AED'))).toBe('AED 95.00');
   });
 });

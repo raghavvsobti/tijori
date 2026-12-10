@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 import type { Settings } from '@tijori/capture';
+import { setMoneyDisplay } from '@tijori/core';
 import { usePersisted } from './persisted';
 
 /** The approved Tijori design's palette, copied from the design canvas (pam/theme.js). Light and
@@ -606,6 +607,12 @@ export function categoryLook(categoryId: string | undefined, kind?: string): { i
   return { icon: 'other', tone: 'purple' };
 }
 
+export const DEMO_KEY = 'demoScale';
+export const HIDE_KEY = 'hideAmounts';
+
+/** A fresh made-up factor each time demo mode turns on: between 0.21 and 0.79, never a round number, so nobody can work the real amounts back out. */
+export const demoFactor = (r: number = Math.random()): number => Math.round((0.21 + r * 0.58) * 10_000) / 10_000 + 0.00007;
+
 export type Appearance = 'system' | 'light' | 'dark';
 const APPEARANCE_KEY = 'appearance';
 /** Old name, kept for callers: the chosen theme. */
@@ -624,9 +631,26 @@ interface ThemeValue {
   setDesign: (d: Design) => void;
   /** Sets the icon and colour for one category; every screen redraws with it. */
   setLook: (categoryId: string, look: { icon: IconName; tone: Tone }) => void;
+  /** Demo mode: every amount shows scaled by one made-up factor. Data never changes. */
+  demo: boolean;
+  setDemo: (on: boolean) => void;
+  /** Amounts show as dots. */
+  hidden: boolean;
+  setHidden: (on: boolean) => void;
 }
 
-const ThemeContext = createContext<ThemeValue>({ p: LIGHT, appearance: 'system', setAppearance: () => undefined, design: 'basic', setDesign: () => undefined, setLook: () => undefined });
+const ThemeContext = createContext<ThemeValue>({
+  p: LIGHT,
+  appearance: 'system',
+  setAppearance: () => undefined,
+  design: 'basic',
+  setDesign: () => undefined,
+  setLook: () => undefined,
+  demo: false,
+  setDemo: () => undefined,
+  hidden: false,
+  setHidden: () => undefined,
+});
 
 /** Follows the phone's light/dark setting unless the user picked one; the choice persists. */
 export function ThemeProvider({ settings, children }: { settings: Settings; children: ReactNode }) {
@@ -635,6 +659,10 @@ export function ThemeProvider({ settings, children }: { settings: Settings; chil
   const [looks, setLooks] = usePersisted<LookMap>(settings, LOOKS_KEY, {});
   const [design, setDesignState] = useState<Design>(() => savedTheme(settings.get(DESIGN_KEY)));
   userLooks = looks;
+  // Lives here so a change redraws every screen: they all read the theme.
+  const [demoScale, setDemoScale] = usePersisted<number>(settings, DEMO_KEY, 0);
+  const [hidden, setHidden] = usePersisted<boolean>(settings, HIDE_KEY, false);
+  setMoneyDisplay({ scale: demoScale > 0 ? demoScale : 1, mask: hidden });
   const value = useMemo<ThemeValue>(() => {
     const dark = appearance === 'dark' || (appearance === 'system' && scheme === 'dark');
     return {
@@ -653,8 +681,12 @@ export function ThemeProvider({ settings, children }: { settings: Settings; chil
         setState(a);
       },
       setLook: (categoryId, look) => setLooks({ ...looks, [categoryId]: look }),
+      demo: demoScale > 0,
+      setDemo: (on) => setDemoScale(on ? demoFactor() : 0),
+      hidden,
+      setHidden,
     };
-  }, [appearance, design, scheme, settings, looks, setLooks]);
+  }, [appearance, design, scheme, settings, looks, setLooks, demoScale, setDemoScale, hidden, setHidden]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

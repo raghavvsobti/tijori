@@ -18,13 +18,12 @@ const pctText = (x: number | null) => (x === null ? '–' : `${x > 0 ? '+' : x <
  *  eye to hide amounts, then a plain list whose right column switches between returns, value and
  *  today's move. Sort and filters sit behind one button. */
 export function HoldingsView({ rows, currency, sub, onRow, testID, title = 'Holdings' }: { rows: HoldingRow[]; currency: CurrencyCode; sub: (r: HoldingRow) => string; onRow: (r: HoldingRow) => void; testID: string; title?: string }) {
-  const { p } = useTheme();
+  const { p, hidden, setHidden } = useTheme();
   const [column, setColumn] = useState<Column>('returns');
   const [sort, setSort] = useState<SortKey>('current');
   const [reverse, setReverse] = useState(false);
   const [filter, setFilter] = useState<RowFilter>('all');
   const [sheet, setSheet] = useState(false);
-  const [hidden, setHidden] = useState(false);
   const fmt = (m: number) => (hidden ? '••••' : formatMoney(money(m, currency)));
   const signed = (m: number) => (hidden ? '••••' : `${m > 0 ? '+' : m < 0 ? '−' : ''}${formatMoney(money(Math.abs(m), currency))}`);
   const s = summarize(rows);

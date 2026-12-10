@@ -59,7 +59,7 @@ function AlertsRow() {
 
 export default function Settings() {
   const router = useRouter();
-  const { p, appearance, setAppearance } = useTheme();
+  const { p, appearance, setAppearance, demo, setDemo, hidden, setHidden } = useTheme();
   const themes = useThemePicker();
   const { trackingOn, setTracking, catchup, catchupTotal, accounts, settings } = useAppState();
   const [lockOn, setLockOn] = usePersisted<boolean>(settings, APP_LOCK_KEY, true);
@@ -141,6 +141,16 @@ export default function Settings() {
             }}
           />
         ) : null}
+        <SettingRow testID="settings.hide" icon="eyeOff" iconTone="gray" label="Hide amounts" hint="Shows •••• instead of numbers. The eye on Home does the same" switchValue={hidden} onSwitch={setHidden} />
+        <SettingRow
+          testID="settings.demo"
+          icon="family"
+          iconTone="orange"
+          label="Demo mode"
+          hint={demo ? 'On: every amount is made up. Your data stays as it is' : 'Made-up amounts, for showing the app to someone'}
+          switchValue={demo}
+          onSwitch={setDemo}
+        />
         <SettingRow icon="lock" iconTone="green" label="Storage" value="On this phone" last />
       </Card>
 
