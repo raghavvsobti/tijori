@@ -5,10 +5,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { WebView } from 'react-native-webview';
 import { Card, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
-import { useAppState } from '../lib/app-state';
-import { usePersisted } from '../lib/persisted';
-import { REPORTS_KEY, type SavedReport } from '../lib/report';
-import { MIME, niceName, readFile, removeFiles, shareText, sharePdf } from '../lib/report-files';
+import { fyFilters } from '../lib/report';
+import { useMakeReport } from '../lib/use-make-report';
+import { todayIso } from '../lib/plans';
+import { fyOf } from '../lib/tax';
+import { MIME, niceName, readFile, shareText, sharePdf } from '../lib/report-files';
 import { useTheme } from '../lib/theme';
 
 /** A report as made: a preview, and the ways to send it. */
@@ -16,8 +17,7 @@ export default function ReportView() {
   const router = useRouter();
   const { p } = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { settings } = useAppState();
-  const [saved, setSaved] = usePersisted<SavedReport[]>(settings, REPORTS_KEY, []);
+  const { saved, make, remove } = useMakeReport();
   const rec = saved.find((s) => s.id === id);
   const [html, setHtml] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
@@ -124,6 +124,12 @@ export default function ReportView() {
         </Text>
       ) : null}
       <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>Keep this file private. It holds your balances and holdings.</Text>
+      {rec.kind === 'fy' && rec.fy && rec.fy === fyOf(todayIso()) ? (
+        <>
+          <PrimaryButton testID="reportview.update" tone="plain" label="Update with today's numbers" onPress={() => router.replace(`/report-view?id=${make(fyFilters(rec.fy!, todayIso(), rec.filters.from), rec.fy)}`)} />
+          <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>This year is still running. Updating replaces the kept report with a fresh one.</Text>
+        </>
+      ) : null}
 
       {confirmDelete ? (
         <View style={{ gap: 8, marginTop: 12 }}>
@@ -131,8 +137,7 @@ export default function ReportView() {
             testID="reportview.delete.confirm"
             label="Delete this report"
             onPress={() => {
-              removeFiles(rec.id);
-              setSaved(saved.filter((s) => s.id !== rec.id));
+              remove(rec.id);
               close();
             }}
           />

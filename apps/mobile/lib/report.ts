@@ -138,6 +138,8 @@ export type Block =
 
 export interface ReportData {
   title: string;
+  /** The big line on the cover. Left out, the cover shows the dates. */
+  heading?: string;
   name: string;
   generatedAt: string;
   filters: ReportFilters;
@@ -524,10 +526,40 @@ export interface SavedReport {
   filters: ReportFilters;
   /** Files named `<id>.html`, `<id>.txt`, `<id>.csv` in the reports folder keep the report as made, so the numbers do not move. */
   sections: number;
+  /** 'fy' is the kept report of one financial year, 'import' a file brought in from outside. Both stay until deleted. */
+  kind?: 'fy' | 'import';
+  /** The financial year of an 'fy' report, like '2026-27'. */
+  fy?: string;
 }
 
 export const MAX_SAVED = 30;
+/** Kept reports (financial years and imports) have their own, roomier limit. */
+export const MAX_KEPT = 60;
 
+/** Newest first. Ordinary reports roll off after 30. A financial year keeps one report, the latest. */
 export function addSaved(list: readonly SavedReport[], r: SavedReport): SavedReport[] {
-  return [r, ...list.filter((x) => x.id !== r.id)].slice(0, MAX_SAVED);
+  const rest = list.filter((x) => x.id !== r.id && !(r.kind === 'fy' && x.kind === 'fy' && x.fy === r.fy));
+  const all = [r, ...rest];
+  const kept = all.filter((x) => x.kind).slice(0, MAX_KEPT);
+  const plain = all.filter((x) => !x.kind).slice(0, MAX_SAVED);
+  return all.filter((x) => kept.includes(x) || plain.includes(x));
+}
+
+/** Financial years from the first entry to today, newest first. */
+export function fyList(first: IsoDate, today: IsoDate, max = 12): string[] {
+  const out: string[] = [];
+  let fy = fyOf(today);
+  const stop = fyOf(first < today ? first : today);
+  while (out.length < max) {
+    out.push(fy);
+    if (fy === stop) break;
+    fy = fyOf(addDays(fyRange(fy).start, -1));
+  }
+  return out;
+}
+
+/** The CA report of one financial year: 1 April to 31 March, or to today while the year runs. */
+export function fyFilters(fy: string, today: IsoDate, first: IsoDate): ReportFilters {
+  const r = fyRange(fy);
+  return { ...presetFilters('ca', today, first), range: 'custom', from: r.start, to: r.end < today ? r.end : today, sections: ALL, hideNumbers: true };
 }
