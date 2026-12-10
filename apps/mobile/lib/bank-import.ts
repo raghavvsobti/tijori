@@ -1,4 +1,4 @@
-import type { CurrencyCode, Entry, EntryKind } from '@tijori/core';
+import type { CurrencyCode, Entry, EntryKind, RawMessage } from '@tijori/core';
 
 /** One line of a bank statement, with money in minor units: negative leaves the account. */
 export interface BankRow {
@@ -186,20 +186,51 @@ const addDay = (d: string, n: number) => new Date(Date.UTC(+d.slice(0, 4), +d.sl
 const normalized = (text = '') => text.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 const importNote = (row: BankRow) => row.narration.slice(0, 120);
 
+
+// Exact aliases only. Bare "Amazon" can be retail, so it is not an AWS alias.
+const AWS_NAMES = new Set(['aws', 'aws india', 'amazon web services', 'amazon web services india']);
+function merchantKey(merchant?: string): string {
+  const key = normalized(merchant).replace(/[^a-z0-9\p{L}\p{N}]+/gu, ' ').trim();
+  if (AWS_NAMES.has(key)) return 'amazon web services';
+  if (key.length < 4 || /^(upi|pos|purchase|unknown|transfer|card payment|debit card|payment|debit|credit)$/.test(key)) return '';
+  return key;
+}
+
+/** Extract only explicitly labeled references or the standard UPI narration field, not incidental numbers. */
+function upiReference(text: string): string | undefined {
+  const narration = /^\s*UPI\/(?:P2P|P2M)\/(\d{12})(?=\/)/i.exec(text);
+  const labeled = /\b(?:UPI(?:\s+(?:txn|transaction))?\s+(?:ref(?:erence)?|rrn)|RRN)(?:\s*(?:no\.?|number))?\s*[:#-]?\s*(\d{12})\b/i.exec(text);
+  return narration?.[1] ?? labeled?.[1];
+}
+
 /** Keeps uncertain matches instead of dropping statement lines on amount or row position alone. */
-export function planBankImport(st: ParsedStatement, existing: readonly Entry[], accountId: string, currency: CurrencyCode): StatementPlan {
+export function planBankImport(
+  st: ParsedStatement,
+  existing: readonly Entry[],
+  accountId: string,
+  currency: CurrencyCode,
+  messages: readonly RawMessage[] = [],
+): StatementPlan {
   if (!st.rows.length) throw new Error('The statement has no rows');
   const from = st.rows[0]!.date;
   const to = st.rows[st.rows.length - 1]!.date;
   const mine = existing.filter((e) => e.accountId === accountId && e.id !== adjId(accountId));
   const ids = new Set(existing.map((e) => e.id));
   const imported = mine.filter((e) => e.source === 'statement' && e.money.currency === currency && e.kind !== 'adjustment');
-  const sms = mine.filter((e) => e.source === 'sms' && e.money.currency === currency);
+  const references = new Map(messages.map((message) => [message.id, upiReference(message.body)]));
+  const sms = mine
+    .filter((e) => e.source === 'sms' && e.money.currency === currency)
+    .map((entry) => ({
+      entry,
+      merchant: merchantKey(entry.merchant),
+      reference: entry.rawMessageId ? references.get(entry.rawMessageId) : undefined,
+    }));
   const rows = st.rows.map((row) => ({
     row,
     prefix: rowPrefix(accountId, currency, row),
     note: normalized(importNote(row)),
-    merchant: normalized(row.merchant),
+    merchant: merchantKey(row.merchant),
+    reference: upiReference(row.narration),
   }));
 
   // Prefer matching rows written with the running balance before considering legacy IDs.
@@ -222,24 +253,46 @@ export function planBankImport(st: ParsedStatement, existing: readonly Entry[], 
     }
   }
 
-  // An SMS can cover a statement row only if both sides have exactly one match.
-  const candidates = new Map<number, Entry[]>();
-  const claims = new Map<string, number>();
-  for (const [index, { row, merchant }] of rows.entries()) {
-    if (!merchant) continue;
+  // Match a shared reference first, then an exact merchant/alias. Weak matches stay visible.
+  type Evidence = 'reference' | 'merchant' | 'weak';
+  const candidates = rows.map(({ row, merchant, reference }) => {
     const days = new Set([addDay(row.date, -1), row.date, addDay(row.date, 1)]);
-    const matches = sms.filter((e) =>
-      e.money.minor === row.minor && e.kind === row.kind && normalized(e.merchant) === merchant && days.has(dayOf(e)),
-    );
-    candidates.set(index, matches);
-    for (const e of matches) claims.set(e.id, (claims.get(e.id) ?? 0) + 1);
+    const matches: { id: string; evidence: Evidence }[] = [];
+    for (const { entry, merchant: smsMerchant, reference: smsReference } of sms) {
+      if (entry.money.minor !== row.minor || entry.kind !== row.kind || !days.has(dayOf(entry))) continue;
+      if (reference && smsReference && reference !== smsReference) continue;
+      const evidence = reference && reference === smsReference
+        ? 'reference'
+        : merchant && merchant === smsMerchant ? 'merchant' : 'weak';
+      matches.push({ id: entry.id, evidence });
+    }
+    return matches;
+  });
+  const matchedSms = new Set<string>();
+  const smsWithReferenceMatch = new Set(candidates.flatMap((matches) =>
+    matches.filter((match) => match.evidence === 'reference').map((match) => match.id),
+  ));
+  for (const evidence of ['reference', 'merchant'] as const) {
+    const claims = new Map<string, number>();
+    const matching = candidates.map((matches) => {
+      if (evidence === 'merchant' && matches.some((m) => m.evidence === 'reference')) return [];
+      return matches.filter((m) => m.evidence === evidence && !matchedSms.has(m.id) &&
+        (evidence === 'reference' || !smsWithReferenceMatch.has(m.id)));
+    });
+    // Include previously imported rows in the claims. An SMS that also fits one of
+    // those rows is not a unique match for a new payment.
+    for (const matches of matching) {
+      for (const { id } of matches) claims.set(id, (claims.get(id) ?? 0) + 1);
+    }
+    for (const [index, matches] of matching.entries()) {
+      if (matched.has(index) || matches.length !== 1 || claims.get(matches[0]!.id) !== 1) continue;
+      matched.add(index);
+      matchedSms.add(matches[0]!.id);
+    }
   }
-  let possibleSmsOverlaps = 0;
-  for (const [index, matches] of candidates) {
-    if (matched.has(index) || !matches.length) continue;
-    if (matches.length === 1 && claims.get(matches[0]!.id) === 1) matched.add(index);
-    else possibleSmsOverlaps++;
-  }
+  const possibleSmsOverlaps = candidates.filter((matches, index) =>
+    !matched.has(index) && matches.some((match) => !matchedSms.has(match.id)),
+  ).length;
 
   const perDay = new Map<string, number>();
   const add: Entry[] = [];

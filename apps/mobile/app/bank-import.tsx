@@ -34,7 +34,7 @@ export default function BankImport() {
       const isXls = bytes[0] === 0xd0 && bytes[1] === 0xcf;
       const st = parseBankStatement(isXls ? { rows: readXls(bytes) } : { text: new TextDecoder('utf-8').decode(bytes) });
       if (st.currency && st.currency !== acc.currency) throw new Error(`This statement is in ${st.currency}. ${acc.institution} is in ${acc.currency}.`);
-      setParsed({ st, plan: planBankImport(st, store.entries(), acc.id, acc.currency) });
+      setParsed({ st, plan: planBankImport(st, store.entries(), acc.id, acc.currency, store.recentMessages()) });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not read this file');
     }
@@ -50,7 +50,7 @@ export default function BankImport() {
   const lines = plan ? plan.add.filter((e) => e.kind !== 'adjustment').length : 0;
   return (
     <SheetScreen testID="bank-import.screen" title="Import statement" left={<NavLink label="Cancel" onPress={close} />} right={plan ? <NavLink testID="bank-import.apply" label="Import" bold onPress={apply} /> : undefined}>
-      <Text style={{ fontSize: 15, color: p.sub }}>Pick the statement file from {acc.institution}. Liv (.xls), Axis (.csv) and HDFC (.xls) work. Clear SMS matches are skipped. Possible overlaps are kept for you to review.</Text>
+      <Text style={{ fontSize: 15, color: p.sub }}>Pick the statement file from {acc.institution}. Liv (.xls), Axis (.csv) and HDFC (.xls) work. Clear SMS matches are skipped. Uncertain matches are kept and flagged in the preview.</Text>
       <PrimaryButton testID="bank-import.pick" label={plan ? 'Pick another file' : 'Pick statement file'} onPress={pick} />
       {error ? (
         <Text testID="bank-import.error" style={{ fontSize: 13, color: p.neg }}>

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Entry } from '@tijori/core';
+import type { Entry, RawMessage } from '@tijori/core';
 import { merchantOf, parseBankStatement, planBankImport, type BankRow, type ParsedStatement } from './bank-import';
 import { readXls } from './xls';
 
@@ -21,8 +21,8 @@ describe('bank statement duplicate detection', () => {
   function debit(merchant: string, balanceMinor: number, minor = -1000): BankRow {
     return { date, merchant, narration: merchant, balanceMinor, minor, kind: 'expense' };
   }
-  function plan(rows: BankRow[], existing: Entry[] = []) {
-    return planBankImport({ format: 'liv', rows, closingMinor: rows.at(-1)!.balanceMinor }, existing, 'liv', 'AED');
+  function plan(rows: BankRow[], existing: Entry[] = [], messages: RawMessage[] = []) {
+    return planBankImport({ format: 'liv', rows, closingMinor: rows.at(-1)!.balanceMinor }, existing, 'liv', 'AED', messages);
   }
   function sms(merchant?: string, day = date): Entry {
     return { id: 'sms1', accountId: 'liv', kind: 'expense', money: { minor: -1000, currency: 'AED' }, occurredAt: `${day}T18:00`, source: 'sms', ...(merchant ? { merchant } : {}) };
@@ -41,6 +41,65 @@ describe('bank statement duplicate detection', () => {
     expect(imported(p)).toHaveLength(0);
     expect(p.duplicates).toBe(1);
     expect(p.adjustMinor).toBe(0);
+  });
+
+  it('flags a missing SMS merchant without dropping a distinct payment', () => {
+    const p = plan([debit('Parking', -2000)], [sms()]);
+    expect(imported(p).map((e) => e.merchant)).toEqual(['Parking']);
+    expect(p.duplicates).toBe(0);
+    expect(p.adjustMinor).toBe(0);
+    expect(p.possibleSmsOverlaps).toBe(1);
+  });
+
+  it('matches an explicit AWS alias but not bare Amazon or a substring', () => {
+    const aws = plan([debit('AWS India', -1000)], [sms('Amazon Web Services')]);
+    expect(aws.duplicates).toBe(1);
+    expect(imported(aws)).toHaveLength(0);
+    for (const [smsName, statementName] of [['AMAZON', 'AWS India'], ['Marina', 'Dubai Marina Parking']] as const) {
+      const weak = plan([debit(statementName, -2000)], [sms(smsName)]);
+      expect(weak.duplicates).toBe(0);
+      expect(imported(weak)).toHaveLength(1);
+      expect(weak.possibleSmsOverlaps).toBe(1);
+    }
+  });
+
+  it('uses a shared UPI reference when the SMS merchant is missing', () => {
+    const row = { ...debit('Parking', -1000), narration: 'UPI/P2M/612345678901/Parking/UPI' };
+    const smsEntry = { ...sms(), rawMessageId: 'raw1' };
+    const p = plan([row], [smsEntry], [{ id: 'raw1', body: 'Debited AED 10. UPI Ref No: 612345678901.', receivedAt: date, sender: 'Bank' }]);
+    expect(p.duplicates).toBe(1);
+    expect(imported(p)).toHaveLength(0);
+    expect(p.possibleSmsOverlaps).toBe(0);
+  });
+
+  it('matches a merchant-only SMS after a reference resolves the competing row', () => {
+    const first = { ...debit('Cafe', -1000), narration: 'UPI/P2M/612345678901/Cafe/UPI' };
+    const second = debit('Cafe', -2000);
+    const firstSms = { ...sms('Cafe'), rawMessageId: 'raw1' };
+    const secondSms = { ...sms('Cafe'), id: 'sms2' };
+    const p = plan([first, second], [firstSms, secondSms], [
+      { id: 'raw1', body: 'UPI Ref: 612345678901.', receivedAt: date, sender: 'Bank' },
+    ]);
+    expect(p.duplicates).toBe(2);
+    expect(imported(p)).toHaveLength(0);
+  });
+
+  it('does not match conflicting references even when the merchant is identical', () => {
+    const row = { ...debit('Cafe', -2000), narration: 'UPI/P2M/612345678902/Cafe/UPI' };
+    const entry = { ...sms('Cafe'), rawMessageId: 'raw1' };
+    const p = plan([row], [entry], [{ id: 'raw1', body: 'Debited AED 10. UPI Ref: 612345678901.', receivedAt: date, sender: 'Bank' }]);
+    expect(p.duplicates).toBe(0);
+    expect(imported(p)).toHaveLength(1);
+    expect(p.possibleSmsOverlaps).toBe(0);
+  });
+
+  it('does not treat an unlabeled number in an SMS as a reference', () => {
+    const row = { ...debit('Parking', -2000), narration: 'UPI/P2M/612345678901/Parking/UPI' };
+    const entry = { ...sms(), rawMessageId: 'raw1' };
+    const p = plan([row], [entry], [{ id: 'raw1', body: 'Debited AED 10 on card 612345678901.', receivedAt: date, sender: 'Bank' }]);
+    expect(p.duplicates).toBe(0);
+    expect(imported(p)).toHaveLength(1);
+    expect(p.possibleSmsOverlaps).toBe(1);
   });
 
   it('does not match an SMS without a merchant, or from another currency or kind', () => {
