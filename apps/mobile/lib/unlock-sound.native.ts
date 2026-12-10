@@ -28,9 +28,11 @@ export function playUnlockSound(): void {
   }
 }
 
-/** What the hand feels: light ticks as the dial turns, one heavy knock when the lever drops. Times match the door effect. */
+/** What the hand feels: light ticks as the dial turns, one heavy knock when the lever drops, a soft one as the door lands open. Times match the door effect. */
 export function playUnlockHaptics(): void {
   const tick = () => void Haptics.selectionAsync().catch(() => undefined);
   for (const ms of [210, 300, 390, 520, 620, 700, 760, 820]) setTimeout(tick, ms);
   setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined), 900);
+  // the door lands open
+  setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => undefined), 1480);
 }

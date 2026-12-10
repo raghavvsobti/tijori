@@ -1,5 +1,6 @@
 import { Animated, Easing, View } from 'react-native';
 import { Text } from './text';
+import { HAS_LOCK_FX, VaultBurst } from './lock-fx';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 /** Where each part of the door opening happens, as shares of the whole effect (0 to 1). */
@@ -48,6 +49,11 @@ function Dial({ size }: { size: number }) {
       <Circle cx={50} cy={50} r={19} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={0.8} />
       <Rect x={48.4} y={33} width={3.2} height={13} rx={1.6} fill="#6B4A0C" fillOpacity={0.8} />
       <Circle cx={50} cy={50} r={10} fill="none" stroke="#6B4A0C" strokeOpacity={0.3} strokeWidth={1} />
+      {/* knurled grip round the knob, so its turning reads */}
+      <Circle cx={50} cy={50} r={17.6} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={2.4} strokeDasharray="0.9 1.4" />
+      <Circle cx={45.5} cy={44.5} r={4.2} fill="#FFFFFF" fillOpacity={0.28} />
+      {/* glass over the face: one soft arc of light */}
+      <Path d="M14 40A38 38 0 0 1 62 13.5" fill="none" stroke="#FFFFFF" strokeOpacity={0.16} strokeWidth={5} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -307,25 +313,31 @@ export function SafeInside({ open, width, height }: { open: Animated.Value; widt
   const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
   return (
     <View pointerEvents="none" style={fill}>
-      <Animated.View style={{ ...fill, opacity: light }}>
-        <Svg width={width} height={height}>
-          <Defs>
-            <RadialGradient id="lockLight" cx="50%" cy="42%" rx="85%" ry="60%">
-              <Stop offset="0" stopColor="#FFF6D6" stopOpacity={0.98} />
-              <Stop offset="0.45" stopColor="#F6DC8A" stopOpacity={0.85} />
-              <Stop offset="1" stopColor="#D9A93A" stopOpacity={0.55} />
-            </RadialGradient>
-          </Defs>
-          <Rect width={width} height={height} fill="url(#lockLight)" />
-        </Svg>
-      </Animated.View>
-      <Animated.View style={{ position: 'absolute', left: width / 2 - reach, top: height * 0.42 - reach, width: reach * 2, height: reach * 2, opacity: rays, transform: [{ rotate: sweep }] }}>
-        <Svg width={reach * 2} height={reach * 2} viewBox="-100 -100 200 200">
-          {Array.from({ length: 12 }, (_, i) => (
-            <Path key={i} d="M0 0L-7 -100L7 -100Z" fill="#FFFFFF" fillOpacity={i % 2 ? 0.2 : 0.34} transform={`rotate(${i * 30})`} />
-          ))}
-        </Svg>
-      </Animated.View>
+      {HAS_LOCK_FX ? (
+        <VaultBurst width={width} height={height} ms={OPEN_MS * (1 - OPEN.swing)} delay={OPEN_MS * OPEN.swing} />
+      ) : (
+        <>
+          <Animated.View style={{ ...fill, opacity: light }}>
+            <Svg width={width} height={height}>
+              <Defs>
+                <RadialGradient id="lockLight" cx="50%" cy="42%" rx="85%" ry="60%">
+                  <Stop offset="0" stopColor="#FFF6D6" stopOpacity={0.98} />
+                  <Stop offset="0.45" stopColor="#F6DC8A" stopOpacity={0.85} />
+                  <Stop offset="1" stopColor="#D9A93A" stopOpacity={0.55} />
+                </RadialGradient>
+              </Defs>
+              <Rect width={width} height={height} fill="url(#lockLight)" />
+            </Svg>
+          </Animated.View>
+          <Animated.View style={{ position: 'absolute', left: width / 2 - reach, top: height * 0.42 - reach, width: reach * 2, height: reach * 2, opacity: rays, transform: [{ rotate: sweep }] }}>
+            <Svg width={reach * 2} height={reach * 2} viewBox="-100 -100 200 200">
+              {Array.from({ length: 12 }, (_, i) => (
+                <Path key={i} d="M0 0L-7 -100L7 -100Z" fill="#FFFFFF" fillOpacity={i % 2 ? 0.2 : 0.34} transform={`rotate(${i * 30})`} />
+              ))}
+            </Svg>
+          </Animated.View>
+        </>
+      )}
       {SPARKS.map((k, i) => {
         const at = [0, OPEN.swing + k.wait, Math.min(0.99, OPEN.swing + k.wait + 0.3), 1];
         const far = Math.min(width, height) * k.far;

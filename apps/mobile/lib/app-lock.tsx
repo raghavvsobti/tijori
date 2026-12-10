@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, Vie
 import { Text } from '../components/text';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { LockBackdrop } from '../components/lock-backdrop';
+import { DoorSteel, HAS_LOCK_FX, SeamLight } from '../components/lock-fx';
 import { DoorEdge, DoorFittings, DoorHardware, DoorShine, OPEN, OPEN_MS, SafeInside } from '../components/lock-door';
 import { BrandMark, Icon } from '../components/ui';
 import { useAppState } from './app-state';
@@ -170,6 +171,8 @@ export function LockView({
   const markOpacity = open?.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [1, 0, 0] });
   const markGrow = open?.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [1, 2.4, 2.4], easing: Easing.out(Easing.cubic) });
   const shade = open?.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: [0, 0, 0.38] });
+  // light leaks round the door as the bolts pull back, and is gone once the door has turned away
+  const seam = open?.interpolate({ inputRange: [0, OPEN.turnB + 0.04, OPEN.swing, OPEN.swing + 0.16, 1], outputRange: [0, 0, 1, 0, 0] });
   const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
   return (
     <Animated.View
@@ -186,6 +189,7 @@ export function LockView({
       }}
     >
       <LockBackdrop ink={ink} fill={wall} spin={spin} />
+      {p.modern && HAS_LOCK_FX ? <DoorSteel width={width} height={height} ink={ink} idle={!open} /> : null}
       <View style={{ alignItems: 'center', gap: 14, marginTop: -height * 0.1 }}>
         <Animated.View style={markGrow ? { opacity: markOpacity, transform: [{ scale: markGrow }] } : undefined}>
           <BrandMark size={92} />
@@ -213,6 +217,11 @@ export function LockView({
       {open ? <DoorHardware open={open} width={width} height={height} ink={ink} /> : null}
       {open ? <DoorShine open={open} width={width} height={height} /> : null}
       {shade ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#000000', opacity: shade }} /> : null}
+      {open && seam && HAS_LOCK_FX ? (
+        <Animated.View pointerEvents="none" style={{ ...fill, opacity: seam }}>
+          <SeamLight width={width} height={height} />
+        </Animated.View>
+      ) : null}
       {open ? <DoorEdge open={open} /> : null}
     </Animated.View>
   );

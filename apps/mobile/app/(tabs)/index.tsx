@@ -20,6 +20,7 @@ import { useNotificationLog } from '../../lib/notification-log';
 import type { UpcomingTag } from '../../lib/upcoming';
 import type { IconName, Tone } from '../../lib/theme';
 import { useAppState } from '../../lib/app-state';
+import { BYAAZ_KEY, totals as byaazTotals, type ByaazLoan } from '../../lib/byaaz';
 import { useNetWorth } from '../../lib/use-networth';
 import { formatSigned } from '../../lib/format';
 import { CURRENCY_NAME, accountLabel, categoryName, entryMeta, longDate, spentThisMonth, whenLabel } from '../../lib/present';
@@ -55,6 +56,8 @@ export default function Home() {
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
     .slice(0, 4);
   const todayKey = todayIso(now);
+  const [byaazLoans] = usePersisted<ByaazLoan[]>(settings, BYAAZ_KEY, []);
+  const byaaz = byaazTotals(byaazLoans, todayKey).filter((t) => t.loans > 0);
   const soon = useUpcoming(365);
   const [bills] = usePersisted<Bill[]>(settings, BILLS_KEY, []);
   const safeCode = currencies[index] ?? currencies[0];
@@ -215,6 +218,25 @@ export default function Home() {
               At your last 30 days’ pace, your balance lasts {lasts.days} days, till {shortDate(lasts.until)}.
             </Text>
           ) : null}
+        </Card>
+      ) : null}
+
+      {byaaz.length ? (
+        <Card testID="home.byaaz">
+          {byaaz.map((t, i) => (
+            <Row
+              key={t.currency}
+              icon="givetake"
+              iconTone={t.overdue ? 'red' : 'green'}
+              title="Byaaz to collect"
+              meta={t.overdue ? `${t.overdue} overdue, ${t.loans} open` : `${t.loans} open, ${formatMoney(money(t.perMonth, t.currency))} interest a month`}
+              {...(t.overdue ? { metaColor: p.neg } : {})}
+              value={formatMoney(money(t.totalDue, t.currency))}
+              chevron
+              onPress={() => router.replace('/byaaz')}
+              last={i === byaaz.length - 1}
+            />
+          ))}
         </Card>
       ) : null}
 

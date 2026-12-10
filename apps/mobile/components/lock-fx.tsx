@@ -1,0 +1,14 @@
+/** The web build and tests draw the lock screen without Skia. The phone uses lock-fx.native.tsx. */
+export const HAS_LOCK_FX = false;
+
+export function DoorSteel(_: { width: number; height: number; ink: string; idle: boolean }) {
+  return null;
+}
+
+export function SeamLight(_: { width: number; height: number }) {
+  return null;
+}
+
+export function VaultBurst(_: { width: number; height: number; ms: number; delay: number }) {
+  return null;
+}
