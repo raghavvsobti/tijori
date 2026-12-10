@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Dimensions, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Dimensions, Image, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text, TextInput } from './text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -27,40 +27,9 @@ export function IconTile({ name, tint, size = 32 }: { name: IconName; tint: Tone
   );
 }
 
-/** Tijori's mark: the painted steel door with its dial and lever, a simpler drawing of assets/icon.png. */
+/** Tijori's mark: the same brass-and-green safe as the app icon, cut to the part a launcher shows. */
 export function BrandMark({ size = 34 }: { size?: number }) {
-  const ticks = Array.from({ length: 12 }, (_, i) => {
-    const a = (i * Math.PI) / 6;
-    return `M${420 + Math.sin(a) * 168} ${512 - Math.cos(a) * 168}L${420 + Math.sin(a) * 196} ${512 - Math.cos(a) * 196}`;
-  }).join('');
-  return (
-    <Svg width={size} height={size} viewBox="0 0 1024 1024">
-      <Defs>
-        <LinearGradient id="tijoriBg" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#4F6B5C" />
-          <Stop offset="1" stopColor="#2C4337" />
-        </LinearGradient>
-        <LinearGradient id="tijoriSteel" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#F2F2F0" />
-          <Stop offset="0.5" stopColor="#A9ADB1" />
-          <Stop offset="1" stopColor="#E3E4E5" />
-        </LinearGradient>
-      </Defs>
-      <Rect width={1024} height={1024} rx={230} fill="url(#tijoriBg)" />
-      <Rect x={58} y={58} width={908} height={908} rx={170} fill="none" stroke="#1B2B22" strokeOpacity={0.55} strokeWidth={10} />
-      <Rect x={34} y={250} width={46} height={150} rx={20} fill="url(#tijoriSteel)" />
-      <Rect x={34} y={624} width={46} height={150} rx={20} fill="url(#tijoriSteel)" />
-      <Circle cx={420} cy={512} r={215} fill="url(#tijoriSteel)" />
-      <Circle cx={420} cy={512} r={196} fill="#131416" />
-      <Path d={ticks} stroke="#F3F3F0" strokeWidth={14} strokeLinecap="round" />
-      <Circle cx={420} cy={512} r={105} fill="url(#tijoriSteel)" />
-      <Circle cx={420} cy={512} r={58} fill="none" stroke="#8C9095" strokeWidth={5} />
-      <Path d="M420 262L398 226H442Z" fill="#F7F3E8" />
-      <Circle cx={792} cy={512} r={62} fill="url(#tijoriSteel)" />
-      <Circle cx={792} cy={512} r={20} fill="#1B1D1F" />
-      <Rect x={768} y={560} width={48} height={182} rx={24} fill="url(#tijoriSteel)" />
-    </Svg>
-  );
+  return <Image source={require('../assets/brand-mark.png')} accessibilityLabel="Tijori" style={{ width: size, height: size, borderRadius: size * 0.24 }} />;
 }
 
 /** A tab screen: a fixed header (Tijori mark, title, round action buttons) over scrolling content.
