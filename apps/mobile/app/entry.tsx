@@ -191,7 +191,7 @@ export default function EntryDetail() {
                 style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: i === sameCurrency.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}
               >
                 <Text style={{ fontSize: 17, color: p.text }}>{accountLabel(a)}</Text>
-                {a.id === edit.accountId ? <Icon name="check" size={18} color={p.accent} width={2.6} /> : null}
+                {a.id === edit.accountId ? <Icon name="check" size={18} color={p.link} width={2.6} /> : null}
               </Pressable>
             ))}
           </Card>
@@ -207,7 +207,16 @@ export default function EntryDetail() {
                 key={x.id}
                 testID={`entry.split.${x.name}`}
                 onPress={() => router.push({ pathname: '/person', params: { id: x.id } })}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: pressed ? p.fill : 'transparent', borderBottomWidth: 0.5, borderBottomColor: p.sep })}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  paddingHorizontal: 16,
+                  paddingVertical: 10,
+                  backgroundColor: pressed ? p.fill : 'transparent',
+                  borderBottomWidth: 0.5,
+                  borderBottomColor: p.sep,
+                })}
               >
                 <Avatar name={x.name} />
                 <View style={{ flex: 1 }}>
@@ -244,8 +253,8 @@ export default function EntryDetail() {
               </View>
             ))}
             <Pressable testID="entry.split-add" onPress={addPerson} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, minHeight: 44, backgroundColor: pressed ? p.fill : 'transparent' })}>
-              <Icon name="plus" size={16} color={p.accent} width={2.4} />
-              <Text style={{ fontSize: 15, color: p.accent }}>Add person · split equally</Text>
+              <Icon name="plus" size={16} color={p.link} width={2.4} />
+              <Text style={{ fontSize: 15, color: p.link }}>Add person · split equally</Text>
             </Pressable>
           </Card>
           <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>{lines.length ? 'Their share goes to Give & Take when you save.' : 'Their share goes to Give & Take.'}</Text>

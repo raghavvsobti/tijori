@@ -85,8 +85,8 @@ export default function Cards() {
               onPress={() => router.push({ pathname: '/bank', params: { kind: 'card' } })}
               style={{ width: tileW, height: 160, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 6 }}
             >
-              <Icon name="plus" size={28} color={p.accent} />
-              <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>Add a card</Text>
+              <Icon name="plus" size={28} color={p.link} />
+              <Text style={{ fontSize: 16, fontWeight: '600', color: p.link }}>Add a card</Text>
             </Pressable>
           </ScrollView>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
@@ -139,7 +139,7 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, loans, entries }
           <Text testID={`cards.owed.${a.id}`} style={{ fontSize: 28, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>
             {fmt(owedMinor)}
           </Text>
-          <Text testID={`cards.update.${a.id}`} style={{ fontSize: 15, color: p.accent, marginTop: 2 }} onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })}>
+          <Text testID={`cards.update.${a.id}`} style={{ fontSize: 15, color: p.link, marginTop: 2 }} onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })}>
             Update amount owed
           </Text>
         </View>
@@ -151,7 +151,7 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, loans, entries }
             <PrimaryButton testID={`cards.pay.${a.id}`} tone="plain" label="Pay bill" onPress={() => router.push({ pathname: '/card-pay', params: { id: a.id } })} />
           </View>
         </View>
-        <Text testID={`cards.emi.${a.id}`} style={{ fontSize: 15, color: p.accent }} onPress={() => router.push({ pathname: '/loan', params: { card: a.id } })}>
+        <Text testID={`cards.emi.${a.id}`} style={{ fontSize: 15, color: p.link }} onPress={() => router.push({ pathname: '/loan', params: { card: a.id } })}>
           Add a card loan
         </Text>
         {use ? (

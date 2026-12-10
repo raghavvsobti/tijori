@@ -63,8 +63,8 @@ export default function ActivityLog() {
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 8, height: insets.top + 50, justifyContent: 'center' }}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }} hitSlop={10}>
-          <Icon name="back" size={22} color={p.accent} width={2.4} />
-          <Text style={{ fontSize: 17, color: p.accent }}>Settings</Text>
+          <Icon name="back" size={22} color={p.link} width={2.4} />
+          <Text style={{ fontSize: 17, color: p.link }}>Settings</Text>
         </Pressable>
       </View>
       <FlatList

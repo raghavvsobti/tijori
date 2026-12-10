@@ -174,7 +174,7 @@ export default function Holding() {
           }
           style={{ height: 46, borderRadius: 14, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>Return calculator for this fund</Text>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: p.link }}>Return calculator for this fund</Text>
         </Pressable>
       ) : null}
 

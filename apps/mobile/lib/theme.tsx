@@ -13,11 +13,19 @@ export interface Palette {
   modern: boolean;
   /** Card corner radius. */
   radius: number;
-  /** Hero card gradient, left to right. */
+  /** Hero card fill. Three equal stops keep the old gradient shape, but every theme is one solid colour. */
   hero: [string, string, string];
+  /** Text and lines on the hero card. */
+  onHero: string;
+  /** The spending bar on the hero card. */
+  heroBar: string;
+  /** Colour for links and small text actions. The accent can be too light for that on a cream page. */
+  link: string;
+  /** Chart colours, strongest first. */
+  series: [string, string, string, string, string];
   /** Text on an accent-coloured fill. */
   onAccent: string;
-  /** What drifts over the hero card: nothing, falling snow, sparkles or twinkling stars. */
+  /** Kept for old settings. Every theme now draws none. */
   decor: Decor;
   bg: string;
   card: string;
@@ -49,6 +57,10 @@ const LIGHT: Palette = {
   decor: 'none',
   radius: 16,
   hero: ['#0A66D6', '#0A66D6', '#0A66D6'],
+  onHero: '#000000',
+  heroBar: '#0A66D6',
+  link: '#0A66D6',
+  series: ['#0A66D6', '#B35900', '#B3261E', '#7A3FC2', '#0B7474'],
   bg: '#F2F2F7',
   card: '#FFFFFF',
   text: '#000000',
@@ -79,6 +91,10 @@ const DARK: Palette = {
   decor: 'none',
   radius: 16,
   hero: ['#4C9BFF', '#4C9BFF', '#4C9BFF'],
+  onHero: '#FFFFFF',
+  heroBar: '#4C9BFF',
+  link: '#4C9BFF',
+  series: ['#6AB0FF', '#FFB340', '#FF7B72', '#D29BF7', '#6FD6E8'],
   bg: '#000000',
   card: '#1C1C1E',
   text: '#FFFFFF',
@@ -102,221 +118,266 @@ const DARK: Palette = {
   segOn: '#636366',
 };
 
-const MODERN_LIGHT: Palette = {
-  dark: false,
-  modern: true,
-  onAccent: '#FFFFFF',
-  decor: 'none',
-  radius: 22,
-  hero: ['#5B3DF5', '#A43BF0', '#F0478F'],
-  bg: '#F5F4FC',
-  card: '#FFFFFF',
-  text: '#15122B',
-  sub: '#6B6886',
-  sub2: '#3A3654',
-  fill: '#ECE9FC',
-  bar: 'rgba(255,255,255,0.95)',
-  line: '#E4E1F5',
-  sep: '#EFEDF8',
-  accent: '#6447F5',
-  chev: '#B5B2CC',
-  on: '#16B364',
-  off: '#E3E1F2',
-  pos: '#0F9F5A',
-  neg: '#E5484D',
-  track: '#ECE9FC',
-  scrim: 'rgba(15,10,40,0.45)',
-  toastBg: '#15122B',
-  toastFg: '#FFFFFF',
-  toastLink: '#A996FF',
-  segOn: '#6447F5',
-};
+/** Mixes two #RRGGBB colours. `t` is how much of `b` to take. */
+export function mix(a: string, b: string, t: number): string {
+  const n = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  const c = (i: number) =>
+    Math.round(n(a, i) * (1 - t) + n(b, i) * t)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${c(0)}${c(1)}${c(2)}`;
+}
 
-const MODERN_DARK: Palette = {
-  dark: true,
-  modern: true,
-  onAccent: '#FFFFFF',
-  decor: 'none',
-  radius: 22,
-  hero: ['#4A30E0', '#8C2FE0', '#D93A80'],
-  bg: '#0B0A16',
-  card: '#17152A',
-  text: '#F5F3FF',
-  sub: '#9C98B8',
-  sub2: '#D6D3EC',
-  fill: '#24213D',
-  bar: 'rgba(23,21,42,0.95)',
-  line: '#2E2A4A',
-  sep: '#2A2744',
-  accent: '#8B74FF',
-  chev: '#5D5A78',
-  on: '#3DDC84',
-  off: '#34304F',
-  pos: '#4ADE80',
-  neg: '#FF6B6B',
-  track: '#24213D',
-  scrim: 'rgba(0,0,0,0.6)',
-  toastBg: '#ECE9FC',
-  toastFg: '#15122B',
-  toastLink: '#6447F5',
-  segOn: '#8B74FF',
-};
-
-/** A Modern theme's own colours; the rest comes from the shared Modern base. */
+/** What one theme sets. Everything else follows from these. One solid hero, one accent, hairlines. */
 interface Look {
+  dark: boolean;
   bg: string;
-  card?: string;
-  text: string;
-  sub: string;
-  sub2: string;
-  fill: string;
+  card: string;
   line: string;
-  sep: string;
+  ink: string;
+  sub: string;
+  tile: string;
+  hero: string;
+  onHero: string;
   accent: string;
-  chev: string;
-  toastBg: string;
-  toastLink: string;
-  hero: [string, string, string];
-  onAccent?: string;
-  decor?: Decor;
+  onAccent: string;
+  pos: string;
+  neg: string;
+  series: [string, string, string, string, string];
+  /** Link colour when the accent is too light to read on the page. */
+  link?: string;
+  heroBar?: string;
 }
 
-function modernLight(l: Look): Palette {
+function build(l: Look): Palette {
   return {
-    ...MODERN_LIGHT,
-    ...l,
-    card: l.card ?? '#FFFFFF',
-    track: l.fill,
-    off: l.fill,
-    segOn: l.accent,
-    onAccent: l.onAccent ?? '#FFFFFF',
-    decor: l.decor ?? 'none',
-    toastFg: '#FFFFFF',
+    dark: l.dark,
+    modern: true,
+    radius: 18,
+    hero: [l.hero, l.hero, l.hero],
+    onHero: l.onHero,
+    heroBar: l.heroBar ?? l.accent,
+    link: l.link ?? (l.dark ? l.accent : l.ink),
+    series: l.series,
+    onAccent: l.onAccent,
+    decor: 'none',
+    bg: l.bg,
+    card: l.card,
+    text: l.ink,
+    sub: l.sub,
+    sub2: mix(l.ink, l.sub, 0.45),
+    fill: l.tile,
+    bar: l.card,
+    line: l.line,
+    sep: l.line,
+    accent: l.accent,
+    chev: mix(l.sub, l.bg, 0.4),
+    on: l.pos,
+    off: mix(l.tile, l.line, 0.5),
+    pos: l.pos,
+    neg: l.neg,
+    track: l.tile,
+    scrim: l.dark ? 'rgba(0,0,0,0.6)' : 'rgba(20,18,12,0.45)',
+    toastBg: l.ink,
+    toastFg: l.bg,
+    toastLink: l.accent,
+    segOn: l.ink,
   };
 }
 
-/** The dark side of a light Modern theme: a shared night base, the theme's own hero and a brighter accent. */
-function modernDarkOf(light: Palette, accent: string): Palette {
-  return {
-    ...MODERN_DARK,
-    hero: light.hero,
-    decor: light.decor,
-    accent,
-    segOn: accent,
-    toastLink: accent,
-    bg: '#0B0B12',
-    card: '#17161F',
-    text: '#F5F4F8',
-    sub: '#9C9AA8',
-    sub2: '#D3D1DC',
-    fill: '#24222E',
-    track: '#24222E',
-    off: '#34323F',
-    line: '#2E2C3A',
-    sep: '#2A2836',
-    chev: '#5C5A6A',
-    toastBg: '#ECEAF2',
-    toastFg: '#15141C',
-  };
-}
+const DARK_BASE = { dark: true, ink: '#F1EFEA', sub: '#9A9D9F', pos: '#6FCF97', neg: '#F2836B' };
 
-/** A theme that is always dark, whatever the phone's setting. */
-function modernNight(l: Look): Palette {
-  return { ...MODERN_DARK, ...l, card: l.card ?? '#141726', track: l.fill, off: l.fill, segOn: l.accent, onAccent: l.onAccent ?? '#FFFFFF', decor: l.decor ?? 'none', toastFg: '#FFFFFF' };
-}
-
-const MINT = modernLight({
-  bg: '#F1F7F4',
-  text: '#0E2A22',
-  sub: '#5B7069',
-  sub2: '#2E4A41',
-  fill: '#E2F3EA',
-  line: '#DCEAE3',
-  sep: '#E8F1EC',
-  accent: '#0E9F6E',
-  chev: '#A9BDB5',
-  toastBg: '#0E2A22',
-  toastLink: '#FF8A65',
-  hero: ['#0E9F6E', '#14B8A6', '#38BDF8'],
+const SAFE_GREEN = build({
+  dark: false,
+  bg: '#F4F2EC',
+  card: '#FBFAF6',
+  line: '#E2DED2',
+  ink: '#1B1F1C',
+  sub: '#6C6F66',
+  tile: '#EAE7DD',
+  hero: '#2C4337',
+  onHero: '#F3EBDD',
+  accent: '#D9A93A',
+  onAccent: '#1B1B1B',
+  pos: '#2E7D4F',
+  neg: '#B3402E',
+  series: ['#2C4337', '#D9A93A', '#B3402E', '#8FA398', '#D8CFB8'],
 });
-const CHRISTMAS = modernLight({
-  bg: '#F8F4EE',
-  text: '#1D2A1F',
-  sub: '#66705F',
-  sub2: '#3A4636',
-  fill: '#F1E7DD',
-  line: '#E6DCCF',
-  sep: '#EFE7DE',
+const SAFE_GREEN_DARK = build({
+  ...DARK_BASE,
+  bg: '#0F1411',
+  card: '#171D19',
+  line: '#27302A',
+  tile: '#202823',
+  hero: '#2F4A3B',
+  onHero: '#F3EBDD',
+  accent: '#E0B24A',
+  onAccent: '#1B1B1B',
+  series: ['#8FB59F', '#E0B24A', '#D9755F', '#7C8C82', '#4F6B5C'],
+});
+const GRAPHITE = build({
+  ...DARK_BASE,
+  bg: '#131517',
+  card: '#1C1F22',
+  line: '#2B2F33',
+  tile: '#26292D',
+  hero: '#F2B632',
+  onHero: '#1B1B1B',
+  accent: '#F2B632',
+  onAccent: '#1B1B1B',
+  series: ['#F2B632', '#E8E6E1', '#C9603D', '#7C8389', '#4F6B5C'],
+  heroBar: '#1B1B1B',
+});
+const GRAPHITE_LIGHT = build({
+  dark: false,
+  bg: '#F1F0EC',
+  card: '#FAF9F6',
+  line: '#DEDCD5',
+  ink: '#1B1D1F',
+  sub: '#6B6E70',
+  tile: '#E8E6E0',
+  hero: '#F2B632',
+  onHero: '#1B1B1B',
+  accent: '#F2B632',
+  onAccent: '#1B1B1B',
+  pos: '#2E7D4F',
+  neg: '#B3402E',
+  series: ['#1B1D1F', '#F2B632', '#C9603D', '#7C8389', '#D8D5CC'],
+  heroBar: '#1B1B1B',
+  link: '#1B1D1F',
+});
+const OXBLOOD = build({
+  dark: false,
+  bg: '#F6F1EA',
+  card: '#FFFCF7',
+  line: '#E8DED0',
+  ink: '#241312',
+  sub: '#7A6A64',
+  tile: '#EFE5D8',
+  hero: '#6B1F1D',
+  onHero: '#F6E9D8',
+  accent: '#E0A23C',
+  onAccent: '#1B1B1B',
+  pos: '#2E7D4F',
+  neg: '#B3402E',
+  series: ['#6B1F1D', '#E0A23C', '#2F5D50', '#B58E7A', '#E3D3BE'],
+});
+const OXBLOOD_DARK = build({
+  ...DARK_BASE,
+  bg: '#141010',
+  card: '#1D1716',
+  line: '#2E2422',
+  tile: '#271F1D',
+  hero: '#7A2623',
+  onHero: '#F6E9D8',
+  accent: '#E8AE4A',
+  onAccent: '#1B1B1B',
+  series: ['#C9605A', '#E8AE4A', '#5E9C8A', '#B58E7A', '#6B4A44'],
+});
+const CHRISTMAS = build({
+  dark: false,
+  bg: '#F7F3EA',
+  card: '#FFFDF8',
+  line: '#E6DFCF',
+  ink: '#16241B',
+  sub: '#667064',
+  tile: '#ECE6D8',
+  hero: '#14532D',
+  onHero: '#F7F0E0',
   accent: '#C8102E',
-  chev: '#C9BFB3',
-  toastBg: '#1D2A1F',
-  toastLink: '#F2C14E',
-  hero: ['#0B5D3B', '#14804F', '#C8102E'],
-  decor: 'snow',
+  onAccent: '#FFFFFF',
+  pos: '#2E7D4F',
+  neg: '#B3402E',
+  series: ['#14532D', '#C8102E', '#D4A017', '#8FA89A', '#E3D9C2'],
+  heroBar: '#E5484D',
 });
-const DIWALI = modernLight({
-  bg: '#FFF6EA',
-  text: '#2B1406',
+const CHRISTMAS_DARK = build({
+  ...DARK_BASE,
+  bg: '#0E1511',
+  card: '#161F19',
+  line: '#25322A',
+  tile: '#1E2922',
+  hero: '#1B6B3B',
+  onHero: '#F7F0E0',
+  accent: '#FF5A68',
+  onAccent: '#1B1B1B',
+  series: ['#5FB985', '#FF5A68', '#E3B73A', '#8FA89A', '#3F6B53'],
+  heroBar: '#FF5A68',
+});
+const DIWALI = build({
+  dark: false,
+  bg: '#FFF5E4',
+  card: '#FFFCF5',
+  line: '#F0E0C4',
+  ink: '#2B1406',
   sub: '#7A5A44',
-  sub2: '#4D2E1A',
-  fill: '#FDE8CF',
-  line: '#EFDCC4',
-  sep: '#F6E6D2',
-  accent: '#D9480F',
-  chev: '#D6C2AD',
-  toastBg: '#2B1406',
-  toastLink: '#FFD43B',
-  hero: ['#7A1F5C', '#D9480F', '#F59F00'],
-  decor: 'sparkle',
+  tile: '#F8E8CC',
+  hero: '#7A1F3D',
+  onHero: '#FFE9C2',
+  accent: '#F59F00',
+  onAccent: '#1B1B1B',
+  pos: '#2E7D4F',
+  neg: '#B3402E',
+  series: ['#7A1F3D', '#F59F00', '#D9480F', '#B88A6A', '#F0DDB8'],
 });
-const EID = modernLight({
-  bg: '#F2F7F3',
-  text: '#0F241B',
-  sub: '#5D7066',
-  sub2: '#2C463B',
-  fill: '#E0EFE8',
-  line: '#D9E7DF',
-  sep: '#E6F0EA',
-  accent: '#0F766E',
-  chev: '#B3C4BB',
-  toastBg: '#0F241B',
-  toastLink: '#E9C46A',
-  hero: ['#064E3B', '#0F766E', '#C9A227'],
-  decor: 'stars',
+const DIWALI_DARK = build({
+  ...DARK_BASE,
+  bg: '#150E0C',
+  card: '#1F1512',
+  line: '#33231D',
+  tile: '#2A1D18',
+  hero: '#8A2447',
+  onHero: '#FFE9C2',
+  accent: '#FFB02E',
+  onAccent: '#1B1B1B',
+  series: ['#D9628A', '#FFB02E', '#F26B38', '#B88A6A', '#7A5A44'],
 });
-const MIDNIGHT = modernNight({
-  bg: '#07080F',
-  text: '#F2F4FF',
-  sub: '#8B90A8',
-  sub2: '#C9CDE0',
-  fill: '#1C2033',
-  line: '#262B45',
-  sep: '#1E2235',
-  accent: '#7C6CFF',
-  chev: '#3A3F5C',
-  toastBg: '#262B52',
-  toastLink: '#C6FF4D',
-  hero: ['#1E1B4B', '#4338CA', '#06B6D4'],
-});
-const NEW_YEAR = modernNight({
-  bg: '#0A0910',
-  card: '#16141F',
-  text: '#F8F4EA',
-  sub: '#9C97A8',
-  sub2: '#D6D0C2',
-  fill: '#221F2E',
-  line: '#2E2A3C',
-  sep: '#221F2E',
+const NEW_YEAR = build({
+  ...DARK_BASE,
+  bg: '#0C0C0E',
+  card: '#17171A',
+  line: '#29292E',
+  ink: '#F6F1E4',
+  sub: '#9A968C',
+  tile: '#222226',
+  hero: '#E9C46A',
+  onHero: '#1A1406',
   accent: '#E9C46A',
   onAccent: '#1A1406',
-  chev: '#45405A',
-  toastBg: '#2A2340',
-  toastLink: '#FFD166',
-  hero: ['#1B1530', '#4A3880', '#C9A227'],
-  decor: 'stars',
+  pos: '#7BE0AD',
+  series: ['#E9C46A', '#F6F1E4', '#C9603D', '#77777F', '#4F6B5C'],
+  heroBar: '#1A1406',
+});
+const EID = build({
+  dark: false,
+  bg: '#F3F6F1',
+  card: '#FDFEFB',
+  line: '#DDE6DC',
+  ink: '#0F241B',
+  sub: '#5D7066',
+  tile: '#E6EDE4',
+  hero: '#0F5A4A',
+  onHero: '#F4EFD9',
+  accent: '#D4AF37',
+  onAccent: '#1B1B1B',
+  pos: '#2E7D4F',
+  neg: '#B3402E',
+  series: ['#0F5A4A', '#D4AF37', '#B45309', '#8DB3A5', '#E2DFCB'],
+});
+const EID_DARK = build({
+  ...DARK_BASE,
+  bg: '#0D1512',
+  card: '#151F1B',
+  line: '#243129',
+  tile: '#1D2924',
+  hero: '#136B58',
+  onHero: '#F4EFD9',
+  accent: '#E0BC48',
+  onAccent: '#1B1B1B',
+  series: ['#4FB59E', '#E0BC48', '#D98A3D', '#8DB3A5', '#3F6B5C'],
 });
 
-export type ThemeId = 'basic' | 'aurora' | 'mint' | 'midnight' | 'christmas' | 'diwali' | 'newyear' | 'eid';
+export type ThemeId = 'basic' | 'safegreen' | 'graphite' | 'oxblood' | 'christmas' | 'diwali' | 'newyear' | 'eid';
 
 export interface ThemeInfo {
   id: ThemeId;
@@ -331,40 +392,23 @@ export interface ThemeInfo {
 /** Every theme, in the order Settings shows them. */
 export const THEMES: ThemeInfo[] = [
   { id: 'basic', name: 'Basic', hint: 'The original, calm and plain', festive: false, light: LIGHT, dark: DARK },
-  { id: 'aurora', name: 'Aurora', hint: 'Violet to pink', festive: false, light: MODERN_LIGHT, dark: MODERN_DARK },
-  { id: 'mint', name: 'Fresh Mint', hint: 'Green to sky', festive: false, light: MINT, dark: modernDarkOf(MINT, '#34D399') },
-  { id: 'midnight', name: 'Midnight Neon', hint: 'Always dark, cyan glow', festive: false, light: MIDNIGHT },
-  { id: 'christmas', name: 'Christmas', hint: 'Pine, berry red, snow', festive: true, light: CHRISTMAS, dark: modernDarkOf(CHRISTMAS, '#FF4D5E') },
-  { id: 'diwali', name: 'Diwali', hint: 'Marigold, magenta, sparkle', festive: true, light: DIWALI, dark: modernDarkOf(DIWALI, '#FF8C42') },
-  { id: 'newyear', name: 'New Year', hint: 'Night sky and gold', festive: true, light: NEW_YEAR },
-  { id: 'eid', name: 'Eid', hint: 'Emerald and gold', festive: true, light: EID, dark: modernDarkOf(EID, '#2DD4BF') },
+  { id: 'safegreen', name: 'Safe Green', hint: 'Cream, vault green, brass', festive: false, light: SAFE_GREEN, dark: SAFE_GREEN_DARK },
+  { id: 'graphite', name: 'Graphite', hint: 'Charcoal and saffron', festive: false, light: GRAPHITE_LIGHT, dark: GRAPHITE },
+  { id: 'oxblood', name: 'Oxblood', hint: 'Warm paper, deep red, brass', festive: false, light: OXBLOOD, dark: OXBLOOD_DARK },
+  { id: 'christmas', name: 'Christmas', hint: 'Pine and berry red', festive: true, light: CHRISTMAS, dark: CHRISTMAS_DARK },
+  { id: 'diwali', name: 'Diwali', hint: 'Maroon and marigold', festive: true, light: DIWALI, dark: DIWALI_DARK },
+  { id: 'newyear', name: 'New Year', hint: 'Black and gold', festive: true, light: NEW_YEAR },
+  { id: 'eid', name: 'Eid', hint: 'Emerald and gold', festive: true, light: EID, dark: EID_DARK },
 ];
+
+/** Resting colour for chart bars: the hero colour, or a quiet grey when the hero is the accent itself. */
+export const barColor = (p: Palette): string => (!p.modern ? p.accent : p.hero[0] === p.accent ? mix(p.sub, p.card, 0.35) : p.hero[0]);
 
 export const themeInfo = (id: string): ThemeInfo => THEMES.find((t) => t.id === id) ?? THEMES[0]!;
 
 export type Tone = 'green' | 'blue' | 'orange' | 'purple' | 'red' | 'gray' | 'pink' | 'teal';
 
-const TONES: Record<'light' | 'dark' | 'modernLight' | 'modernDark', Record<Tone, [string, string]>> = {
-  modernLight: {
-    green: ['#DCFCE7', '#16A34A'],
-    blue: ['#DBEAFE', '#2563EB'],
-    orange: ['#FFEDD5', '#EA580C'],
-    purple: ['#EDE9FE', '#7C3AED'],
-    red: ['#FFE4E6', '#E11D48'],
-    gray: ['#F1F0F7', '#4B4868'],
-    pink: ['#FCE7F3', '#DB2777'],
-    teal: ['#CCFBF1', '#0D9488'],
-  },
-  modernDark: {
-    green: ['rgba(52,211,153,0.2)', '#4ADE80'],
-    blue: ['rgba(96,165,250,0.22)', '#7DB4FF'],
-    orange: ['rgba(251,146,60,0.22)', '#FDA65D'],
-    purple: ['rgba(167,139,250,0.24)', '#B9A6FF'],
-    red: ['rgba(251,113,133,0.22)', '#FF8A9B'],
-    gray: ['#24213D', '#D6D3EC'],
-    pink: ['rgba(244,114,182,0.22)', '#FF8AC6'],
-    teal: ['rgba(45,212,191,0.2)', '#5EEAD4'],
-  },
+const TONES: Record<'light' | 'dark', Record<Tone, [string, string]>> = {
   light: {
     green: ['#E6F4EA', '#1E7F3A'],
     blue: ['#E5EEFB', '#0A66D6'],
@@ -387,9 +431,16 @@ const TONES: Record<'light' | 'dark' | 'modernLight' | 'modernDark', Record<Tone
   },
 };
 
+/** Which chart colour a tone takes in the themed designs. Green and gray keep their meaning. */
+const SERIES_SLOT: Record<Exclude<Tone, 'green' | 'gray'>, 0 | 1 | 2 | 3> = { blue: 0, orange: 1, red: 2, pink: 2, purple: 3, teal: 3 };
+
 export const tone = (p: Palette, t: Tone): { tint: string; fg: string } => {
-  const [tint, fg] = TONES[p.modern ? (p.dark ? 'modernDark' : 'modernLight') : p.dark ? 'dark' : 'light'][t];
-  return { tint, fg };
+  if (!p.modern) {
+    const [tint, fg] = TONES[p.dark ? 'dark' : 'light'][t];
+    return { tint, fg };
+  }
+  const fg = t === 'green' ? p.pos : t === 'gray' ? p.sub2 : p.series[SERIES_SLOT[t]];
+  return { tint: mix(p.card, fg, p.dark ? 0.22 : 0.14), fg };
 };
 
 /** 24x24 stroke icon paths from the design. */
@@ -523,8 +574,10 @@ const APPEARANCE_KEY = 'appearance';
 /** Old name, kept for callers: the chosen theme. */
 export type Design = ThemeId;
 const DESIGN_KEY = 'design';
-/** Reads the saved theme. "modern" was the first Modern theme's name. */
-export const savedTheme = (raw: unknown): ThemeId => (raw === 'modern' ? 'aurora' : themeInfo(String(raw ?? 'basic')).id);
+/** Themes that were renamed or retired map to the nearest new one. */
+const LEGACY_THEME: Record<string, string> = { modern: 'safegreen', aurora: 'safegreen', mint: 'safegreen', midnight: 'graphite' };
+/** Reads the saved theme. */
+export const savedTheme = (raw: unknown): ThemeId => themeInfo(LEGACY_THEME[String(raw)] ?? String(raw ?? 'basic')).id;
 
 interface ThemeValue {
   p: Palette;
@@ -569,4 +622,4 @@ export function ThemeProvider({ settings, children }: { settings: Settings; chil
 }
 
 export const useTheme = (): ThemeValue => useContext(ThemeContext);
-export const palettes = { light: LIGHT, dark: DARK, modernLight: MODERN_LIGHT, modernDark: MODERN_DARK };
+export const palettes = { light: LIGHT, dark: DARK, modernLight: SAFE_GREEN, modernDark: SAFE_GREEN_DARK };

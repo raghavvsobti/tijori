@@ -94,7 +94,11 @@ export default function SimpleHome() {
           <Text style={{ padding: 20, fontSize: 18, color: p.sub2 }}>Nothing yet. Tap Add expense to start.</Text>
         ) : (
           recent.map((e, i) => (
-            <View key={e.id} testID={`simple.recent.${e.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: i === recent.length - 1 ? 0 : 1, borderBottomColor: p.sep }}>
+            <View
+              key={e.id}
+              testID={`simple.recent.${e.id}`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: i === recent.length - 1 ? 0 : 1, borderBottomColor: p.sep }}
+            >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ fontSize: 19, fontWeight: '600', color: p.text }}>
                   {e.merchant ?? categoryName(categories, e.categoryId) ?? (e.money.minor > 0 ? 'Money in' : 'Spent')}
@@ -108,7 +112,7 @@ export default function SimpleHome() {
       </View>
 
       <Pressable testID="simple.full" accessibilityRole="button" onPress={full} style={{ minHeight: 56, borderRadius: 16, borderWidth: 1.5, borderColor: p.accent, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
-        <Text style={{ fontSize: 18, fontWeight: '600', color: p.accent }}>Switch to full app</Text>
+        <Text style={{ fontSize: 18, fontWeight: '600', color: p.link }}>Switch to full app</Text>
       </Pressable>
     </ScrollView>
   );

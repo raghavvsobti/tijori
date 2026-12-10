@@ -164,7 +164,7 @@ export default function DepositSheet() {
           onPress={() => router.replace({ pathname: '/deposit', params: { copy: ex.id } })}
           style={{ height: 44, borderRadius: 14, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}
         >
-          <Text style={{ fontSize: 17, color: p.accent }}>Duplicate deposit</Text>
+          <Text style={{ fontSize: 17, color: p.link }}>Duplicate deposit</Text>
         </Pressable>
       ) : null}
       {ex ? (

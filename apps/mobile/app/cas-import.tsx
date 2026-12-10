@@ -46,7 +46,15 @@ export default function CasImport() {
       if (list.length === 0) setError('No holdings found in this PDF. Tap Show PDF text below and send a screenshot.');
     } catch (e) {
       const code = (e as { code?: string }).code;
-      setError(code === 'BAD_PASSWORD' || /password/i.test(String(e)) ? password.trim() ? 'Wrong password. Use your PAN in capitals, like ABCDE1234F.' : 'This PDF has a password. Type your PAN in capitals above, then pick it again.' : e instanceof Error ? e.message : String(e));
+      setError(
+        code === 'BAD_PASSWORD' || /password/i.test(String(e))
+          ? password.trim()
+            ? 'Wrong password. Use your PAN in capitals, like ABCDE1234F.'
+            : 'This PDF has a password. Type your PAN in capitals above, then pick it again.'
+          : e instanceof Error
+            ? e.message
+            : String(e),
+      );
     } finally {
       setBusy(false);
     }
@@ -87,7 +95,9 @@ export default function CasImport() {
                   {on ? <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>✓</Text> : null}
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 16, color: on ? p.text : p.sub }}>{h.name}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 16, color: on ? p.text : p.sub }}>
+                    {h.name}
+                  </Text>
                   <Text style={{ fontSize: 13, color: p.sub }}>
                     {h.units} {h.kind === 'fund' ? 'units' : 'shares'} · {h.isin}
                   </Text>
@@ -116,7 +126,11 @@ export default function CasImport() {
       <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Works with the MF Central summary or detailed CAS, and the CDSL or NSDL CAS. Tijori reads it on your phone. Nothing is uploaded.</Text>
       <PrimaryButton testID="cas.pick" label={busy ? 'Reading…' : found ? 'Pick another PDF' : 'Pick CAS PDF'} onPress={() => void pick()} disabled={busy} />
       {busy ? <ActivityIndicator /> : null}
-      {error ? <Text testID="cas.error" style={{ marginHorizontal: 16, fontSize: 15, color: p.neg }}>{error}</Text> : null}
+      {error ? (
+        <Text testID="cas.error" style={{ marginHorizontal: 16, fontSize: 15, color: p.neg }}>
+          {error}
+        </Text>
+      ) : null}
 
       {found?.length ? (
         <Card style={{ padding: 16, gap: 2 }}>

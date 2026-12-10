@@ -150,8 +150,8 @@ export default function BudgetSheet() {
           }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: making ? '#0A66D6' : p.card, backgroundColor: p.card }}
         >
-          <Icon name="plus" size={15} color={p.accent} />
-          <Text style={{ fontSize: 14, fontWeight: '500', color: p.accent }}>New</Text>
+          <Icon name="plus" size={15} color={p.link} />
+          <Text style={{ fontSize: 14, fontWeight: '500', color: p.link }}>New</Text>
         </Pressable>
       </View>
       {making ? (

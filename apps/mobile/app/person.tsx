@@ -29,7 +29,9 @@ export default function PersonSheet() {
   const input = { ...noOutline, flex: 1, minWidth: 0, fontSize: 17, color: p.text, textAlign: 'right' as const, paddingVertical: 10 };
   const field = (label: string, el: React.ReactNode, last?: boolean) => (
     <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: p.sep }}>
-      <Text numberOfLines={1} style={{ fontSize: 17, color: p.text, width: 90, flexShrink: 0 }}>{label}</Text>
+      <Text numberOfLines={1} style={{ fontSize: 17, color: p.text, width: 90, flexShrink: 0 }}>
+        {label}
+      </Text>
       {el}
     </View>
   );
@@ -47,13 +49,7 @@ export default function PersonSheet() {
           <Text style={{ fontSize: 40, fontWeight: '700', letterSpacing: -0.6, color: p.text }}>{formatMoney(left)}</Text>
           <Text style={{ fontSize: 15, color: p.sub }}>of {formatMoney(existing.money)}</Text>
         </View>
-        <Card>
-          {field(
-            'Paid now',
-            <TextInput testID="person.payment" value={amount} onChangeText={setAmount} placeholder="0.00" placeholderTextColor={p.chev} keyboardType="decimal-pad" style={input} />,
-            true,
-          )}
-        </Card>
+        <Card>{field('Paid now', <TextInput testID="person.payment" value={amount} onChangeText={setAmount} placeholder="0.00" placeholderTextColor={p.chev} keyboardType="decimal-pad" style={input} />, true)}</Card>
         {error ? <Text style={{ fontSize: 13, color: p.neg, marginHorizontal: 4 }}>{error}</Text> : null}
         <PrimaryButton
           testID="person.record"
@@ -103,7 +99,13 @@ export default function PersonSheet() {
         {field('For', <TextInput value={note} onChangeText={setNote} placeholder="Rent, dinner…" placeholderTextColor={p.chev} style={input} />)}
         {field('Due', <TextInput value={due} onChangeText={setDue} placeholder="YYYY-MM-DD" placeholderTextColor={p.chev} style={input} />, true)}
       </Card>
-      {error ? <Text testID="person.error" style={{ fontSize: 13, color: p.neg, marginHorizontal: 4 }}>{error}</Text> : <GroupLabel>{direction === 'give' ? 'They pay you back' : 'You pay them back'}</GroupLabel>}
+      {error ? (
+        <Text testID="person.error" style={{ fontSize: 13, color: p.neg, marginHorizontal: 4 }}>
+          {error}
+        </Text>
+      ) : (
+        <GroupLabel>{direction === 'give' ? 'They pay you back' : 'You pay them back'}</GroupLabel>
+      )}
     </SheetScreen>
   );
 }

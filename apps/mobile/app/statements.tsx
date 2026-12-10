@@ -50,7 +50,10 @@ export default function Statements() {
   const run = () => {
     if (!account) return;
     const { lines, skipped } = parseStatement(text, account.currency);
-    const audit = auditStatement(lines, store.entries().filter((e) => e.accountId === account.id));
+    const audit = auditStatement(
+      lines,
+      store.entries().filter((e) => e.accountId === account.id),
+    );
     setResult({ audit, lines, skipped: skipped.length });
     setAdded([]);
     if (lines.length) setHistory([{ at: nowLocal().slice(0, 10), account: accountLabel(account), matchedPct: audit.matchedPct, lines: lines.length }, ...history].slice(0, 12));
@@ -70,7 +73,16 @@ export default function Statements() {
       <GroupLabel>Account</GroupLabel>
       <Card>
         {banks.map((a, i) => (
-          <Row key={a.id} icon="bank" iconTone="blue" title={accountLabel(a)} meta={a.currency} trailing={a.id === accountId ? <Text style={{ color: p.accent, fontWeight: '600' }}>Selected</Text> : undefined} onPress={() => setAccountId(a.id)} last={i === banks.length - 1} />
+          <Row
+            key={a.id}
+            icon="bank"
+            iconTone="blue"
+            title={accountLabel(a)}
+            meta={a.currency}
+            trailing={a.id === accountId ? <Text style={{ color: p.link, fontWeight: '600' }}>Selected</Text> : undefined}
+            onPress={() => setAccountId(a.id)}
+            last={i === banks.length - 1}
+          />
         ))}
       </Card>
 
@@ -125,7 +137,7 @@ export default function Statements() {
                   {ring}% matched
                 </Text>
                 <Text style={{ fontSize: 13, color: p.sub }}>
-                  {result.audit.matched.length} of {result.lines.length} statement lines{result.skipped ? ` · ${result.skipped} row${result.skipped === 1 ? "" : "s"} unreadable` : ''}
+                  {result.audit.matched.length} of {result.lines.length} statement lines{result.skipped ? ` · ${result.skipped} row${result.skipped === 1 ? '' : 's'} unreadable` : ''}
                 </Text>
               </View>
             </View>
@@ -159,7 +171,7 @@ export default function Statements() {
                         <Text style={{ color: p.pos, fontWeight: '600' }}>Added</Text>
                       ) : (
                         <Pressable onPress={() => addMissing(l)} style={{ paddingHorizontal: 12, height: 30, borderRadius: 15, backgroundColor: p.fill, justifyContent: 'center' }}>
-                          <Text style={{ color: p.accent, fontWeight: '600' }}>Add</Text>
+                          <Text style={{ color: p.link, fontWeight: '600' }}>Add</Text>
                         </Pressable>
                       )
                     }
@@ -167,7 +179,16 @@ export default function Statements() {
                 ))}
                 {result.audit.amountDiffers.map((d, i) => {
                   const l = result.lines.find((x) => x.id === d.lineId)!;
-                  return <Row key={d.lineId} icon="tag" iconTone="orange" title={`${l.description} · ${l.date.slice(5)}`} meta={`App ${formatMoney(d.app)} · statement ${formatMoney(d.statement)}`} last={i === result.audit.amountDiffers.length - 1} />;
+                  return (
+                    <Row
+                      key={d.lineId}
+                      icon="tag"
+                      iconTone="orange"
+                      title={`${l.description} · ${l.date.slice(5)}`}
+                      meta={`App ${formatMoney(d.app)} · statement ${formatMoney(d.statement)}`}
+                      last={i === result.audit.amountDiffers.length - 1}
+                    />
+                  );
                 })}
               </Card>
             </>
@@ -180,7 +201,14 @@ export default function Statements() {
           <GroupLabel>Past audits</GroupLabel>
           <Card>
             {history.map((h, i) => (
-              <Row key={`${h.at}-${i}`} icon="check" iconTone={h.matchedPct === 100 ? 'green' : 'orange'} title={`${h.account} · ${h.at}`} meta={h.matchedPct === 100 ? 'All matched' : `${h.matchedPct}% of ${h.lines} lines matched`} last={i === history.length - 1} />
+              <Row
+                key={`${h.at}-${i}`}
+                icon="check"
+                iconTone={h.matchedPct === 100 ? 'green' : 'orange'}
+                title={`${h.account} · ${h.at}`}
+                meta={h.matchedPct === 100 ? 'All matched' : `${h.matchedPct}% of ${h.lines} lines matched`}
+                last={i === history.length - 1}
+              />
             ))}
           </Card>
         </>

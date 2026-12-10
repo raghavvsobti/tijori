@@ -105,7 +105,9 @@ export default function Connect() {
           <FormInput testID="connect.zerodha.secret" value={zSecret} onChange={setZSecret} placeholder="Secret" secure />
         </FormRow>
       </Card>
-      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>{said(status.zerodha)}. Zerodha asks for a login once a day. {zLive ? 'Today’s login is active.' : ''}</Text>
+      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>
+        {said(status.zerodha)}. Zerodha asks for a login once a day. {zLive ? 'Today’s login is active.' : ''}
+      </Text>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
           <PrimaryButton testID="connect.zerodha.sync" label={busy === 'zerodha' ? 'Syncing…' : zLive ? 'Sync now' : 'Log in and sync'} onPress={() => void zerodha()} disabled={busy !== null} />
@@ -124,7 +126,7 @@ export default function Connect() {
       </Card>
       <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>
         {said(status.groww)}. Groww wants you to approve the key on its website each day.{' '}
-        <Text style={{ color: p.accent }} onPress={() => void Linking.openURL('https://groww.in/trade-api')}>
+        <Text style={{ color: p.link }} onPress={() => void Linking.openURL('https://groww.in/trade-api')}>
           Open Groww
         </Text>
       </Text>
@@ -137,11 +139,27 @@ export default function Connect() {
 
       <GroupLabel>Mutual fund prices</GroupLabel>
       <Card>
-        <SettingRow label="NAV from AMFI" hint={status.nav ? said(status.nav).replace(/, 0 shares?/, '').replace('0 shares, ', '') : 'Updates every day for imported funds'} value={busy === 'nav' ? '…' : 'Update'} onPress={() => void nav()} last />
+        <SettingRow
+          label="NAV from AMFI"
+          hint={
+            status.nav
+              ? said(status.nav)
+                  .replace(/, 0 shares?/, '')
+                  .replace('0 shares, ', '')
+              : 'Updates every day for imported funds'
+          }
+          value={busy === 'nav' ? '…' : 'Update'}
+          onPress={() => void nav()}
+          last
+        />
       </Card>
 
       {busy ? <ActivityIndicator style={{ marginTop: 8 }} /> : null}
-      {error ? <Text testID="connect.error" style={{ marginHorizontal: 16, fontSize: 15, color: p.neg }}>{error}</Text> : null}
+      {error ? (
+        <Text testID="connect.error" style={{ marginHorizontal: 16, fontSize: 15, color: p.neg }}>
+          {error}
+        </Text>
+      ) : null}
       <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Keys stay in Tijori on this phone. Tijori only reads holdings. It never places orders.</Text>
     </SheetScreen>
   );

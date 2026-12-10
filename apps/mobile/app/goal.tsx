@@ -85,15 +85,7 @@ export default function GoalSheet() {
   };
 
   const pick = (key: string, title: string, meta: string, last: boolean) => (
-    <Row
-      key={key}
-      testID={`goal.link.${key}`}
-      title={title}
-      meta={meta}
-      onPress={() => setLinkId(key)}
-      trailing={linkId === key ? <Icon name="check" size={18} color={p.accent} width={2.4} /> : null}
-      last={last}
-    />
+    <Row key={key} testID={`goal.link.${key}`} title={title} meta={meta} onPress={() => setLinkId(key)} trailing={linkId === key ? <Icon name="check" size={18} color={p.link} width={2.4} /> : null} last={last} />
   );
 
   return (
@@ -211,7 +203,11 @@ export default function GoalSheet() {
         </>
       ) : null}
 
-      {error ? <Text testID="goal.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>{error}</Text> : null}
+      {error ? (
+        <Text testID="goal.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>
+          {error}
+        </Text>
+      ) : null}
       {ex ? (
         <Pressable
           testID="goal.delete"

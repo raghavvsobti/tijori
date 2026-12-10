@@ -95,7 +95,7 @@ function Stepper({ value, min, max, onChange, testID }: { value: number; min: nu
       hitSlop={6}
       style={{ width: 34, height: 30, borderRadius: 8, backgroundColor: p.fill, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : 1 }}
     >
-      <Text style={{ fontSize: 18, fontWeight: '600', color: p.accent }}>{label}</Text>
+      <Text style={{ fontSize: 18, fontWeight: '600', color: p.link }}>{label}</Text>
     </Pressable>
   );
   return (

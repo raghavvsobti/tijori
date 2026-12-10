@@ -107,9 +107,7 @@ export default function BackupScreen() {
           </Text>
         </View>
         <PrimaryButton testID="backup.now" label={busy ? 'Working' : 'Back up'} disabled={busy} onPress={() => void backUp()} />
-        <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>
-          One file with every entry, account, category and setting, broker keys included. It is not encrypted. Keep this file private.
-        </Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>One file with every entry, account, category and setting, broker keys included. It is not encrypted. Keep this file private.</Text>
       </Card>
       {msg ? (
         <Text testID="backup.message" style={{ fontSize: 13, color: p.pos, marginHorizontal: 16 }}>
@@ -125,10 +123,27 @@ export default function BackupScreen() {
       <GroupLabel>Export entries as CSV</GroupLabel>
       <Card>
         {currencies.map((c, i) => (
-          <SettingRow key={c} testID={`backup.csv.currency.${c}`} icon="doc" iconTone="green" label={`All ${c} entries`} onPress={() => void exportCsv(`all-${c}`, { currency: c })} last={i === currencies.length - 1 && accounts.length === 0} />
+          <SettingRow
+            key={c}
+            testID={`backup.csv.currency.${c}`}
+            icon="doc"
+            iconTone="green"
+            label={`All ${c} entries`}
+            onPress={() => void exportCsv(`all-${c}`, { currency: c })}
+            last={i === currencies.length - 1 && accounts.length === 0}
+          />
         ))}
         {accounts.map((a, i) => (
-          <SettingRow key={a.id} testID={`backup.csv.account.${a.id}`} icon={a.kind === 'cash' ? 'cash' : a.kind === 'card' ? 'card' : a.kind === 'pot' ? 'piggy' : 'bank'} iconTone="blue" label={accountLabel(a)} hint={a.currency} onPress={() => void exportCsv(accountLabel(a), { accountId: a.id })} last={i === accounts.length - 1} />
+          <SettingRow
+            key={a.id}
+            testID={`backup.csv.account.${a.id}`}
+            icon={a.kind === 'cash' ? 'cash' : a.kind === 'card' ? 'card' : a.kind === 'pot' ? 'piggy' : 'bank'}
+            iconTone="blue"
+            label={accountLabel(a)}
+            hint={a.currency}
+            onPress={() => void exportCsv(accountLabel(a), { accountId: a.id })}
+            last={i === accounts.length - 1}
+          />
         ))}
         {accounts.length === 0 ? <SettingRow label="No accounts yet" last /> : null}
       </Card>

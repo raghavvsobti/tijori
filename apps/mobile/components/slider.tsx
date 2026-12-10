@@ -35,7 +35,10 @@ export function Slider({ value, min, max, step = 1, onChange, testID }: { value:
     <View testID={testID} onLayout={onLayout} {...pan.panHandlers} style={{ height: 36, justifyContent: 'center' }}>
       <View pointerEvents="none" style={{ height: 6, borderRadius: 3, backgroundColor: p.fill }} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, width: t * width, height: 6, borderRadius: 3, backgroundColor: p.accent }} />
-      <View pointerEvents="none" style={{ position: 'absolute', left: t * width - 13, width: 26, height: 26, borderRadius: 13, backgroundColor: p.accent, borderWidth: 3, borderColor: p.card, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 4, elevation: 3 }} />
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', left: t * width - 13, width: 26, height: 26, borderRadius: 13, backgroundColor: p.accent, borderWidth: 3, borderColor: p.card, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 4, elevation: 3 }}
+      />
     </View>
   );
 }

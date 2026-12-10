@@ -126,16 +126,16 @@ export default function AddLog() {
       {Platform.OS !== 'web' ? (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Pressable testID="add-log.scan" onPress={() => void scan('camera')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 12, backgroundColor: p.card }}>
-            <Icon name="camera" size={18} color={p.accent} />
-            <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>Scan bill</Text>
+            <Icon name="camera" size={18} color={p.link} />
+            <Text style={{ fontSize: 16, fontWeight: '600', color: p.link }}>Scan bill</Text>
           </Pressable>
           <Pressable
             testID="add-log.bill-gallery"
             onPress={() => void scan('gallery')}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 12, backgroundColor: p.card }}
           >
-            <Icon name="doc" size={18} color={p.accent} />
-            <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>From photos</Text>
+            <Icon name="doc" size={18} color={p.link} />
+            <Text style={{ fontSize: 16, fontWeight: '600', color: p.link }}>From photos</Text>
           </Pressable>
         </View>
       ) : null}
@@ -223,7 +223,7 @@ export default function AddLog() {
             <Text style={{ fontSize: 17, color: p.text }}>{accountLabel(a)}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Text style={{ fontSize: 15, color: p.sub }}>{a.currency}</Text>
-              {a.id === account?.id ? <Icon name="check" size={18} color={p.accent} width={2.6} /> : <View style={{ width: 18 }} />}
+              {a.id === account?.id ? <Icon name="check" size={18} color={p.link} width={2.6} /> : <View style={{ width: 18 }} />}
             </View>
           </Pressable>
         ))}
@@ -257,7 +257,7 @@ export default function AddLog() {
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: open ? '#0A66D6' : p.card, backgroundColor: p.card }}
             >
               <PlusIcon color={p.accent} />
-              <Text style={{ fontSize: 14, fontWeight: '500', color: p.accent }}>New</Text>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: p.link }}>New</Text>
             </Pressable>
           )}
         />

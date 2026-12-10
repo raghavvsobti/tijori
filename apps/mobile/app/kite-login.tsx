@@ -54,13 +54,7 @@ export default function KiteLogin() {
         <Text style={{ fontSize: 15, color: p.sub }}>Zerodha login works in the Android app.</Text>
       ) : state === 'login' ? (
         <View style={{ height: 620, borderRadius: 16, overflow: 'hidden', backgroundColor: p.card }}>
-          <WebView
-            source={{ uri: kiteLoginUrl(key) }}
-            onShouldStartLoadWithRequest={(req) => onUrl(req.url)}
-            onNavigationStateChange={(s) => void onUrl(s.url)}
-            incognito
-            startInLoadingState
-          />
+          <WebView source={{ uri: kiteLoginUrl(key) }} onShouldStartLoadWithRequest={(req) => onUrl(req.url)} onNavigationStateChange={(s) => void onUrl(s.url)} incognito startInLoadingState />
         </View>
       ) : state === 'syncing' ? (
         <View style={{ alignItems: 'center', gap: 12, padding: 32 }}>

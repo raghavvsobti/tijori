@@ -224,7 +224,7 @@ export default function CalendarColors() {
                 <Text style={{ flex: 1, fontSize: 13, color: p.sub }}>{r.key === 'today' ? r.hint : `${HEAT_LABELS[1]} to ${HEAT_LABELS[4]}`}</Text>
                 {colors[r.key] ? (
                   <Pressable testID={`calendar-colors.${r.key}.reset`} onPress={() => set(r.key, null)} hitSlop={8}>
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: p.accent }}>Reset</Text>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: p.link }}>Reset</Text>
                   </Pressable>
                 ) : null}
               </View>

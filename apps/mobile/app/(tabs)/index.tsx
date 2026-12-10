@@ -19,7 +19,7 @@ import { useAppState } from '../../lib/app-state';
 import { useNetWorth } from '../../lib/use-networth';
 import { formatSigned } from '../../lib/format';
 import { CURRENCY_NAME, accountLabel, categoryName, entryMeta, longDate, spentThisMonth, whenLabel } from '../../lib/present';
-import { categoryLook, tone, useTheme } from '../../lib/theme';
+import { barColor, categoryLook, tone, useTheme } from '../../lib/theme';
 
 const TAG_ICON: Record<UpcomingTag, IconName> = { Bill: 'cash', SIP: 'insights', FD: 'bank', RD: 'bank', Card: 'bank', Insurance: 'insights', EMI: 'cash', Give: 'givetake', Take: 'givetake' };
 
@@ -146,7 +146,7 @@ export default function Home() {
                       {budget.limit ? <Text style={{ fontSize: 13, fontWeight: '400', color: ink.sub }}> of {formatMoney(money(budget.limit, code))}</Text> : null}
                     </Text>
                   </View>
-                  {budget.limit ? <Bar pct={budget.pct} color={ink.bar || (budget.pct >= 100 ? p.neg : budget.pct >= 80 ? warn.fg : p.on)} /> : null}
+                  {budget.limit ? <Bar pct={budget.pct} track={p.modern ? ink.track : undefined} color={ink.bar || (budget.pct >= 100 ? p.neg : budget.pct >= 80 ? warn.fg : p.on)} /> : null}
                 </HeroSurface>
               );
             })}
@@ -194,7 +194,7 @@ export default function Home() {
               width={cardWidth - 32}
               height={150}
               color={p.accent}
-              colors={week.values.map((_, i) => (i === week.todayIndex ? p.accent : tone(p, 'purple').fg))}
+              colors={week.values.map((_, i) => (i === week.todayIndex ? p.accent : barColor(p)))}
               format={(n) => formatMoney(money(n, chartCode))}
             />
           </Card>

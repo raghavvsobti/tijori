@@ -24,9 +24,7 @@ export default function Insurance() {
   const add = () => router.push('/policy');
   const fmt = (minor: number, c: CurrencyCode) => formatMoney(money(minor, c));
   const types = POLICY_TYPES.filter((t) => policies.some((x) => x.type === t));
-  const shown = policies
-    .filter((x) => !type || x.type === type)
-    .sort((a, b) => Number(isActive(b, today)) - Number(isActive(a, today)) || (nextPremiumDate(a, today) ?? '9999').localeCompare(nextPremiumDate(b, today) ?? '9999'));
+  const shown = policies.filter((x) => !type || x.type === type).sort((a, b) => Number(isActive(b, today)) - Number(isActive(a, today)) || (nextPremiumDate(a, today) ?? '9999').localeCompare(nextPremiumDate(b, today) ?? '9999'));
   const byCur = new Map<CurrencyCode, Policy[]>();
   for (const x of shown) byCur.set(x.currency, [...(byCur.get(x.currency) ?? []), x]);
   const totals = totalsByCurrency(policies, today);
@@ -93,7 +91,11 @@ export default function Insurance() {
                           </Text>
                           {x.premiumMinor > 0 ? (
                             <Text style={{ fontSize: 12, color: p.sub }}>
-                              Premium <Text style={{ color: p.text, fontWeight: '600' }}>{fmt(x.premiumMinor, c)}{FREQ_SHORT[x.frequency]}</Text>
+                              Premium{' '}
+                              <Text style={{ color: p.text, fontWeight: '600' }}>
+                                {fmt(x.premiumMinor, c)}
+                                {FREQ_SHORT[x.frequency]}
+                              </Text>
                             </Text>
                           ) : null}
                           <Text style={{ fontSize: 12, fontWeight: '600', color: ended ? p.sub : soon ? tone(p, 'orange').fg : p.sub }}>{dueText(x, today)}</Text>

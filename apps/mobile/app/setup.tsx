@@ -92,7 +92,10 @@ export default function Setup() {
           ? currencies.map((code) => {
               const list = BANK_PROFILES.filter((b) => b.currency === code);
               const mine = customBanks.filter((b) => b.currency === code);
-              const rows = [...list.map((b) => ({ key: b.bank, label: b.bank, on: banks.includes(b.bank), toggle: () => setBanks((x) => toggle(x, b.bank)) })), ...mine.map((b) => ({ key: `custom-${b.name}`, label: b.name, on: true, toggle: () => setCustomBanks((x) => x.filter((y) => y !== b)) }))];
+              const rows = [
+                ...list.map((b) => ({ key: b.bank, label: b.bank, on: banks.includes(b.bank), toggle: () => setBanks((x) => toggle(x, b.bank)) })),
+                ...mine.map((b) => ({ key: `custom-${b.name}`, label: b.name, on: true, toggle: () => setCustomBanks((x) => x.filter((y) => y !== b)) })),
+              ];
               return (
                 <View key={code} style={{ gap: 6 }}>
                   <GroupLabel>{CURRENCY_NAME[code] ?? code}</GroupLabel>
@@ -160,11 +163,7 @@ export default function Setup() {
         ) : null}
 
         <View style={{ marginTop: 'auto', gap: 10 }}>
-          {step < 5 ? (
-            <PrimaryButton testID="setup.next" label="Continue" disabled={step === 0 && currencies.length === 0} onPress={next} />
-          ) : (
-            <PrimaryButton testID="setup.skip-history" label="Start using Tijori" onPress={finish} />
-          )}
+          {step < 5 ? <PrimaryButton testID="setup.next" label="Continue" disabled={step === 0 && currencies.length === 0} onPress={next} /> : <PrimaryButton testID="setup.skip-history" label="Start using Tijori" onPress={finish} />}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -181,8 +180,8 @@ function AddBank({ currency, onAdd }: { currency: CurrencyCode; onAdd: (b: Custo
   if (!open)
     return (
       <Pressable testID={`setup.add-bank.${currency}`} onPress={() => setOpen(true)} style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Icon name="plus" size={16} color={p.accent} width={2.4} />
-        <Text style={{ fontSize: 17, color: p.accent }}>Add another bank</Text>
+        <Icon name="plus" size={16} color={p.link} width={2.4} />
+        <Text style={{ fontSize: 17, color: p.link }}>Add another bank</Text>
       </Pressable>
     );
   const ok = name.trim() && sender.trim();

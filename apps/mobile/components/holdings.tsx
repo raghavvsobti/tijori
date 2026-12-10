@@ -72,7 +72,7 @@ export function HoldingsView({ rows, currency, sub, onRow, testID, title = 'Hold
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, paddingTop: 4 }}>
         <Pressable testID={`${testID}.sort`} onPress={() => setSheet(true)} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Icon name="filter" size={22} color={busy ? p.accent : p.text} />
-          {busy ? <Text style={{ fontSize: 14, fontWeight: '600', color: p.accent }}>{filter !== 'all' ? filters.find((f) => f.key === filter)?.label : SORT_LABEL[sort]}</Text> : null}
+          {busy ? <Text style={{ fontSize: 14, fontWeight: '600', color: p.link }}>{filter !== 'all' ? filters.find((f) => f.key === filter)?.label : SORT_LABEL[sort]}</Text> : null}
         </Pressable>
         <Pressable testID={`${testID}.column`} onPress={() => setColumn(NEXT[column])} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={{ fontSize: 15, color: p.text }}>‹ ›</Text>
@@ -87,7 +87,16 @@ export function HoldingsView({ rows, currency, sub, onRow, testID, title = 'Hold
             key={r.id}
             testID={`${testID}.row.${r.code || r.id}`}
             onPress={() => onRow(r)}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 6, paddingVertical: 16, opacity: pressed ? 0.6 : 1, borderBottomWidth: i === shown.length - 1 ? 0 : 0.5, borderBottomColor: p.sep })}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 14,
+              paddingHorizontal: 6,
+              paddingVertical: 16,
+              opacity: pressed ? 0.6 : 1,
+              borderBottomWidth: i === shown.length - 1 ? 0 : 0.5,
+              borderBottomColor: p.sep,
+            })}
           >
             <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
               <Text numberOfLines={2} style={{ fontSize: 17, lineHeight: 23, color: p.text }}>
@@ -134,7 +143,12 @@ export function HoldingsView({ rows, currency, sub, onRow, testID, title = 'Hold
               {filters.map((f) => {
                 const on = filter === f.key;
                 return (
-                  <Pressable key={f.key} testID={`${testID}.filter.${f.key}`} onPress={() => setFilter(f.key)} style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: on ? p.accent : p.sep, backgroundColor: on ? p.accent : 'transparent' }}>
+                  <Pressable
+                    key={f.key}
+                    testID={`${testID}.filter.${f.key}`}
+                    onPress={() => setFilter(f.key)}
+                    style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: on ? p.accent : p.sep, backgroundColor: on ? p.accent : 'transparent' }}
+                  >
                     <Text style={{ fontSize: 14, fontWeight: '600', color: on ? '#fff' : p.text }}>{f.label}</Text>
                   </Pressable>
                 );
@@ -158,7 +172,7 @@ export function HoldingsView({ rows, currency, sub, onRow, testID, title = 'Hold
                     style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: i === all.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}
                   >
                     <Text style={{ fontSize: 16, color: on ? p.accent : p.text, fontWeight: on ? '600' : '400' }}>{SORT_LABEL[k]}</Text>
-                    <Text style={{ fontSize: 15, color: p.accent }}>{on ? (reverse ? (k === 'name' ? 'Z to A' : 'Low to high') : k === 'name' ? 'A to Z' : 'High to low') : ''}</Text>
+                    <Text style={{ fontSize: 15, color: p.link }}>{on ? (reverse ? (k === 'name' ? 'Z to A' : 'Low to high') : k === 'name' ? 'A to Z' : 'High to low') : ''}</Text>
                   </Pressable>
                 );
               })}

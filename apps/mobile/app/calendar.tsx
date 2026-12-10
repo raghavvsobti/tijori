@@ -124,7 +124,7 @@ export default function SpendingCalendar() {
           hitSlop={12}
           style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Icon name="back" size={18} color={p.accent} />
+          <Icon name="back" size={18} color={p.link} />
         </Pressable>
         <Text testID="calendar.month" style={{ fontSize: 17, fontWeight: '600', color: p.text }}>
           {anchorLabel('month', month)}
@@ -136,7 +136,7 @@ export default function SpendingCalendar() {
           hitSlop={12}
           style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', opacity: atEnd ? 0.35 : 1 }}
         >
-          <Icon name="chevron" size={18} color={p.accent} />
+          <Icon name="chevron" size={18} color={p.link} />
         </Pressable>
       </View>
 

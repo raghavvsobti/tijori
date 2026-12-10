@@ -68,9 +68,13 @@ export default function PropertySheet() {
             <Image source={{ uri: ph.uri }} style={{ width: 120, height: 90, borderRadius: 12, backgroundColor: p.fill }} />
           </Pressable>
         ))}
-        <Pressable testID="property.add-photos" onPress={() => void pickPhotos().then((more) => setPhotos([...photos, ...more]))} style={{ width: 120, height: 90, borderRadius: 12, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-          <Icon name="plus" size={20} color={p.accent} />
-          <Text style={{ fontSize: 13, color: p.accent }}>Add photos</Text>
+        <Pressable
+          testID="property.add-photos"
+          onPress={() => void pickPhotos().then((more) => setPhotos([...photos, ...more]))}
+          style={{ width: 120, height: 90, borderRadius: 12, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 4 }}
+        >
+          <Icon name="plus" size={20} color={p.link} />
+          <Text style={{ fontSize: 13, color: p.link }}>Add photos</Text>
         </Pressable>
       </ScrollView>
       {photos.length ? <Text style={{ marginHorizontal: 4, fontSize: 12, color: p.sub }}>Tap a photo to open it, hold to remove it.</Text> : null}
@@ -113,7 +117,7 @@ export default function PropertySheet() {
       <Card>
         {docs.map((d) => (
           <View key={d.uri} style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 0.5, borderBottomColor: p.sep }}>
-            <Icon name="log" size={18} color={p.accent} />
+            <Icon name="log" size={18} color={p.link} />
             <Pressable style={{ flex: 1 }} onPress={() => void openAttachment(d)}>
               <Text numberOfLines={1} style={{ fontSize: 15, color: p.text }}>
                 {d.name}
@@ -125,8 +129,8 @@ export default function PropertySheet() {
           </View>
         ))}
         <Pressable testID="property.add-doc" onPress={() => void pickDocument().then((d) => d && setDocs([...docs, d]))} style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Icon name="plus" size={16} color={p.accent} />
-          <Text style={{ fontSize: 17, color: p.accent }}>Add sale deed, receipt, tax bill…</Text>
+          <Icon name="plus" size={16} color={p.link} />
+          <Text style={{ fontSize: 17, color: p.link }}>Add sale deed, receipt, tax bill…</Text>
         </Pressable>
       </Card>
 
@@ -135,7 +139,11 @@ export default function PropertySheet() {
           <FormInput value={notes} onChange={setNotes} placeholder="Tenant, maintenance…" />
         </FormRow>
       </Card>
-      {error ? <Text testID="property.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>{error}</Text> : null}
+      {error ? (
+        <Text testID="property.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>
+          {error}
+        </Text>
+      ) : null}
       {ex ? (
         <Pressable
           onPress={() => {

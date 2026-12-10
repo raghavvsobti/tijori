@@ -30,7 +30,12 @@ export default function Stocks() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/invest'));
 
   return (
-    <SheetScreen testID="stocks.screen" title="Stocks" left={<NavLink label="Close" onPress={close} />} right={<CircleButton testID="stocks.add" icon="plus" label="Add stock" onPress={() => router.push({ pathname: '/stock', params: { market } })} />}>
+    <SheetScreen
+      testID="stocks.screen"
+      title="Stocks"
+      left={<NavLink label="Close" onPress={close} />}
+      right={<CircleButton testID="stocks.add" icon="plus" label="Add stock" onPress={() => router.push({ pathname: '/stock', params: { market } })} />}
+    >
       {held.length > 1 ? <Segmented<Market> options={held.map((m) => ({ key: m, label: `${m} · ${MARKET_CURRENCY[m]}` }))} value={market} onChange={setMarket} /> : null}
       {list.length === 0 ? (
         <Card>

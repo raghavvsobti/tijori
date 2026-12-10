@@ -42,7 +42,10 @@ export default function Sips() {
         currencies.map((c) => {
           const list = sips.filter((s) => s.currency === c);
           const monthly = list.reduce((s, x) => s + x.monthlyMinor, 0);
-          const next = list.filter((x) => x.monthlyMinor > 0).map((x) => nextSipDate(x, today)).sort()[0];
+          const next = list
+            .filter((x) => x.monthlyMinor > 0)
+            .map((x) => nextSipDate(x, today))
+            .sort()[0];
           const byId = new Map(list.map((x) => [x.id, x]));
           const groups = fundGroups(list, fundKey);
           const ord = (d: number) => `${d}${['th', 'st', 'nd', 'rd'][d % 10 > 3 || [11, 12, 13].includes(d) ? 0 : d % 10]}`;
@@ -77,13 +80,7 @@ export default function Sips() {
       {sips.length > 0 ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 4, gap: 12 }}>
           <Text testID="sips.navStatus" style={{ flex: 1, fontSize: 13, color: navStatus?.error ? p.neg : p.sub }}>
-            {navBusy
-              ? 'Getting today’s NAVs…'
-              : navStatus?.error
-                ? `NAV update failed: ${navStatus.error}`
-                : navStatus
-                  ? `NAVs from AMFI, ${navStatus.at.replace('T', ' ')}. Updates every 3 hours.`
-                  : 'NAVs come from AMFI every 3 hours.'}
+            {navBusy ? 'Getting today’s NAVs…' : navStatus?.error ? `NAV update failed: ${navStatus.error}` : navStatus ? `NAVs from AMFI, ${navStatus.at.replace('T', ' ')}. Updates every 3 hours.` : 'NAVs come from AMFI every 3 hours.'}
           </Text>
           <Pressable
             testID="sips.navUpdate"

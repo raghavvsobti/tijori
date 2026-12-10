@@ -71,7 +71,7 @@ export function FestiveBanner({ scene, width, active = true, testID }: { scene: 
         ))
       : null;
   return (
-    <View testID={testID} style={{ width, borderRadius: 24, overflow: 'hidden' }}>
+    <View testID={testID} style={{ width, borderRadius: 18, overflow: 'hidden' }}>
       <Canvas style={{ width, height }}>
         <Group transform={[{ scale: k }]}>
           <Rect x={0} y={0} width={ART_W} height={ART_H}>

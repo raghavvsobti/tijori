@@ -20,9 +20,7 @@ function Ring({ pct, color, size = 56 }: { pct: number; color: string; size?: nu
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
       <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={p.track} strokeWidth={stroke} />
-      {len > 0 ? (
-        <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${len} ${c - len}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-      ) : null}
+      {len > 0 ? <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${len} ${c - len}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} /> : null}
       <SvgText x={size / 2} y={size / 2 + 4.5} fontSize={13} fontWeight="700" fill={p.text} textAnchor="middle">
         {`${pct}%`}
       </SvgText>

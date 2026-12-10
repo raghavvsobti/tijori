@@ -96,7 +96,7 @@ export default function LoanSheet() {
             style={{ minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderBottomWidth: i === cards.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}
           >
             <Text style={{ flex: 1, fontSize: 17, color: p.text }}>{`${a.institution}${a.last4 ? ` ••${a.last4}` : ''} · ${a.currency}`}</Text>
-            {cardId === a.id ? <Text style={{ fontSize: 17, color: p.accent }}>✓</Text> : null}
+            {cardId === a.id ? <Text style={{ fontSize: 17, color: p.link }}>✓</Text> : null}
           </Pressable>
         ))}
       </Card>
@@ -143,7 +143,7 @@ export default function LoanSheet() {
         </Text>
       ) : null}
       {emiTouched && !ex ? (
-        <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.accent }} onPress={() => setEmiTouched(false)}>
+        <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.link }} onPress={() => setEmiTouched(false)}>
           Use the worked out EMI again
         </Text>
       ) : null}

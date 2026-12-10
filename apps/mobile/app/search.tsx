@@ -81,9 +81,7 @@ export default function Search() {
               <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
                 {totals.count} {totals.count === 1 ? 'result' : 'results'}
               </Text>
-              <Text style={{ fontSize: 13, color: p.sub }}>
-                {[sums(totals.out) ? `Out ${sums(totals.out)}` : '', sums(totals.in) ? `In ${sums(totals.in)}` : ''].filter(Boolean).join(' · ')}
-              </Text>
+              <Text style={{ fontSize: 13, color: p.sub }}>{[sums(totals.out) ? `Out ${sums(totals.out)}` : '', sums(totals.in) ? `In ${sums(totals.in)}` : ''].filter(Boolean).join(' · ')}</Text>
             </View>
             {groupByMonth(results).map((g) => (
               <View key={g.month} style={{ gap: 6 }}>

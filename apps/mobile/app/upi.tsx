@@ -69,13 +69,17 @@ export default function Upi() {
             iconTone="blue"
             title={accountLabel(a)}
             meta={a.currency}
-            trailing={a.id === linked?.id ? <Icon name="check" size={18} color={p.accent} width={2.6} /> : undefined}
+            trailing={a.id === linked?.id ? <Icon name="check" size={18} color={p.link} width={2.6} /> : undefined}
             onPress={() => link(a.id)}
             last={i === banks.length - 1}
           />
         ))}
       </Card>
-      {linked ? <PrimaryButton tone="plain" label="Stop reading UPI apps" onPress={() => link(null)} /> : <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Pick the bank account linked to your UPI ID. Until you do, Tijori uses your first INR bank.</Text>}
+      {linked ? (
+        <PrimaryButton tone="plain" label="Stop reading UPI apps" onPress={() => link(null)} />
+      ) : (
+        <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Pick the bank account linked to your UPI ID. Until you do, Tijori uses your first INR bank.</Text>
+      )}
     </SheetScreen>
   );
 }

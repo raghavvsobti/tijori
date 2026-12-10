@@ -88,7 +88,7 @@ export default function PotMove() {
               {b.institution}
               {b.last4 ? ` ••${b.last4}` : ''}
             </Text>
-            {other === b.id ? <Icon name="check" size={18} color={p.accent} /> : null}
+            {other === b.id ? <Icon name="check" size={18} color={p.link} /> : null}
           </Pressable>
         ))}
       </Card>

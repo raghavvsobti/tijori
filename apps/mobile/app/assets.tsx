@@ -26,7 +26,12 @@ export default function Assets() {
   const addHref = group === 'metals' ? { pathname: '/asset' as const, params: { kind: 'Gold' } } : group === 'other' ? { pathname: '/asset' as const, params: { kind: 'PF / PPF' } } : '/asset';
   const close = () => (router.canGoBack() ? router.back() : router.replace('/invest'));
   return (
-    <SheetScreen testID="assets.screen" title={group === 'metals' ? 'Gold and silver' : group === 'other' ? 'Other assets' : 'Assets'} left={<NavLink label="Close" onPress={close} />} right={<CircleButton testID="assets.add" icon="plus" label="Add asset" onPress={() => router.push(addHref as never)} />}>
+    <SheetScreen
+      testID="assets.screen"
+      title={group === 'metals' ? 'Gold and silver' : group === 'other' ? 'Other assets' : 'Assets'}
+      left={<NavLink label="Close" onPress={close} />}
+      right={<CircleButton testID="assets.add" icon="plus" label="Add asset" onPress={() => router.push(addHref as never)} />}
+    >
       {list.length === 0 ? (
         <Card>
           <Empty title="Nothing here yet" body="Gold, PF or PPF, crypto, insurance with a cash value, or anything else you own." />

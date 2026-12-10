@@ -17,9 +17,7 @@ export default function BankMessages() {
 
   return (
     <SheetScreen testID="bank-messages.screen" title="Bank messages" left={<NavLink label="Close" onPress={close} />}>
-      <Text style={{ marginHorizontal: 4, fontSize: 15, lineHeight: 21, color: p.sub2 }}>
-        Each bank words its SMS its own way. Tell Tijori what your bank calls a fixed deposit, and teach it any message it misses.
-      </Text>
+      <Text style={{ marginHorizontal: 4, fontSize: 15, lineHeight: 21, color: p.sub2 }}>Each bank words its SMS its own way. Tell Tijori what your bank calls a fixed deposit, and teach it any message it misses.</Text>
       {banks.length === 0 ? (
         <Card>
           <Empty title="No banks yet" body="Add one in Settings, Banks & accounts." />

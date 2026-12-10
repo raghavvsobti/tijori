@@ -79,7 +79,7 @@ export default function NetWorth() {
         <Card testID="wealth.combined" style={{ padding: 16, gap: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Total net worth · all currencies</Text>
-            <Text style={{ fontSize: 15, color: p.accent }} onPress={() => router.push('/fx')}>
+            <Text style={{ fontSize: 15, color: p.link }} onPress={() => router.push('/fx')}>
               Rates
             </Text>
           </View>

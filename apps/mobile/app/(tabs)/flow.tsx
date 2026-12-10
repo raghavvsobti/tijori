@@ -80,13 +80,13 @@ export default function Flow() {
       {range !== 'all' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 }}>
           <Pressable testID="flow.prev" onPress={() => move(-1)} hitSlop={12} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="back" size={18} color={p.accent} />
+            <Icon name="back" size={18} color={p.link} />
           </Pressable>
           <Text testID="flow.period" style={{ fontSize: 17, fontWeight: '600', color: p.text }}>
             {anchorLabel(range, anchor)}
           </Text>
           <Pressable testID="flow.next" onPress={() => !atEnd && move(1)} hitSlop={12} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', opacity: atEnd ? 0.35 : 1 }}>
-            <Icon name="chevron" size={18} color={p.accent} />
+            <Icon name="chevron" size={18} color={p.link} />
           </Pressable>
         </View>
       ) : null}

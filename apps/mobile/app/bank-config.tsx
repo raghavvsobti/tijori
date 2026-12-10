@@ -8,7 +8,6 @@ import { usePersisted } from '../lib/persisted';
 import { KIND_LABEL } from '../lib/sms-template';
 import { useTheme } from '../lib/theme';
 
-
 /** One bank's message settings: FD words and taught messages. */
 export default function BankConfigScreen() {
   const router = useRouter();
@@ -22,7 +21,15 @@ export default function BankConfigScreen() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/bank-messages'));
   if (!account) return null;
 
-  const save = (next = { ...config, fdWords: words.split(',').map((w) => w.trim()).filter(Boolean) }) => setConfigs({ ...configs, [account.id]: next });
+  const save = (
+    next = {
+      ...config,
+      fdWords: words
+        .split(',')
+        .map((w) => w.trim())
+        .filter(Boolean),
+    },
+  ) => setConfigs({ ...configs, [account.id]: next });
 
   return (
     <SheetScreen

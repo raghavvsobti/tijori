@@ -16,7 +16,12 @@ export default function Cash() {
   void version;
   const cash = accounts.find((a) => a.kind === 'cash');
   const now = new Date();
-  const entries = cash ? store.entries().filter((e) => e.accountId === cash.id).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)) : [];
+  const entries = cash
+    ? store
+        .entries()
+        .filter((e) => e.accountId === cash.id)
+        .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+    : [];
   const balance = cash ? balanceOf(cash.id, cash.currency, store.entries(), balanceAsOf(now)) : null;
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 

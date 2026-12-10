@@ -52,7 +52,10 @@ export default function BillSheet() {
       if (!isDate(date)) return setError('Add the due date as YYYY-MM-DD');
       dueOn = date;
     }
-    const keywords = words.split(',').map((w) => w.trim().toLowerCase()).filter(Boolean);
+    const keywords = words
+      .split(',')
+      .map((w) => w.trim().toLowerCase())
+      .filter(Boolean);
     const b: Bill = {
       id: ex?.id ?? newId('bill'),
       name: name.trim(),
@@ -87,7 +90,15 @@ export default function BillSheet() {
           <FormInput testID="bill.amount" value={amount} onChange={setAmount} placeholder={varies ? 'Optional' : `${currency} 0`} keyboard="decimal-pad" />
         </FormRow>
       </Card>
-      <Segmented<'fixed' | 'varies'> testID="bill.varies" options={[{ key: 'fixed', label: 'Fixed amount' }, { key: 'varies', label: 'Varies' }]} value={varies ? 'varies' : 'fixed'} onChange={(v) => setVaries(v === 'varies')} />
+      <Segmented<'fixed' | 'varies'>
+        testID="bill.varies"
+        options={[
+          { key: 'fixed', label: 'Fixed amount' },
+          { key: 'varies', label: 'Varies' },
+        ]}
+        value={varies ? 'varies' : 'fixed'}
+        onChange={(v) => setVaries(v === 'varies')}
+      />
       {currencies.length > 1 ? <Segmented<CurrencyCode> testID="bill.currency" options={currencies.map((c) => ({ key: c, label: c }))} value={currency} onChange={setCurrency} /> : null}
 
       <GroupLabel>Due</GroupLabel>
@@ -143,7 +154,11 @@ export default function BillSheet() {
       </Card>
       <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Tijori marks the bill paid when a bank message names one of these words. Leave it empty to use the name.</Text>
 
-      {error ? <Text testID="bill.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>{error}</Text> : null}
+      {error ? (
+        <Text testID="bill.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>
+          {error}
+        </Text>
+      ) : null}
       {ex ? (
         <Pressable
           testID="bill.delete"

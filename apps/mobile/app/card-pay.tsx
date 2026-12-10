@@ -63,7 +63,7 @@ export default function CardPay() {
               style={{ minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: i === list.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}
             >
               <Text style={{ flex: 1, fontSize: 17, color: p.text }}>{b ? (b.kind === 'cash' ? 'Cash wallet' : `${b.institution}${b.last4 ? ` ••${b.last4}` : ''}`) : 'Not tracked here'}</Text>
-              {from === key ? <Icon name="check" size={18} color={p.accent} /> : null}
+              {from === key ? <Icon name="check" size={18} color={p.link} /> : null}
             </Pressable>
           );
         })}

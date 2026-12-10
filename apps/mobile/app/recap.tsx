@@ -47,7 +47,7 @@ export default function RecapScreen() {
       />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 }}>
         <Pressable testID="recap.prev" accessibilityLabel="Earlier" hitSlop={10} onPress={() => setAnchor(shiftAnchor(period, anchor, -1))}>
-          <Icon name="back" size={22} color={p.accent} />
+          <Icon name="back" size={22} color={p.link} />
         </Pressable>
         <Text testID="recap.label" style={{ fontSize: 17, fontWeight: '600', color: p.text }}>
           {spanLabel(period, r.span, today)}

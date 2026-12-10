@@ -147,9 +147,7 @@ export default function CategorySheet() {
           </FormRow>
         ) : null}
       </Card>
-      {kind === 'expense' && currencies.length > 1 ? (
-        <Segmented<CurrencyCode> testID="category.currency" options={currencies.map((c) => ({ key: c, label: c }))} value={currency} onChange={setCurrency} />
-      ) : null}
+      {kind === 'expense' && currencies.length > 1 ? <Segmented<CurrencyCode> testID="category.currency" options={currencies.map((c) => ({ key: c, label: c }))} value={currency} onChange={setCurrency} /> : null}
 
       <GroupLabel>Auto-assign SMS that mention</GroupLabel>
       <Card style={{ padding: 12, gap: 10 }}>
@@ -178,7 +176,7 @@ export default function CategorySheet() {
             style={{ ...noOutline, flex: 1, fontSize: 16, color: p.text, paddingVertical: 8 }}
           />
           <Pressable testID="category.keyword-add" onPress={addKeyword} disabled={!draft.trim()} hitSlop={8} style={{ opacity: draft.trim() ? 1 : 0.4 }}>
-            <Text style={{ fontSize: 16, fontWeight: '600', color: p.accent }}>Add</Text>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: p.link }}>Add</Text>
           </Pressable>
         </View>
       </Card>

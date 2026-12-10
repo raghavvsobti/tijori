@@ -9,7 +9,13 @@ import { openTotals, personOverdue, todayIso } from '../lib/plans';
 import { tone, useTheme } from '../lib/theme';
 
 type Filter = 'All' | 'give' | 'take';
-const initials = (name: string) => name.split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase();
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0] ?? '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 const shortDate = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /** Money you lent (give) or owe (take), per person. Tap a person to record a payment. */
@@ -28,12 +34,7 @@ export default function GiveTake() {
   const amounts = (m: Record<string, number>) => Object.entries(m).map(([c, minor]) => formatMoney({ minor, currency: c as CurrencyCode }));
 
   return (
-    <SheetScreen
-      testID="give-take.screen"
-      title="Give & Take"
-      left={<NavLink label="Close" onPress={close} />}
-      right={<CircleButton testID="give-take.add" icon="plus" label="Add give or take" onPress={() => router.push('/person')} />}
-    >
+    <SheetScreen testID="give-take.screen" title="Give & Take" left={<NavLink label="Close" onPress={close} />} right={<CircleButton testID="give-take.add" icon="plus" label="Add give or take" onPress={() => router.push('/person')} />}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {(['give', 'take'] as const).map((side) => (
           <View key={side} style={{ flex: 1, backgroundColor: p.card, borderRadius: 16, padding: 14, gap: 2 }}>
@@ -77,7 +78,16 @@ export default function GiveTake() {
                 key={x.id}
                 testID={`give-take.row.${x.name}`}
                 onPress={() => router.push({ pathname: '/person', params: { id: x.id } })}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 11, backgroundColor: pressed ? p.fill : 'transparent', borderBottomWidth: i === shown.length - 1 ? 0 : 0.5, borderBottomColor: p.sep })}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  paddingHorizontal: 16,
+                  paddingVertical: 11,
+                  backgroundColor: pressed ? p.fill : 'transparent',
+                  borderBottomWidth: i === shown.length - 1 ? 0 : 0.5,
+                  borderBottomColor: p.sep,
+                })}
               >
                 <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: t.fg }}>{initials(x.name)}</Text>

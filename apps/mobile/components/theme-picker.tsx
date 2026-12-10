@@ -1,5 +1,4 @@
 import { Text, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { THEMES, useTheme, type ThemeInfo } from '../lib/theme';
 import { Icon } from './ui';
 import { PressScale } from './motion';
@@ -8,7 +7,8 @@ import { PressScale } from './motion';
 function Swatch({ t, on, onPick }: { t: ThemeInfo; on: boolean; onPick: () => void }) {
   const { p } = useTheme();
   const look = p.dark && t.dark ? t.dark : t.light;
-  const grad: [string, string, string] = t.id === 'basic' ? [look.card, look.card, look.card] : look.hero;
+  const hero = t.id === 'basic' ? look.card : look.hero[0];
+  const onHero = t.id === 'basic' ? look.text : look.onHero;
   return (
     <PressScale
       testID={`settings.theme.${t.id}`}
@@ -17,22 +17,13 @@ function Swatch({ t, on, onPick }: { t: ThemeInfo; on: boolean; onPick: () => vo
       accessibilityLabel={`${t.name} theme`}
       onPress={onPick}
       scaleTo={0.95}
-      style={{ flexBasis: '47%', flexGrow: 1, borderRadius: 18, padding: 8, backgroundColor: look.bg, borderWidth: 2, borderColor: on ? p.accent : p.line }}
+      style={{ flexBasis: '47%', flexGrow: 1, borderRadius: 18, padding: 8, backgroundColor: look.bg, borderWidth: 2, borderColor: on ? p.text : p.line }}
     >
-      <View style={{ height: 58, borderRadius: 12, overflow: 'hidden', borderWidth: t.id === 'basic' ? 0.5 : 0, borderColor: look.line }}>
-        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 58">
-          <Defs>
-            <LinearGradient id={`sw-${t.id}`} x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={grad[0]} />
-              <Stop offset="0.55" stopColor={grad[1]} />
-              <Stop offset="1" stopColor={grad[2]} />
-            </LinearGradient>
-          </Defs>
-          <Rect width={100} height={58} fill={`url(#sw-${t.id})`} />
-        </Svg>
-        <View style={{ position: 'absolute', left: 10, bottom: 8, gap: 4 }}>
-          <View style={{ width: 44, height: 6, borderRadius: 3, backgroundColor: t.id === 'basic' ? look.text : 'rgba(255,255,255,0.9)' }} />
-          <View style={{ width: 28, height: 4, borderRadius: 2, backgroundColor: t.id === 'basic' ? look.sub : 'rgba(255,255,255,0.6)' }} />
+      <View style={{ height: 58, borderRadius: 12, overflow: 'hidden', backgroundColor: hero, borderWidth: 1, borderColor: look.line }}>
+        <View style={{ position: 'absolute', left: 4, right: 4, top: 4, bottom: 4, borderRadius: 9, borderWidth: 1, borderColor: onHero, opacity: 0.16 }} />
+        <View style={{ position: 'absolute', left: 10, bottom: 9, gap: 4 }}>
+          <View style={{ width: 44, height: 6, borderRadius: 3, backgroundColor: onHero }} />
+          <View style={{ width: 28, height: 4, borderRadius: 2, backgroundColor: onHero, opacity: 0.55 }} />
         </View>
         <View style={{ position: 'absolute', right: 8, top: 8, width: 14, height: 14, borderRadius: 7, backgroundColor: look.accent }} />
       </View>
@@ -46,8 +37,8 @@ function Swatch({ t, on, onPick }: { t: ThemeInfo; on: boolean; onPick: () => vo
           </Text>
         </View>
         {on ? (
-          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="check" size={13} color={p.onAccent} width={3} />
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: p.modern ? p.text : p.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="check" size={13} color={p.modern ? p.bg : p.onAccent} width={3} />
           </View>
         ) : null}
       </View>

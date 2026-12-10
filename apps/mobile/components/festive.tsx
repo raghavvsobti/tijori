@@ -13,7 +13,7 @@ const draw = (s: Shape, i: number) =>
 export function FestiveBanner({ scene, width, testID }: { scene: Scene; width: number; active?: boolean; testID?: string }) {
   const height = (ART_H * width) / ART_W;
   return (
-    <View testID={testID} style={{ width, borderRadius: 24, overflow: 'hidden' }}>
+    <View testID={testID} style={{ width, borderRadius: 18, overflow: 'hidden' }}>
       <Svg width={width} height={height} viewBox={`0 0 ${ART_W} ${ART_H}`}>
         <Defs>
           <LinearGradient id={`sky-${scene.id}`} x1="0" y1="0" x2="0" y2="1">

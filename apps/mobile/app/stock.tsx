@@ -30,7 +30,8 @@ export default function StockSheet() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/stocks'));
   const u = num(units);
   const buyPer = u > 0 && num(invested) > 0 ? num(invested) / u : NaN;
-  const draft: Stock | null = u > 0 && num(invested) > 0 && num(price) > 0 ? { id: ex?.id ?? 'draft', symbol: symbol.trim().toUpperCase(), market, units: u, investedMinor: Math.round(num(invested) * 100), priceMinor: Math.round(num(price) * 100) } : null;
+  const draft: Stock | null =
+    u > 0 && num(invested) > 0 && num(price) > 0 ? { id: ex?.id ?? 'draft', symbol: symbol.trim().toUpperCase(), market, units: u, investedMinor: Math.round(num(invested) * 100), priceMinor: Math.round(num(price) * 100) } : null;
   const v = draft ? stockValue(draft) : null;
 
   const save = () => {
@@ -83,7 +84,11 @@ export default function StockSheet() {
           </Card>
         </>
       ) : null}
-      {error ? <Text testID="stock.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>{error}</Text> : null}
+      {error ? (
+        <Text testID="stock.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>
+          {error}
+        </Text>
+      ) : null}
       {ex ? (
         <Pressable
           onPress={() => {

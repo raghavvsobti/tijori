@@ -90,11 +90,24 @@ export default function Teach() {
 
           <GroupLabel>Try another message (optional)</GroupLabel>
           <Card style={{ padding: 12 }}>
-            <TextInput testID="teach.trial" value={trial} onChangeText={setTrial} multiline placeholder="Paste a second message of the same kind" placeholderTextColor={p.chev} style={{ ...noOutline, minHeight: 64, fontSize: 15, color: p.text, textAlignVertical: 'top' }} />
+            <TextInput
+              testID="teach.trial"
+              value={trial}
+              onChangeText={setTrial}
+              multiline
+              placeholder="Paste a second message of the same kind"
+              placeholderTextColor={p.chev}
+              style={{ ...noOutline, minHeight: 64, fontSize: 15, color: p.text, textAlignVertical: 'top' }}
+            />
           </Card>
           {trial.trim() ? (
             <Text testID="teach.trial-result" style={{ marginHorizontal: 4, fontSize: 13, color: trialResult ? p.pos : p.neg }}>
-              {trialResult ? `Matches: ${Object.entries(trialResult).filter(([, v]) => v).map(([k, v]) => `${FIELD_LABEL[(k === 'last4' ? 'ref' : k) as Field['name']] ?? k} ${v}`).join(', ')}` : 'Does not match. The wording differs from the first message.'}
+              {trialResult
+                ? `Matches: ${Object.entries(trialResult)
+                    .filter(([, v]) => v)
+                    .map(([k, v]) => `${FIELD_LABEL[(k === 'last4' ? 'ref' : k) as Field['name']] ?? k} ${v}`)
+                    .join(', ')}`
+                : 'Does not match. The wording differs from the first message.'}
             </Text>
           ) : null}
         </>

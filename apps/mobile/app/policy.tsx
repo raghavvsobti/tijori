@@ -98,7 +98,11 @@ export default function PolicySheet() {
     const coverN = cover.trim() ? num(cover) : 0;
     const premiumN = premium.trim() ? num(premium) : 0;
     if (!(coverN >= 0) || !(premiumN >= 0)) return setError('Cover and premium must be amounts');
-    for (const [label, v] of [['Start date', start], ['Next due date', due], ['End date', end]] as const)
+    for (const [label, v] of [
+      ['Start date', start],
+      ['Next due date', due],
+      ['End date', end],
+    ] as const)
       if (v.trim() && !isDate(v.trim())) return setError(`${label} must be YYYY-MM-DD`);
     const opt = (k: string, v: string) => (v.trim() ? { [k]: v.trim() } : {});
     const next: Policy = {
@@ -158,7 +162,11 @@ export default function PolicySheet() {
         />
         <Row testID="policy.scan.photo" icon="camera" iconTone="gray" title="Use a photo instead" onPress={() => void (scanning || scan('photo'))} last />
       </Card>
-      {scanNote ? <Text testID="policy.scan.note" style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>{scanNote}</Text> : null}
+      {scanNote ? (
+        <Text testID="policy.scan.note" style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>
+          {scanNote}
+        </Text>
+      ) : null}
 
       <Card>
         <FormRow label="Name">
@@ -226,7 +234,11 @@ export default function PolicySheet() {
         <Row testID="policy.doc.add" icon="plus" iconTone="blue" title="Attach a document" onPress={() => void pickDocument().then((d) => d && setDocs((x) => [...x, d]))} last />
       </Card>
 
-      {error ? <Text testID="policy.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>{error}</Text> : null}
+      {error ? (
+        <Text testID="policy.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>
+          {error}
+        </Text>
+      ) : null}
       {ex ? (
         <Pressable testID="policy.delete" onPress={del} style={{ height: 44, borderRadius: 14, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
           <Text style={{ fontSize: 17, color: p.neg }}>Delete policy</Text>

@@ -59,14 +59,7 @@ export default function Activity() {
         />
       </View>
 
-      {currencies.length > 1 ? (
-        <Segmented<Filter>
-          testID="activity.filter"
-          options={[{ key: 'All', label: 'All' }, ...currencies.map((c) => ({ key: c as Filter, label: c }))]}
-          value={filter}
-          onChange={setFilter}
-        />
-      ) : null}
+      {currencies.length > 1 ? <Segmented<Filter> testID="activity.filter" options={[{ key: 'All', label: 'All' }, ...currencies.map((c) => ({ key: c as Filter, label: c }))]} value={filter} onChange={setFilter} /> : null}
 
       {pending.length > 0 ? (
         <View style={{ gap: 6 }}>
@@ -119,38 +112,38 @@ export default function Activity() {
                     />
                     {open ? (
                       <View style={{ flexDirection: 'row' }}>
-                      <Pressable
-                        testID={`${rowId}.details`}
-                        onPress={() => {
-                          setRevealed(null);
-                          router.push({ pathname: '/entry', params: { id: e.id } });
-                        }}
-                        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: p.text }}
-                      >
-                        <Icon name="activity" size={16} color={p.bg} />
-                        <Text style={{ color: p.bg, fontSize: 15, fontWeight: '600' }}>Details</Text>
-                      </Pressable>
-                      {receipts[e.id] ? (
                         <Pressable
-                          testID={`${rowId}.bill`}
-                          onPress={() => void openAttachment(receipts[e.id]!)}
-                          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: p.accent }}
+                          testID={`${rowId}.details`}
+                          onPress={() => {
+                            setRevealed(null);
+                            router.push({ pathname: '/entry', params: { id: e.id } });
+                          }}
+                          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: p.text }}
                         >
-                          <Icon name="doc" size={16} color="#FFFFFF" />
-                          <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>View bill</Text>
+                          <Icon name="activity" size={16} color={p.bg} />
+                          <Text style={{ color: p.bg, fontSize: 15, fontWeight: '600' }}>Details</Text>
                         </Pressable>
-                      ) : null}
-                      <Pressable
-                        testID={`${rowId}.delete`}
-                        onPress={() => {
-                          setRevealed(null);
-                          deleteEntry(e.id);
-                        }}
-                        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: '#D70015' }}
-                      >
-                        <Icon name="trash" size={16} color="#FFFFFF" />
-                        <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>Delete</Text>
-                      </Pressable>
+                        {receipts[e.id] ? (
+                          <Pressable
+                            testID={`${rowId}.bill`}
+                            onPress={() => void openAttachment(receipts[e.id]!)}
+                            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: p.accent }}
+                          >
+                            <Icon name="doc" size={16} color="#FFFFFF" />
+                            <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>View bill</Text>
+                          </Pressable>
+                        ) : null}
+                        <Pressable
+                          testID={`${rowId}.delete`}
+                          onPress={() => {
+                            setRevealed(null);
+                            deleteEntry(e.id);
+                          }}
+                          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: '#D70015' }}
+                        >
+                          <Icon name="trash" size={16} color="#FFFFFF" />
+                          <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>Delete</Text>
+                        </Pressable>
                       </View>
                     ) : null}
                   </View>

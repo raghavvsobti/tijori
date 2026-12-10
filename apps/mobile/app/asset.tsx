@@ -108,7 +108,9 @@ export default function AssetSheet() {
       {metal ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: 4, gap: 8 }}>
           <Text testID="asset.rate" style={{ flex: 1, fontSize: 13, color: p.sub }}>
-            {perGram !== null ? `${metal} ${fmt(perGram)} a gram (pure), ${pur} ${fmt(Math.round(perGram * PURITY[metal].find((x) => x.key === pur)!.share))}. Spot rate of ${rates!.at.slice(0, 10)}. Jewellers charge more.` : 'No rate yet. Needs internet once.'}
+            {perGram !== null
+              ? `${metal} ${fmt(perGram)} a gram (pure), ${pur} ${fmt(Math.round(perGram * PURITY[metal].find((x) => x.key === pur)!.share))}. Spot rate of ${rates!.at.slice(0, 10)}. Jewellers charge more.`
+              : 'No rate yet. Needs internet once.'}
           </Text>
           <NavLink testID="asset.refresh" label={loading ? 'Updating…' : 'Update rate'} onPress={() => void refresh()} />
         </View>

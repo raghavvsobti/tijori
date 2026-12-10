@@ -3,7 +3,6 @@ import { Dimensions, Keyboard, Platform, Pressable, ScrollView, Switch, Text, Te
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS, tone, useTheme, type IconName, type Tone } from '../lib/theme';
-import { Backdrop } from './glow';
 import { Enter, Fill, PressScale, SegmentThumb } from './motion';
 
 /** Building blocks that reproduce the approved design: grouped 16pt-radius cards on a gray
@@ -21,37 +20,44 @@ export function IconTile({ name, tint, size = 32 }: { name: IconName; tint: Tone
   const { p } = useTheme();
   const t = tone(p, tint);
   return (
-    <View style={{ width: size, height: size, borderRadius: p.modern ? size * 0.34 : size / 4, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={name} size={Math.round(size * 0.56)} color={t.fg} />
+    <View style={{ width: size, height: size, borderRadius: p.modern ? Math.round(size * 0.3) : size / 4, backgroundColor: p.modern ? p.fill : t.tint, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={name} size={Math.round(size * 0.56)} color={p.modern ? p.text : t.fg} width={p.modern ? 1.9 : 2} />
     </View>
   );
 }
 
-/** Tijori's mark: a safe with a dial, on the app icon's blue. Same drawing as assets/icon.png. */
+/** Tijori's mark: the painted steel door with its dial and lever, a simpler drawing of assets/icon.png. */
 export function BrandMark({ size = 34 }: { size?: number }) {
+  const ticks = Array.from({ length: 12 }, (_, i) => {
+    const a = (i * Math.PI) / 6;
+    return `M${420 + Math.sin(a) * 168} ${512 - Math.cos(a) * 168}L${420 + Math.sin(a) * 196} ${512 - Math.cos(a) * 196}`;
+  }).join('');
   return (
     <Svg width={size} height={size} viewBox="0 0 1024 1024">
       <Defs>
         <LinearGradient id="tijoriBg" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#2E86F2" />
-          <Stop offset="1" stopColor="#0B4FB5" />
+          <Stop offset="0" stopColor="#4F6B5C" />
+          <Stop offset="1" stopColor="#2C4337" />
+        </LinearGradient>
+        <LinearGradient id="tijoriSteel" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#F2F2F0" />
+          <Stop offset="0.5" stopColor="#A9ADB1" />
+          <Stop offset="1" stopColor="#E3E4E5" />
         </LinearGradient>
       </Defs>
       <Rect width={1024} height={1024} rx={230} fill="url(#tijoriBg)" />
-      <Rect x={322} y={722} width={80} height={62} rx={18} fill="#fff" />
-      <Rect x={622} y={722} width={80} height={62} rx={18} fill="#fff" />
-      <Rect x={252} y={222} width={520} height={520} rx={76} fill="#fff" />
-      <Rect x={304} y={274} width={416} height={416} rx={44} fill="none" stroke="#1F6FDB" strokeWidth={18} />
-      <Path
-        d="M606.0 482.0L628.0 482.0M589.4 544.0L608.4 555.0M544.0 589.4L555.0 608.4M482.0 606.0L482.0 628.0M420.0 589.4L409.0 608.4M374.6 544.0L355.6 555.0M358.0 482.0L336.0 482.0M374.6 420.0L355.6 409.0M420.0 374.6L409.0 355.6M482.0 358.0L482.0 336.0M544.0 374.6L555.0 355.6M589.4 420.0L608.4 409.0"
-        stroke="#1F6FDB"
-        strokeWidth={14}
-        strokeLinecap="round"
-      />
-      <Circle cx={482} cy={482} r={100} fill="#1F6FDB" />
-      <Circle cx={482} cy={482} r={26} fill="#fff" />
-      <Path d="M482 456V398" stroke="#fff" strokeWidth={20} strokeLinecap="round" />
-      <Rect x={654} y={412} width={30} height={140} rx={15} fill="#1F6FDB" />
+      <Rect x={58} y={58} width={908} height={908} rx={170} fill="none" stroke="#1B2B22" strokeOpacity={0.55} strokeWidth={10} />
+      <Rect x={34} y={250} width={46} height={150} rx={20} fill="url(#tijoriSteel)" />
+      <Rect x={34} y={624} width={46} height={150} rx={20} fill="url(#tijoriSteel)" />
+      <Circle cx={420} cy={512} r={215} fill="url(#tijoriSteel)" />
+      <Circle cx={420} cy={512} r={196} fill="#131416" />
+      <Path d={ticks} stroke="#F3F3F0" strokeWidth={14} strokeLinecap="round" />
+      <Circle cx={420} cy={512} r={105} fill="url(#tijoriSteel)" />
+      <Circle cx={420} cy={512} r={58} fill="none" stroke="#8C9095" strokeWidth={5} />
+      <Path d="M420 262L398 226H442Z" fill="#F7F3E8" />
+      <Circle cx={792} cy={512} r={62} fill="url(#tijoriSteel)" />
+      <Circle cx={792} cy={512} r={20} fill="#1B1D1F" />
+      <Rect x={768} y={560} width={48} height={182} rx={24} fill="url(#tijoriSteel)" />
     </Svg>
   );
 }
@@ -65,7 +71,6 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
   const { width } = useWindowDimensions();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      {p.modern ? <Backdrop width={width} colors={p.hero} /> : null}
       {title ? (
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.modern ? 'transparent' : p.bg }}>
           <BrandMark size={36} />
@@ -137,7 +142,6 @@ export function SheetScreen({ title, left, right, children, testID }: { title: s
   const { width } = useWindowDimensions();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      {p.modern ? <Backdrop width={width} colors={p.hero} /> : null}
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, height: insets.top + 50, flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1, alignItems: 'flex-start' }}>{left}</View>
         <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>
@@ -154,7 +158,7 @@ export function NavLink({ label, onPress, testID, color, bold }: { label: string
   const { p } = useTheme();
   return (
     <Pressable testID={testID} onPress={onPress} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}>
-      <Text style={{ fontSize: 17, color: color ?? p.accent, fontWeight: bold ? '600' : '400' }}>{label}</Text>
+      <Text style={{ fontSize: 17, color: color ?? p.link, fontWeight: bold ? '600' : '400' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -162,27 +166,16 @@ export function NavLink({ label, onPress, testID, color, bold }: { label: string
 export function CircleButton({ icon, onPress, label, testID }: { icon: IconName; onPress: () => void; label: string; testID?: string }) {
   const { p } = useTheme();
   if (p.modern) {
+    const solid = icon === 'plus';
     return (
       <PressScale
         testID={testID}
         accessibilityLabel={label}
         onPress={onPress}
-        scaleTo={0.9}
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: 22,
-          backgroundColor: p.card,
-          alignItems: 'center',
-          justifyContent: 'center',
-          shadowColor: p.accent,
-          shadowOpacity: 0.18,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 3,
-        }}
+        scaleTo={0.92}
+        style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: solid ? p.text : p.card, borderWidth: solid ? 0 : 1, borderColor: p.line, alignItems: 'center', justifyContent: 'center' }}
       >
-        <Icon name={icon} size={20} color={p.accent} width={2.3} />
+        <Icon name={icon} size={20} color={solid ? p.bg : p.text} width={solid ? 2.4 : 2} />
       </PressScale>
     );
   }
@@ -193,7 +186,7 @@ export function CircleButton({ icon, onPress, label, testID }: { icon: IconName;
       onPress={onPress}
       style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: p.fill, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.95 : 1 }] })}
     >
-      <Icon name={icon} size={20} color={p.accent} width={2.3} />
+      <Icon name={icon} size={20} color={p.link} width={2.3} />
     </Pressable>
   );
 }
@@ -201,10 +194,10 @@ export function CircleButton({ icon, onPress, label, testID }: { icon: IconName;
 export function Card({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   const { p } = useTheme();
   if (p.modern) {
-    // The shadow sits on the outer view; the inner one clips rows to the rounded corners.
+    // A hairline instead of a shadow. The inner view clips rows to the rounded corners.
     return (
-      <Enter testID={testID} style={[{ borderRadius: p.radius, backgroundColor: p.card, shadowColor: '#2A1B7A', shadowOpacity: p.dark ? 0 : 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: p.dark ? 0 : 2 }, style]}>
-        <View style={{ borderRadius: p.radius, overflow: 'hidden' }}>{children}</View>
+      <Enter testID={testID} style={[{ borderRadius: p.radius, backgroundColor: p.card, borderWidth: 1, borderColor: p.line, overflow: 'hidden' }, style]}>
+        {children}
       </Enter>
     );
   }
@@ -218,7 +211,7 @@ export function Card({ children, style, testID }: { children: ReactNode; style?:
 /** Uppercase 13pt group label above a card. */
 export function GroupLabel({ children, color }: { children: string; color?: string }) {
   const { p } = useTheme();
-  if (p.modern) return <Text style={{ marginTop: 6, marginHorizontal: 4, fontSize: 15, fontWeight: '700', letterSpacing: -0.2, color: color ?? p.text }}>{children}</Text>;
+  if (p.modern) return <Text style={{ marginTop: 6, marginHorizontal: 4, fontSize: 16, fontWeight: '800', letterSpacing: -0.3, color: color ?? p.text }}>{children}</Text>;
   return <Text style={{ marginTop: 4, marginHorizontal: 4, fontSize: 13, fontWeight: '600', color: color ?? p.sub, textTransform: 'uppercase' }}>{children}</Text>;
 }
 
@@ -230,7 +223,7 @@ export function SectionHeader({ title, onSeeAll, testID }: { title: string; onSe
       <Text style={{ fontSize: 20, fontWeight: '700', color: p.text }}>{title}</Text>
       {onSeeAll ? (
         <Pressable testID={testID} onPress={onSeeAll} hitSlop={8}>
-          <Text style={{ fontSize: 15, color: p.accent }}>See all</Text>
+          <Text style={{ fontSize: 15, fontWeight: p.modern ? '600' : '400', color: p.link }}>See all</Text>
         </Pressable>
       ) : null}
     </View>
@@ -366,13 +359,13 @@ export function Segmented<T extends string>({ options, value, onChange, testID }
       options.findIndex((o) => o.key === value),
     );
     return (
-      <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', padding: 3, borderRadius: 14, backgroundColor: p.fill }}>
-        <SegmentThumb index={index} count={options.length} width={w} inset={3} radius={11} color={p.accent} />
+      <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', padding: 3, borderRadius: 12, backgroundColor: p.fill }}>
+        <SegmentThumb index={index} count={options.length} width={w} inset={3} radius={9} color={p.text} />
         {options.map((o) => {
           const on = o.key === value;
           return (
             <Pressable key={o.key} testID={testID ? `${testID}.${o.key}` : undefined} onPress={() => onChange(o.key)} style={{ flex: 1, height: 34, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 13, fontWeight: '700', color: on ? p.onAccent : p.sub2 }}>{o.label}</Text>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: on ? p.bg : p.sub }}>{o.label}</Text>
             </Pressable>
           );
         })}
@@ -424,14 +417,11 @@ export function Pill({ label, dot, onPress, testID }: { label: string; dot?: str
           gap: 6,
           paddingVertical: 7,
           paddingHorizontal: 13,
-          borderRadius: 16,
+          borderRadius: 17,
           backgroundColor: p.card,
+          borderWidth: 1,
+          borderColor: p.line,
           alignSelf: 'flex-start',
-          shadowColor: '#2A1B7A',
-          shadowOpacity: p.dark ? 0 : 0.08,
-          shadowRadius: 8,
-          shadowOffset: { width: 0, height: 3 },
-          elevation: p.dark ? 0 : 1,
         }}
       >
         {dot ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /> : null}
@@ -457,33 +447,9 @@ export function PrimaryButton({ label, onPress, testID, disabled, tone: t = 'acc
         disabled={disabled}
         onPress={onPress}
         scaleTo={0.97}
-        style={{
-          height: 52,
-          borderRadius: 16,
-          overflow: 'hidden',
-          backgroundColor: plain ? p.card : p.accent,
-          opacity: disabled ? 0.4 : 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          shadowColor: plain ? '#000' : p.accent,
-          shadowOpacity: plain ? 0.04 : 0.3,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: plain ? 1 : 4,
-        }}
+        style={{ height: 52, borderRadius: 16, backgroundColor: plain ? p.card : p.accent, borderWidth: plain ? 1 : 0, borderColor: p.line, opacity: disabled ? 0.4 : 1, alignItems: 'center', justifyContent: 'center' }}
       >
-        {plain ? null : (
-          <Svg style={{ position: 'absolute' }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 52">
-            <Defs>
-              <LinearGradient id="btn" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.22} />
-                <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
-              </LinearGradient>
-            </Defs>
-            <Rect width={100} height={52} fill="url(#btn)" />
-          </Svg>
-        )}
-        <Text style={{ fontSize: 17, fontWeight: '700', color: plain ? p.accent : p.onAccent }}>{label}</Text>
+        <Text style={{ fontSize: 17, fontWeight: '700', color: plain ? p.text : p.onAccent }}>{label}</Text>
       </PressScale>
     );
   }
@@ -550,17 +516,17 @@ export function Empty({ title, body, testID }: { title: string; body?: string; t
 }
 
 /** Thin progress bar, capped at 100%. */
-export function Bar({ pct, color }: { pct: number; color: string }) {
+export function Bar({ pct, color, track }: { pct: number; color: string; track?: string | undefined }) {
   const { p } = useTheme();
   if (p.modern) {
     return (
-      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(pct, 100) }} style={{ height: 8, borderRadius: 4, backgroundColor: p.track, overflow: 'hidden' }}>
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(pct, 100) }} style={{ height: 8, borderRadius: 4, backgroundColor: track ?? p.track, overflow: 'hidden' }}>
         <Fill pct={Math.max(2, Math.min(pct, 100))} color={color} radius={4} />
       </View>
     );
   }
   return (
-    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(pct, 100) }} style={{ height: 6, borderRadius: 3, backgroundColor: p.track, overflow: 'hidden' }}>
+    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(pct, 100) }} style={{ height: 6, borderRadius: 3, backgroundColor: track ?? p.track, overflow: 'hidden' }}>
       <View style={{ width: `${Math.max(2, Math.min(pct, 100))}%`, height: '100%', borderRadius: 3, backgroundColor: color }} />
     </View>
   );

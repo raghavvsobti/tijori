@@ -111,7 +111,7 @@ export default function TabsLayout() {
           borderColor: p.line,
           overflow: 'hidden',
           shadowColor: '#000',
-          shadowOpacity: 0.18,
+          shadowOpacity: p.modern ? 0.08 : 0.18,
           shadowRadius: 18,
           shadowOffset: { width: 0, height: 8 },
           elevation: 12,
@@ -120,7 +120,7 @@ export default function TabsLayout() {
         <ScrollView ref={bar} horizontal showsHorizontalScrollIndicator={false} scrollEnabled={!fits} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: fits ? 'space-around' : 'flex-start', paddingHorizontal: 6 }}>
           {TABS.map((t) => {
             const on = t.key === active;
-            const color = on ? p.text : p.sub;
+            const color = on ? (p.modern ? p.bg : p.text) : p.sub;
             return (
               <Pressable
                 key={t.key}
@@ -128,9 +128,9 @@ export default function TabsLayout() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
                 onPress={() => router.replace(t.href as never)}
-                style={{ width: TAB_W, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? p.fill : 'transparent' }}
+                style={{ width: TAB_W, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? (p.modern ? p.text : p.fill) : 'transparent' }}
               >
-                <Icon name={t.icon} size={24} color={on ? p.accent : color} width={on ? 2.1 : 1.8} />
+                <Icon name={t.icon} size={24} color={on && !p.modern ? p.accent : color} width={on ? 2.1 : 1.8} />
                 <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: on ? '700' : '500', color }}>
                   {t.label}
                 </Text>

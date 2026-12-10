@@ -102,7 +102,7 @@ function CandidatePrompt({
         <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: p.chev }} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
           <Pressable testID="prompt.later" onPress={onLater} hitSlop={10}>
-            <Text style={{ fontSize: 17, color: p.accent }}>Later</Text>
+            <Text style={{ fontSize: 17, color: p.link }}>Later</Text>
           </Pressable>
           {position !== null ? (
             <Text testID="prompt.position" style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
@@ -183,7 +183,7 @@ function CandidatePrompt({
                 <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: p.fill, alignItems: 'center', justifyContent: 'center' }}>
                   <PlusIcon color={p.accent} />
                 </View>
-                <Text style={{ fontSize: 11, fontWeight: '500', color: p.accent }}>New</Text>
+                <Text style={{ fontSize: 11, fontWeight: '500', color: p.link }}>New</Text>
               </Pressable>
             )}
           />
