@@ -9,7 +9,7 @@ import { useAppState } from '../../lib/app-state';
 import { anchorLabel, daysIn, flowByCategory, flowSeries, flows, shiftAnchor, totalOf, type FlowKind, type FlowRange } from '../../lib/cashflow';
 import { nowLocal } from '../../lib/clock';
 import { formatSigned } from '../../lib/format';
-import { categoryName, entryMeta } from '../../lib/present';
+import { categoryName, entryMeta, entryTitle } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
 
 /** Income and spending on their own: by category, for a month, a year or all time, with charts. */
@@ -181,7 +181,7 @@ export default function Flow() {
                 key={e.id}
                 icon={look.icon}
                 iconTone={look.tone}
-                title={e.merchant ?? categoryName(categories, e.categoryId) ?? e.kind}
+                title={entryTitle(e, categories)}
                 meta={`${e.occurredAt.slice(0, 10)} · ${entryMeta(e, categories)}`}
                 value={formatSigned(e.money)}
                 valueColor={e.money.minor > 0 ? p.pos : p.text}

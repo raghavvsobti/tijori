@@ -6,7 +6,7 @@ import { type CurrencyCode, balancesAfter } from '@tijori/core';
 import { Card, CircleButton, Empty, GroupLabel, Icon, Row, Screen, Segmented, Toast, noOutline } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
 import { balanceLine, formatSigned } from '../../lib/format';
-import { accountLabel, categoryName, entryMeta, groupByDay, timeOf } from '../../lib/present';
+import { accountLabel, categoryName, entryMeta, groupByDay, timeOf, entryTitle } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
 import { RECEIPTS_KEY, openAttachment, type Receipts } from '../../lib/attachments';
 import { usePersisted } from '../../lib/persisted';
@@ -95,7 +95,7 @@ export default function Activity() {
             <GroupLabel>{g.day}</GroupLabel>
             <Card>
               {g.rows.map((e, i) => {
-                const label = e.merchant ?? categoryName(categories, e.categoryId) ?? e.kind;
+                const label = entryTitle(e, categories);
                 const rowId = `activity.row.${label}`;
                 const look = categoryLook(e.categoryId, e.kind);
                 const open = revealed === e.id;

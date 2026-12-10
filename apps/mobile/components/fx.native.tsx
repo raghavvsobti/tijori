@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PixelRatio, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
-import { BlurMask, Canvas, Circle, DashPathEffect, FractalNoise, Group, LinearGradient, Mask, Path, RadialGradient, Rect, RoundedRect, Skia, Text as SkText, rect, rrect, useFont, vec, type SkFont } from '@shopify/react-native-skia';
-import { Easing, ReduceMotion, cancelAnimation, useDerivedValue, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { BlurMask, Canvas, Circle, DashPathEffect, FractalNoise, Group, LinearGradient, Mask, Paint, Path, RadialGradient, Rect, RoundedRect, Skia, Text as SkText, rect, rrect, useFont, vec, type SkFont } from '@shopify/react-native-skia';
+import { Easing, ReduceMotion, cancelAnimation, useDerivedValue, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { mix, useTheme } from '../lib/theme';
 import { FONT_FILES, familyFor, Text } from './text';
 
@@ -370,25 +370,103 @@ export function GrainTitle({
   );
 }
 
-/** The page behind every screen: a soft glow of the accent from the top corner and a fine grain, drawn once. */
+/** The page behind every screen: a soft glow of the accent from the top corner and a fine grain, fading out downward. Drawn once. */
 export function PageBackdrop({ width, accent, ink, height = 380 }: { width: number; accent: string; ink: string; height?: number }) {
   if (width <= 0) return null;
   const a = hex(accent, '#888888');
   const i = hex(ink, '#888888');
   return (
     <Canvas pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height }}>
-      <Rect x={0} y={0} width={width} height={height}>
-        <RadialGradient c={vec(width * 0.1, 0)} r={width * 0.95} colors={[alpha(a, 0.14), alpha(a, 0)]} />
-      </Rect>
-      <Rect x={0} y={0} width={width} height={height}>
-        <RadialGradient c={vec(width, height * 0.2)} r={width * 0.6} colors={[alpha(i, 0.05), alpha(i, 0)]} />
-      </Rect>
-      <Rect x={0} y={0} width={width} height={height} blendMode="softLight" opacity={0.35}>
-        <FractalNoise freqX={0.75} freqY={0.75} octaves={2} />
-      </Rect>
-      <Rect x={0} y={height - 120} width={width} height={120}>
-        <LinearGradient start={vec(0, height - 120)} end={vec(0, height)} colors={[alpha(hex(ink, '#000000'), 0), alpha(hex(ink, '#000000'), 0)]} />
-      </Rect>
+      <Group layer={<Paint />}>
+        <Rect x={0} y={0} width={width} height={height}>
+          <RadialGradient c={vec(width * 0.1, 0)} r={width * 0.95} colors={[alpha(a, 0.13), alpha(a, 0)]} />
+        </Rect>
+        <Rect x={0} y={0} width={width} height={height}>
+          <RadialGradient c={vec(width, height * 0.2)} r={width * 0.6} colors={[alpha(i, 0.05), alpha(i, 0)]} />
+        </Rect>
+        <Rect x={0} y={0} width={width} height={height} blendMode="softLight" opacity={0.16}>
+          <FractalNoise freqX={0.75} freqY={0.75} octaves={2} />
+        </Rect>
+        {/* keep the top, fade everything to nothing by the bottom edge */}
+        <Rect x={0} y={0} width={width} height={height} blendMode="dstIn">
+          <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={['rgba(0,0,0,1)', 'rgba(0,0,0,0.6)', 'rgba(0,0,0,0)']} positions={[0, 0.45, 1]} />
+        </Rect>
+      </Group>
+    </Canvas>
+  );
+}
+
+const GOLD = ['#FFF1B0', '#F5C542', '#B8860B'];
+
+function Ingot({ x, y, w, h, pct, order, clock }: { x: number; y: number; w: number; h: number; pct: number; order: number; clock: SharedValue<number> }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withDelay(200 + order * 140, withTiming(Math.max(0, Math.min(100, pct)) / 100, { duration: 1100, easing: OUT, reduceMotion: RM }));
+  }, [pct, order, t]);
+  const slope = w * 0.1;
+  const top = h * 0.26;
+  const body = useMemo(() => Skia.Path.MakeFromSVGString(`M ${x + slope} ${y} L ${x + w - slope} ${y} L ${x + w} ${y + h} L ${x} ${y + h} Z`), [x, y, w, h, slope]);
+  const lid = useMemo(() => Skia.Path.MakeFromSVGString(`M ${x + slope} ${y} L ${x + w - slope} ${y} L ${x + w - slope * 0.72} ${y + top} L ${x + slope * 0.72} ${y + top} Z`), [x, y, w, slope, top]);
+  // the gold rises from the bottom of the mould as the goal fills
+  const cast = useDerivedValue(() => rect(x, y + h * (1 - t.value), w, h * t.value));
+  const glintX = useDerivedValue(() => [{ translateX: x - w + ((clock.value + order * 0.17) % 1) * w * 3 }, { skewX: -0.4 }]);
+  if (!body || !lid) return null;
+  return (
+    <Group>
+      <Path path={body} color="rgba(255,255,255,0.06)" />
+      <Path path={body} style="stroke" strokeWidth={1} color="rgba(255,255,255,0.16)" />
+      <Group clip={cast}>
+        <Path path={body} color="rgba(245,197,66,0.5)">
+          <BlurMask blur={8} style="outer" />
+        </Path>
+        <Path path={body}>
+          <LinearGradient start={vec(x, y)} end={vec(x, y + h)} colors={GOLD} />
+        </Path>
+        <Path path={lid} color="rgba(255,255,255,0.38)" />
+        <Group clip={body}>
+          <Group transform={glintX}>
+            <Rect x={0} y={y - 4} width={w * 0.28} height={h + 8}>
+              <LinearGradient start={vec(0, 0)} end={vec(w * 0.28, 0)} colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0)']} />
+            </Rect>
+          </Group>
+        </Group>
+      </Group>
+    </Group>
+  );
+}
+
+/** Savings goals as gold bars on a shelf inside the safe: each mould fills with gold as its goal fills, and light runs across the bars. */
+export function GoldShelf({ bars, width, wall }: { bars: { key: string; pct: number }[]; width: number; wall: string }) {
+  const clock = useSharedValue(0);
+  useEffect(() => {
+    clock.value = withRepeat(withTiming(1, { duration: 5200, easing: Easing.linear, reduceMotion: RM }), -1);
+    return () => cancelAnimation(clock);
+  }, [clock]);
+  const cols = Math.min(4, Math.max(1, bars.length));
+  const rows = Math.ceil(bars.length / cols);
+  const pad = 16;
+  const gap = 10;
+  const bw = (width - pad * 2 - gap * (cols - 1)) / cols;
+  const bh = Math.min(46, bw * 0.5);
+  const rowH = bh + 18;
+  const height = pad * 2 + rows * rowH - 6;
+  const back = hex(wall, '#1E3328');
+  if (width <= 0 || !bars.length) return null;
+  return (
+    <Canvas pointerEvents="none" style={{ width, height }}>
+      <RoundedRect x={0} y={0} width={width} height={height} r={20}>
+        <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={[mix(back, '#000000', 0.45), mix(back, '#000000', 0.2)]} />
+      </RoundedRect>
+      <RoundedRect x={0} y={0} width={width} height={height} r={20}>
+        <RadialGradient c={vec(width / 2, 0)} r={width * 0.7} colors={['rgba(255,214,102,0.2)', 'rgba(255,214,102,0)']} />
+      </RoundedRect>
+      {Array.from({ length: rows }, (_, r) => (
+        <Rect key={r} x={8} y={pad + r * rowH + bh + 2} width={width - 16} height={3} color="rgba(255,255,255,0.1)" />
+      ))}
+      {bars.map((b, i) => (
+        <Ingot key={b.key} x={pad + (i % cols) * (bw + gap)} y={pad + Math.floor(i / cols) * rowH} w={bw} h={bh} pct={b.pct} order={i} clock={clock} />
+      ))}
+      <RoundedRect x={0.5} y={0.5} width={width - 1} height={height - 1} r={20} style="stroke" strokeWidth={1} color="rgba(255,255,255,0.12)" />
     </Canvas>
   );
 }

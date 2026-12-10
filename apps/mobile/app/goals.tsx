@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
@@ -10,7 +11,7 @@ import { GOALS_KEY, accountBalances, goalView, linkedMinor, planLine, type Goal 
 import { DEPOSITS_KEY, type Deposit } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
-import { GlowRing, HAS_FX } from '../components/fx';
+import { GlowRing, GoldShelf, HAS_FX } from '../components/fx';
 import { tone, useTheme } from '../lib/theme';
 
 function Ring({ pct, color, size = 56 }: { pct: number; color: string; size?: number }) {
@@ -41,6 +42,7 @@ export default function Goals() {
   const [deposits] = usePersisted<Deposit[]>(settings, DEPOSITS_KEY, []);
   const balances = accountBalances(accounts, store.entries(), balanceAsOf());
   const today = todayIso();
+  const [shelfW, setShelfW] = useState(0);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/wealth'));
   const add = () => router.push('/goal');
 
@@ -54,35 +56,42 @@ export default function Goals() {
           </View>
         </Card>
       ) : (
-        goals.map((g) => {
-          const v = goalView(g, linkedMinor(g, deposits, balances, today), today);
-          const fmt = (m: number) => formatMoney(money(m, g.currency));
-          const st = v.status;
-          const color = st.kind === 'done' ? p.pos : st.kind === 'behind' ? tone(p, 'orange').fg : p.accent;
-          const status = st.kind === 'done' ? 'Done' : st.kind === 'behind' ? `Behind by ${fmt(st.byMinor)}` : st.kind === 'on-track' ? 'On track' : '';
-          return (
-            <Pressable key={g.id} testID={`goals.card.${g.id}`} onPress={() => router.push({ pathname: '/goal', params: { id: g.id } })}>
-              <Card style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                <Ring pct={v.pct} color={color} />
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                    <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontWeight: '600', color: p.text }}>
-                      {g.name}
+        <>
+          {p.modern && HAS_FX ? (
+            <View testID="goals.shelf" accessible accessibilityLabel={`${goals.length} goals as gold bars`} onLayout={(e) => setShelfW(e.nativeEvent.layout.width)}>
+              <GoldShelf width={shelfW} wall={p.hero[0]} bars={goals.map((g) => ({ key: g.id, pct: goalView(g, linkedMinor(g, deposits, balances, today), today).pct }))} />
+            </View>
+          ) : null}
+          {goals.map((g) => {
+            const v = goalView(g, linkedMinor(g, deposits, balances, today), today);
+            const fmt = (m: number) => formatMoney(money(m, g.currency));
+            const st = v.status;
+            const color = st.kind === 'done' ? p.pos : st.kind === 'behind' ? tone(p, 'orange').fg : p.accent;
+            const status = st.kind === 'done' ? 'Done' : st.kind === 'behind' ? `Behind by ${fmt(st.byMinor)}` : st.kind === 'on-track' ? 'On track' : '';
+            return (
+              <Pressable key={g.id} testID={`goals.card.${g.id}`} onPress={() => router.push({ pathname: '/goal', params: { id: g.id } })}>
+                <Card style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                  <Ring pct={v.pct} color={color} />
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontWeight: '600', color: p.text }}>
+                        {g.name}
+                      </Text>
+                      {status ? <Text style={{ fontSize: 13, fontWeight: '600', color }}>{status}</Text> : null}
+                    </View>
+                    <Text style={{ fontSize: 15, color: p.text, fontVariant: ['tabular-nums'] }}>
+                      <Text style={{ fontWeight: '700' }}>{fmt(v.saved)}</Text>
+                      <Text style={{ color: p.sub }}> of {fmt(g.targetMinor)}</Text>
                     </Text>
-                    {status ? <Text style={{ fontSize: 13, fontWeight: '600', color }}>{status}</Text> : null}
+                    <Text numberOfLines={2} style={{ fontSize: 13, color: p.sub }}>
+                      {planLine(g, v, today)}
+                    </Text>
                   </View>
-                  <Text style={{ fontSize: 15, color: p.text, fontVariant: ['tabular-nums'] }}>
-                    <Text style={{ fontWeight: '700' }}>{fmt(v.saved)}</Text>
-                    <Text style={{ color: p.sub }}> of {fmt(g.targetMinor)}</Text>
-                  </Text>
-                  <Text numberOfLines={2} style={{ fontSize: 13, color: p.sub }}>
-                    {planLine(g, v, today)}
-                  </Text>
-                </View>
-              </Card>
-            </Pressable>
-          );
-        })
+                </Card>
+              </Pressable>
+            );
+          })}
+        </>
       )}
       <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Each goal stays in its own currency. Money you move to a goal counts as a transfer, not spending.</Text>
     </SheetScreen>

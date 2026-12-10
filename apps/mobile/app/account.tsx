@@ -1,3 +1,4 @@
+import { entryTitle } from '../lib/present';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../components/text';
@@ -22,7 +23,7 @@ export default function AccountScreen() {
   const router = useRouter();
   const { p } = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { accounts, store, settings, version } = useAppState();
+  const { accounts, store, settings, version, categories } = useAppState();
   void version;
   const [copied, setCopied] = useState('');
   const a = accounts.find((x) => x.id === id);
@@ -185,7 +186,7 @@ export default function AccountScreen() {
           {recent.map((e, i) => (
             <Row
               key={e.id}
-              title={e.merchant ?? e.kind}
+              title={entryTitle(e, categories)}
               meta={e.occurredAt.slice(0, 10)}
               value={formatMoney(e.money, { signed: true })}
               valueColor={e.money.minor < 0 ? p.text : p.pos}

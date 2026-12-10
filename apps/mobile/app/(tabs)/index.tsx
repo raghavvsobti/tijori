@@ -12,6 +12,8 @@ import { formatMoney, money } from '@tijori/core';
 import { Bar, Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile, Segmented } from '../../components/ui';
 import { BUDGETS_KEY, usePersisted, type Budget } from '../../lib/persisted';
 import { budgetRows, budgetTotal, todayIso } from '../../lib/plans';
+import { BILLS_KEY, shortDate, type Bill } from '../../lib/bills';
+import { billsDueThisMonth, runway, safeToSpend, spentOn } from '../../lib/safe-spend';
 import { swipeGuard } from '../../lib/swipe';
 import { useUpcoming } from '../../lib/use-upcoming';
 import { useNotificationLog } from '../../lib/notification-log';
@@ -54,6 +56,11 @@ export default function Home() {
     .slice(0, 4);
   const todayKey = todayIso(now);
   const soon = useUpcoming(365);
+  const [bills] = usePersisted<Bill[]>(settings, BILLS_KEY, []);
+  const safeCode = currencies[index] ?? currencies[0];
+  const safeBudget = safeCode ? budgetTotal(budgetRows(budgets, entries, safeCode, now)) : null;
+  const safe = safeCode && safeBudget?.limit ? safeToSpend(safeBudget.limit, safeBudget.spent, spentOn(entries, safeCode, todayKey), billsDueThisMonth(bills, safeCode, todayKey), todayKey) : null;
+  const lasts = safeCode ? runway(netWorthByCurrency[safeCode] ?? 0, entries, safeCode, todayKey) : null;
   const cardWidth = Math.min(width, 520) - 32;
   const warn = tone(p, 'orange');
   const ink = heroInk(p);
@@ -183,6 +190,33 @@ export default function Home() {
       ) : null}
 
       {scene ? <FestiveBanner testID="home.festive" scene={scene} width={cardWidth} active={focused} /> : null}
+
+      {safeCode && (safe || lasts) ? (
+        <Card testID="home.safe" style={{ padding: 16, gap: 6 }}>
+          {safe ? (
+            <>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Safe to spend today</Text>
+                <Text style={{ fontSize: 13, color: p.sub }}>
+                  {safe.days} day{safe.days === 1 ? '' : 's'} left
+                </Text>
+              </View>
+              <RollingText testID="home.safe.value" text={formatMoney(money(safe.todayMinor, safeCode))} style={{ fontSize: 30, fontWeight: '800', letterSpacing: -0.5, color: safe.todayMinor === 0 ? p.neg : p.text }} />
+              <Bar pct={safe.perDayMinor ? Math.round((safe.spentTodayMinor / safe.perDayMinor) * 100) : 100} color={safe.todayMinor === 0 ? p.neg : p.on} />
+              <Text style={{ fontSize: 13, color: p.sub }}>
+                {safe.over ? 'This month’s budgets are used up.' : `${formatMoney(money(safe.perDayMinor, safeCode))} a day keeps you inside your budgets.`}
+                {safe.spentTodayMinor ? ` Spent today ${formatMoney(money(safe.spentTodayMinor, safeCode))}.` : ''}
+                {safe.billsMinor ? ` ${formatMoney(money(safe.billsMinor, safeCode))} kept aside for bills.` : ''}
+              </Text>
+            </>
+          ) : null}
+          {lasts ? (
+            <Text testID="home.runway" style={{ fontSize: 13, fontWeight: '600', color: lasts.days < 30 ? p.neg : p.text }}>
+              At your last 30 days’ pace, your balance lasts {lasts.days} days, till {shortDate(lasts.until)}.
+            </Text>
+          ) : null}
+        </Card>
+      ) : null}
 
       {pending.length > 0 ? (
         <Pressable

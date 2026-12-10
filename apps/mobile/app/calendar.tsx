@@ -10,7 +10,7 @@ import { anchorLabel, shiftAnchor } from '../lib/cashflow';
 import { formatSigned } from '../lib/format';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
-import { categoryName, entryMeta, timeOf } from '../lib/present';
+import { categoryName, entryMeta, timeOf, entryTitle } from '../lib/present';
 import {
   DAY_NOTES_KEY,
   HEAT_LABELS,
@@ -346,7 +346,7 @@ function DaySheet({
                       testID={`calendar.sheet.entry.${e.id}`}
                       icon={look.icon}
                       iconTone={look.tone}
-                      title={e.merchant ?? categoryName(categories, e.categoryId) ?? e.kind}
+                      title={entryTitle(e, categories)}
                       meta={`${timeOf(e.occurredAt)} · ${entryMeta(e, categories)}`}
                       value={formatSigned(e.money)}
                       valueColor={e.money.minor > 0 ? p.pos : p.text}

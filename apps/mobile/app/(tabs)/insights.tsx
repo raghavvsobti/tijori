@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Text } from '../../components/text';
 import { formatMoney } from '@tijori/core';
-import { Card, Empty, Row, Screen } from '../../components/ui';
+import { Bar, Card, Empty, Row, Screen } from '../../components/ui';
 import { useRouter } from 'expo-router';
 import { useAppState } from '../../lib/app-state';
 import { CURRENCY_NAME } from '../../lib/present';
@@ -21,6 +21,8 @@ export default function Insights() {
     <Screen title="Insights">
       <Card>
         <Row testID="insights.budgets" icon="insights" iconTone="purple" title="Budgets" meta="Monthly limit per category" chevron onPress={() => router.replace('/budgets')} />
+        <Row testID="insights.subs" icon="stream" iconTone="pink" title="Subscriptions" meta="Charges that repeat, and the ones that got dearer" chevron onPress={() => router.push('/subscriptions')} />
+        <Row testID="insights.wrap" icon="gift" iconTone="purple" title="Month wrap" meta="Your month as a story to swipe and share" chevron onPress={() => router.push('/wrap')} />
         <Row testID="insights.calendar" icon="calendar" iconTone="blue" title="Spending calendar" meta="Every day of the month, heat by spend" chevron onPress={() => router.push('/calendar')} />
         <Row testID="insights.review" icon="income" iconTone="green" title="Year in review" meta="What you saved, earned and spent this year" chevron onPress={() => router.push('/year-review')} />
         <Row testID="insights.report" icon="doc" iconTone="orange" title="Report" meta="PDF, web page, text for Claude, CSV for your CA" chevron onPress={() => router.push('/report')} last />
@@ -49,9 +51,7 @@ export default function Insights() {
                           <Text style={{ fontSize: 15, fontWeight: '500', color: p.text }}>{categories.find((c) => c.id === categoryId)?.name ?? categoryId}</Text>
                           <Text style={{ fontSize: 15, fontWeight: '500', color: p.text }}>{formatMoney({ minor, currency: group.currency })}</Text>
                         </View>
-                        <View style={{ height: 6, borderRadius: 3, backgroundColor: p.track, overflow: 'hidden' }}>
-                          <View style={{ width: `${Math.max(4, Math.round((minor / max) * 100))}%`, height: '100%', borderRadius: 3, backgroundColor: t.fg }} />
-                        </View>
+                        <Bar pct={Math.max(4, Math.round((minor / max) * 100))} color={t.fg} />
                       </View>
                     </View>
                   );

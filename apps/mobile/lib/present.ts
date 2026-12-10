@@ -63,3 +63,15 @@ export function spentThisMonth(entries: Entry[], now: Date): Record<string, numb
   }
   return out;
 }
+
+const KIND_TITLE: Record<string, string> = { expense: 'Spent', income: 'Money in', transfer: 'Transfer', refund: 'Refund', opening: 'Opening balance', investment: 'Investment', adjustment: 'Balance update' };
+/** Words an SMS reader picks up by mistake as a name: "your account no", a masked account number, a bare IBAN. */
+const JUNK = /^(?:(?:your|my|the)\s+)?(?:account|a\/c|acct?|card)(?:\s+(?:no|number|ending))?\.?$|^[A-Z]{2}\d{2}[\dX]{6,}[\dX-]*$|^[\dX*-]{6,}$/i;
+
+/** A name read off an SMS, or undefined when it is not a name at all. */
+export const cleanMerchant = (m: string | undefined): string | undefined => (m && !JUNK.test(m.trim()) ? m : undefined);
+
+/** The title for an entry row: who it was with, else its category, else what kind of entry it is. Never a raw code. */
+export function entryTitle(e: Entry, categories: Category[]): string {
+  return cleanMerchant(e.merchant) ?? categoryName(categories, e.categoryId) ?? KIND_TITLE[e.kind] ?? 'Entry';
+}

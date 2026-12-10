@@ -40,3 +40,7 @@ export function GrainTitle(_: { text: string; size?: number; weight?: TextStyle[
 export function PageBackdrop(_: { width: number; accent: string; ink: string; height?: number }) {
   return null;
 }
+
+export function GoldShelf(_: { bars: { key: string; pct: number }[]; width: number; wall: string }) {
+  return null;
+}
