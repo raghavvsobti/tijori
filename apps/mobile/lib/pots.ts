@@ -22,9 +22,19 @@ export const potSetting = (all: PotSettings, id: string): PotSetting => ({ ...DE
 export function potLinks(accounts: readonly Account[], all: PotSettings): { potId: string; parentId: string; keywords?: string[] }[] {
   return accounts.flatMap((a) => {
     const s = all[a.id];
-    if (a.kind !== 'pot' || !s?.parentId) return [];
-    return [{ potId: a.id, parentId: s.parentId, ...(s.keywords?.length ? { keywords: s.keywords } : {}) }];
+    if (a.kind !== 'pot') return [];
+    const parentId = s?.parentId ?? guessParent(a, accounts)?.id;
+    if (!parentId) return [];
+    return [{ potId: a.id, parentId, ...(s?.keywords?.length ? { keywords: s.keywords } : {}) }];
   });
+}
+
+const firstWord = (s: string) => s.trim().split(/\s+/)[0]!.toLowerCase();
+
+/** A pot nobody linked yet: the bank in the same currency whose name starts the same, such as Liv for "Liv Goal". */
+export function guessParent(pot: Account, accounts: readonly Account[]): Account | undefined {
+  const banks = accounts.filter((b) => b.kind === 'bank' && b.currency === pot.currency && firstWord(b.institution) === firstWord(pot.institution));
+  return banks.length === 1 ? banks[0] : undefined;
 }
 
 /** End-of-day balance for every day from `from` to `to`, both included. */

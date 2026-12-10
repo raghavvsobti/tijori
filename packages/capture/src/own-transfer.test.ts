@@ -48,3 +48,26 @@ describe('own account transfers', () => {
     expect(store.candidates()).toHaveLength(3);
   });
 });
+
+describe('savings goal moves', () => {
+  const liv = anAccount({ id: 'liv', currency: 'AED', institution: 'Liv', last4: '9001', smsSenders: ['Liv'] });
+  const body = 'AED 6,000.00 has been debited from your account no. 095XXX69XXX01 RULE TRANSFER TO SAVE FOR SOMETHING ELSE WITH ONE-. The available balance is AED 251.14.';
+
+  it('a goal move with no pot set up is a transfer, not spending', () => {
+    const store = new MemoryStore([liv], [], [], [...DEFAULT_CATEGORIES]);
+    let n = 0;
+    const ctx = { store, trackingOn: true, newId: (p: string) => `${p}_${++n}`, profiles: profilesFor([liv]) };
+    expect(processMessage(aRawMessage({ sender: 'Liv', body, receivedAt: '2026-12-10T22:59' }), ctx)).toBe('saved');
+    expect(store.candidates()).toHaveLength(0);
+    expect(store.entries()[0]).toMatchObject({ kind: 'transfer', money: money(-600000, 'AED'), merchant: 'To savings goal', categoryId: 'own-transfer' });
+  });
+
+  it('a pot named after the bank is linked to it without setup, so the money lands in the pot', () => {
+    const pot = anAccount({ id: 'pot', currency: 'AED', kind: 'pot', institution: 'Liv Goal', smsSenders: [] });
+    const store = new MemoryStore([liv, pot], [], [], [...DEFAULT_CATEGORIES]);
+    let n = 0;
+    const ctx = { store, trackingOn: true, newId: (p: string) => `${p}_${++n}`, profiles: profilesFor([liv]), pots: [{ potId: 'pot', parentId: 'liv' }] };
+    processMessage(aRawMessage({ sender: 'Liv', body, receivedAt: '2026-12-10T22:59' }), ctx);
+    expect(store.entries().find((e) => e.accountId === 'pot')?.money).toEqual(money(600000, 'AED'));
+  });
+});

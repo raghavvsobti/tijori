@@ -95,6 +95,9 @@ export interface PotLink {
 }
 
 /** Liv names a goal move "RULE TRANSFER TO SAVE FOR …" or mentions the goal. */
+/** Words only a move into or out of a savings goal uses. Plain "goal" is too common to count. */
+const GOAL_MOVE = /rule\s*trans-?\s*fer|save\s+for\s|savings?\s+pot/i;
+
 export const POT_WORDS = ['goal', 'rule transfer', 'save for', 'savings pot', 'saving pot', 'piggy'];
 
 /** The pot a message on `accountId` is about, if its text names one. */
@@ -186,6 +189,28 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
       if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
       return 'saved';
     }
+  }
+
+  // A move to or from a savings goal the app has no pot for yet: still the user's own money, never spending.
+  if (!parsed.isRefund && GOAL_MOVE.test(raw.body)) {
+    const transferId = ctx.newId('trf');
+    const categoryId = transferCategory(store.categories())?.id;
+    const out = parsed.direction === 'debit';
+    store.saveEntry({
+      id: ctx.newId('ent'),
+      accountId: account.id,
+      kind: 'transfer',
+      money: signed,
+      occurredAt: raw.receivedAt,
+      source: 'sms',
+      rawMessageId: raw.id,
+      transferId,
+      merchant: out ? 'To savings goal' : 'From savings goal',
+      ...(categoryId ? { categoryId } : {}),
+    });
+    store.log({ type: 'own-transfer', transferId });
+    if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
+    return 'saved';
   }
 
   if (parsed.isRefund) {
