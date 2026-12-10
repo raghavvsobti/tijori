@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, Vie
 import { Text } from '../components/text';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { LockBackdrop } from '../components/lock-backdrop';
-import { DoorEdge, DoorFittings, DoorHardware, OPEN, OPEN_MS, SafeInside } from '../components/lock-door';
+import { DoorEdge, DoorFittings, DoorHardware, DoorShine, OPEN, OPEN_MS, SafeInside } from '../components/lock-door';
 import { BrandMark, Icon } from '../components/ui';
 import { useAppState } from './app-state';
 import { usePersisted } from './persisted';
@@ -180,6 +180,7 @@ export function LockView({
         alignItems: 'center',
         justifyContent: 'center',
         padding: 32,
+        overflow: 'hidden',
         transformOrigin: 'left center',
         ...(open ? { opacity: doorOpacity, transform: [{ perspective: 1400 }, { translateX: jolt! }, { rotateY: swing! }] } : {}),
       }}
@@ -209,7 +210,8 @@ export function LockView({
         </Animated.View>
       ) : null}
       {p.modern ? <DoorFittings open={open} width={width} height={height} /> : null}
-      {open ? <DoorHardware open={open} width={Math.min(width, 460)} cy={height * 0.4} ink={ink} /> : null}
+      {open ? <DoorHardware open={open} width={width} height={height} ink={ink} /> : null}
+      {open ? <DoorShine open={open} width={width} height={height} /> : null}
       {shade ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#000000', opacity: shade }} /> : null}
       {open ? <DoorEdge open={open} /> : null}
     </Animated.View>

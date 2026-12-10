@@ -1,10 +1,11 @@
 import { Animated, Easing, View } from 'react-native';
+import { Text } from './text';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 /** Where each part of the door opening happens, as shares of the whole effect (0 to 1). */
-export const OPEN = { zoom: 0.12, turnA: 0.3, turnB: 0.46, lever: 0.55, swing: 0.56 } as const;
+export const OPEN = { zoom: 0.11, turnA: 0.27, turnB: 0.41, lever: 0.56, swing: 0.57 } as const;
 /** How long the whole opening takes. The unlock sound is cut to the same length. */
-export const OPEN_MS = 1500;
+export const OPEN_MS = 1600;
 
 const BRASS = ['#FFF3C4', '#D9A93A', '#F6DC8A', '#9A6E14', '#E2BC5A'];
 
@@ -51,48 +52,85 @@ function Dial({ size }: { size: number }) {
   );
 }
 
-/** The lever: a hub with an arm hanging down. Its box is centred on the hub, so turning the box turns the arm about the hub. */
-function Lever({ size }: { size: number }) {
+/** The vault wheel: a brass ring on five spokes with a grip at the end of each. Spinning it pulls the bolts back. */
+function Wheel({ size }: { size: number }) {
+  const spokes = Array.from({ length: 5 }, (_, i) => i * 72);
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Defs>
-        <Brass id="lockLever" />
-        <LinearGradient id="lockArm" x1="0" y1="0" x2="1" y2="0">
-          {BRASS.map((c, i) => (
-            <Stop key={i} offset={i / (BRASS.length - 1)} stopColor={c} />
-          ))}
+        <Brass id="lockWheel" />
+        <LinearGradient id="lockSpoke" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor="#8A6212" />
+          <Stop offset="0.4" stopColor="#FFF0B8" />
+          <Stop offset="1" stopColor="#8A6212" />
         </LinearGradient>
       </Defs>
-      <Rect x={44} y={50} width={12} height={46} rx={6} fill="url(#lockArm)" />
-      <Rect x={44} y={50} width={12} height={46} rx={6} fill="none" stroke="#5A3F08" strokeOpacity={0.5} strokeWidth={0.8} />
-      <Circle cx={50} cy={50} r={15} fill="url(#lockLever)" />
-      <Circle cx={50} cy={50} r={15} fill="none" stroke="#5A3F08" strokeOpacity={0.5} strokeWidth={0.8} />
-      <Circle cx={50} cy={50} r={5} fill="#1B1D1F" />
+      {spokes.map((a) => (
+        <G key={a} rotation={a} origin="50, 50">
+          <Rect x={47.2} y={6} width={5.6} height={44} rx={2.8} fill="url(#lockSpoke)" />
+          <Circle cx={50} cy={6.5} r={5.6} fill="url(#lockWheel)" />
+          <Circle cx={50} cy={6.5} r={5.6} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={0.7} />
+          <Circle cx={48.4} cy={4.8} r={1.5} fill="#FFFFFF" fillOpacity={0.6} />
+        </G>
+      ))}
+      <Circle cx={50} cy={50} r={34} fill="none" stroke="#5A3F08" strokeWidth={8.4} />
+      <Circle cx={50} cy={50} r={34} fill="none" stroke="url(#lockWheel)" strokeWidth={7} />
+      <Circle cx={50} cy={50} r={36.4} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={0.8} />
+      <Circle cx={50} cy={50} r={13} fill="url(#lockWheel)" />
+      <Circle cx={50} cy={50} r={13} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={0.8} />
+      <Circle cx={50} cy={50} r={6} fill="#1B1D1F" />
+      <Circle cx={50} cy={50} r={2.4} fill="#D9A93A" />
     </Svg>
   );
 }
 
-/**
- * The door's hardware, shown only while it opens: the small mark grows into a full dial and lever, the dial turns one way then back,
- * the lever drops, and then the caller swings the door. `open` runs 0 to 1.
- */
-export function DoorHardware({ open, width, cy, ink }: { open: Animated.Value; width: number; cy: number; ink: string }) {
-  const dial = Math.round(width * 0.5);
-  const lever = Math.round(width * 0.4);
-  const dialX = width * 0.4;
-  const leverX = width * 0.82;
-  const show = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0, 1, 1] });
-  const grow = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0.4, 1, 1], easing: Easing.out(Easing.cubic) });
-  const turn = open.interpolate({ inputRange: [0, OPEN.zoom, OPEN.turnA, OPEN.turnB, 1], outputRange: ['0deg', '0deg', '215deg', '70deg', '70deg'], easing: Easing.inOut(Easing.quad) });
-  const drop = open.interpolate({ inputRange: [0, OPEN.turnB, OPEN.lever, 1], outputRange: ['0deg', '0deg', '-68deg', '-68deg'], easing: Easing.out(Easing.back(2)) });
+/** A soft dark pool under a part, so it stands off the door. */
+function Shadow({ size }: { size: number }) {
   return (
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: cy - width / 2, width, height: width, opacity: show, transform: [{ scale: grow }] }}>
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Defs>
+        <RadialGradient id="lockShadow" cx="50%" cy="50%" rx="50%" ry="50%">
+          <Stop offset="0.62" stopColor="#000000" stopOpacity={0.5} />
+          <Stop offset="1" stopColor="#000000" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={50} cy={50} r={50} fill="url(#lockShadow)" />
+    </Svg>
+  );
+}
+
+/** Where the dial and the wheel sit on a door of this size. */
+export function doorLayout(width: number, height: number) {
+  const dial = Math.round(Math.min(width * 0.5, 230));
+  const wheel = Math.round(Math.min(width * 0.58, 260));
+  return { cx: width / 2, dial, dialY: height * 0.31, wheel, wheelY: height * 0.6 };
+}
+
+/**
+ * The door's hardware, shown only while it opens: the small mark grows into a numbered dial with a vault wheel under it,
+ * the dial turns one way then back, the wheel spins and the caller swings the door. `open` runs 0 to 1.
+ */
+export function DoorHardware({ open, width, height, ink }: { open: Animated.Value; width: number; height: number; ink: string }) {
+  const { cx, dial, dialY, wheel, wheelY } = doorLayout(width, height);
+  const show = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0, 1, 1] });
+  const grow = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0.4, 1, 1], easing: Easing.out(Easing.back(1.4)) });
+  const turn = open.interpolate({ inputRange: [0, OPEN.zoom, OPEN.turnA, OPEN.turnB, 1], outputRange: ['0deg', '0deg', '215deg', '70deg', '70deg'], easing: Easing.inOut(Easing.quad) });
+  const spin = open.interpolate({ inputRange: [0, OPEN.turnB, OPEN.lever, 1], outputRange: ['0deg', '0deg', '-432deg', '-432deg'], easing: Easing.inOut(Easing.cubic) });
+  const at = (x: number, y: number, size: number) => ({ position: 'absolute', left: x - size / 2, top: y - size / 2, width: size, height: size }) as const;
+  return (
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height, opacity: show, transformOrigin: `${cx}px ${dialY}px`, transform: [{ scale: grow }] }}>
+      <View style={at(cx + 5, dialY + 9, dial * 1.22)}>
+        <Shadow size={dial * 1.22} />
+      </View>
+      <View style={at(cx + 5, wheelY + 10, wheel * 1.12)}>
+        <Shadow size={wheel * 1.12} />
+      </View>
       {/* the mark above the dial that the numbers turn past */}
       <View
         style={{
           position: 'absolute',
-          left: dialX - 7,
-          top: width / 2 - dial / 2 - 20,
+          left: cx - 7,
+          top: dialY - dial / 2 - 18,
           width: 0,
           height: 0,
           borderLeftWidth: 7,
@@ -103,12 +141,26 @@ export function DoorHardware({ open, width, cy, ink }: { open: Animated.Value; w
           borderTopColor: ink,
         }}
       />
-      <Animated.View style={{ position: 'absolute', left: dialX - dial / 2, top: width / 2 - dial / 2, width: dial, height: dial, transform: [{ rotate: turn }] }}>
+      <Animated.View style={{ ...at(cx, dialY, dial), transform: [{ rotate: turn }] }}>
         <Dial size={dial} />
       </Animated.View>
-      <Animated.View style={{ position: 'absolute', left: leverX - lever / 2, top: width / 2 - lever / 2, width: lever, height: lever, transform: [{ rotate: drop }] }}>
-        <Lever size={lever} />
+      <Animated.View style={{ ...at(cx, wheelY, wheel), transform: [{ rotate: spin }] }}>
+        <Wheel size={wheel} />
       </Animated.View>
+    </Animated.View>
+  );
+}
+
+/** A band of light that slides across the door once, as the wheel starts to spin. */
+export function DoorShine({ open, width, height }: { open: Animated.Value; width: number; height: number }) {
+  const slide = open.interpolate({ inputRange: [0, OPEN.turnB - 0.06, OPEN.lever, 1], outputRange: [-width, -width, width * 1.4, width * 1.4] });
+  return (
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -height * 0.3, left: 0, width: width * 0.34, height: height * 1.6, transform: [{ translateX: slide }, { rotate: '18deg' }] }}>
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <View style={{ flex: 1, backgroundColor: '#FFFFFF', opacity: 0.05 }} />
+        <View style={{ flex: 2, backgroundColor: '#FFFFFF', opacity: 0.13 }} />
+        <View style={{ flex: 1, backgroundColor: '#FFFFFF', opacity: 0.05 }} />
+      </View>
     </Animated.View>
   );
 }
@@ -147,6 +199,43 @@ export function DoorFittings({ open, width, height }: { /** Left out while the d
   );
   return (
     <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height }}>
+      {/* light falls on the middle of the door, the edges sit in shadow */}
+      <Svg width={width} height={height} style={{ position: 'absolute' }}>
+        <Defs>
+          <RadialGradient id="lockVignette" cx="42%" cy="34%" rx="85%" ry="72%">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.09} />
+            <Stop offset="0.5" stopColor="#000000" stopOpacity={0} />
+            <Stop offset="1" stopColor="#000000" stopOpacity={0.42} />
+          </RadialGradient>
+        </Defs>
+        <Rect width={width} height={height} fill="url(#lockVignette)" />
+      </Svg>
+      {/* the raised panel of the door: lit along the top and left, dark along the bottom and right */}
+      <View style={{ position: 'absolute', top: 27, left: 27, right: 25, bottom: 25, borderRadius: 26, borderWidth: 2, borderColor: '#000000', opacity: 0.3 }} />
+      <View style={{ position: 'absolute', top: 25, left: 25, right: 27, bottom: 27, borderRadius: 26, borderWidth: 1.5, borderColor: '#FFFFFF', opacity: 0.16 }} />
+      {/* the maker's plate */}
+      <View
+        style={{
+          position: 'absolute',
+          top: Math.max(54, height * 0.085),
+          left: width / 2 - 66,
+          width: 132,
+          height: 30,
+          borderRadius: 5,
+          backgroundColor: '#D9A93A',
+          borderWidth: 1,
+          borderColor: '#6B4A0C',
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: 7,
+        }}
+      >
+        <View style={{ position: 'absolute', top: 1, left: 1, right: 1, height: 11, borderRadius: 4, backgroundColor: '#FFF3C4', opacity: 0.55 }} />
+        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#6B4A0C' }} />
+        <Text style={{ fontSize: 13, fontWeight: '800', letterSpacing: 4, color: '#4A3206', marginLeft: 4 }}>TIJORI</Text>
+        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#6B4A0C' }} />
+      </View>
       {[0.2, 0.8].map((f) => (
         <View key={f} style={{ position: 'absolute', left: 0, top: height * f - hingeH / 2 }}>
           <Hinge h={hingeH} />
@@ -186,7 +275,29 @@ const SPARKS = Array.from({ length: 18 }, (_, i) => {
   return { angle: (i / 18) * Math.PI * 2 + r(1) * 0.5, far: 0.28 + r(2) * 0.42, size: 16 + Math.round(r(3) * 24), wait: r(4) * 0.1, turn: `${Math.round(60 + r(5) * 120)}deg` };
 });
 
-/** What shows behind the opening door: the safe's dark frame round the app, warm light with slow rays from the middle, and sparkles flying out. All of it fades as the door clears. */
+/** Gold coins that jump out of the safe and fall away, each on its own arc, flipping as it goes. */
+const COINS = Array.from({ length: 10 }, (_, i) => {
+  const r = (n: number) => (((Math.sin((i + 3) * 78.233 * n) * 43758.5453) % 1) + 1) % 1;
+  return { dx: (i % 2 ? 1 : -1) * (0.08 + r(1) * 0.42), up: 0.1 + r(2) * 0.2, size: 26 + Math.round(r(3) * 16), wait: r(4) * 0.08, flips: 2 + Math.round(r(5) * 2) };
+});
+
+function Coin({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 40 40">
+      <Defs>
+        <Brass id="lockCoin" />
+      </Defs>
+      <Circle cx={20} cy={20} r={19} fill="url(#lockCoin)" />
+      <Circle cx={20} cy={20} r={19} fill="none" stroke="#6B4A0C" strokeWidth={1.2} />
+      <Circle cx={20} cy={20} r={14.5} fill="none" stroke="#6B4A0C" strokeOpacity={0.55} strokeWidth={1} />
+      <SvgText x={20} y={26.5} fontSize={18} fontWeight="800" fill="#6B4A0C" textAnchor="middle">
+        ₹
+      </SvgText>
+    </Svg>
+  );
+}
+
+/** What shows behind the opening door: the safe's dark frame round the app, warm light with slow rays from the middle, sparkles flying out and gold coins tumbling down. All of it fades as the door clears. */
 export function SafeInside({ open, width, height }: { open: Animated.Value; width: number; height: number }) {
   const light = open.interpolate({ inputRange: [0, OPEN.swing, OPEN.swing + 0.12, 1], outputRange: [0, 1, 0.85, 0] });
   const frame = open.interpolate({ inputRange: [0, OPEN.swing + 0.2, 1], outputRange: [1, 1, 0] });
@@ -237,6 +348,34 @@ export function SafeInside({ open, width, height }: { open: Animated.Value; widt
             <Svg width={k.size} height={k.size} viewBox="-10 -10 20 20">
               <Path d="M0 -10Q1.6 -1.6 10 0Q1.6 1.6 0 10Q-1.6 1.6 -10 0Q-1.6 -1.6 0 -10Z" fill={i % 3 ? '#F2B63A' : '#FFFFFF'} stroke="#9A6E14" strokeWidth={0.9} />
             </Svg>
+          </Animated.View>
+        );
+      })}
+      {COINS.map((k, i) => {
+        const from = OPEN.swing + 0.03 + k.wait;
+        const steps = 8;
+        const ts = Array.from({ length: steps + 1 }, (_, j) => from + ((0.995 - from) * j) / steps);
+        // A thrown coin: steady sideways, up then down faster and faster.
+        const ys = ts.map((_, j) => {
+          const u = j / steps;
+          return (-4 * k.up * u * (1 - u) * 1.6 + u * u * 0.75) * height;
+        });
+        return (
+          <Animated.View
+            key={`c${i}`}
+            style={{
+              position: 'absolute',
+              left: width / 2 - k.size / 2,
+              top: height * 0.44 - k.size / 2,
+              opacity: open.interpolate({ inputRange: [0, from, from + 0.02, 0.96, 1], outputRange: [0, 0, 1, 1, 0] }),
+              transform: [
+                { translateX: open.interpolate({ inputRange: [0, from, 1], outputRange: [0, 0, k.dx * width] }) },
+                { translateY: open.interpolate({ inputRange: [0, ...ts], outputRange: [0, ...ys] }) },
+                { scaleX: open.interpolate({ inputRange: [0, ...ts], outputRange: [1, ...ts.map((_, j) => Math.max(0.12, Math.abs(Math.cos((j / steps) * Math.PI * k.flips))))] }) },
+              ],
+            }}
+          >
+            <Coin size={k.size} />
           </Animated.View>
         );
       })}
