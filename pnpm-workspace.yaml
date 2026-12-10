@@ -1,3 +1,14 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Build scripts allowed to run, and pinned versions that clear security advisories.
+# pnpm 11 reads these only from this file, so they live here, not in package.json.
+onlyBuiltDependencies:
+  - better-sqlite3
+  - esbuild
+
+overrides:
+  'cross-spawn@>=7.0.0 <7.1.1': '7.1.2'
+  'minimatch@>=7.4.0 <11.0.8': '^11.0.12'
+  'css-what@<8.1.0': '^8.1.0'
