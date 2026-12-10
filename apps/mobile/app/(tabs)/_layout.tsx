@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { Text } from '../../components/text';
 import { isSideways, swipeGuard, swipeTarget } from '../../lib/swipe';
@@ -46,6 +46,10 @@ export default function TabsLayout() {
   const PILL_W = Math.min(width - 32, 520);
   const TAB_W = Math.max(68, Math.min(96, Math.floor((PILL_W - 12) / 4.6)));
   const fits = TAB_W * TABS.length <= PILL_W - 12;
+  // Where each tab sits in the dock, so the highlight knows where to slide.
+  const [tabPos, setTabPos] = useState<{ x: Partial<Record<TabKey, number>>; y: number }>({ x: {}, y: 6 });
+  const tabX = tabPos.x;
+  const tabY = tabPos.y;
   useEffect(() => {
     // keep the active tab in view when it is reached from a link rather than the bar
     const i = TABS.findIndex((t) => t.key === active);
@@ -119,6 +123,7 @@ export default function TabsLayout() {
         }}
       >
         <ScrollView ref={bar} horizontal showsHorizontalScrollIndicator={false} scrollEnabled={!fits} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: fits ? 'space-around' : 'flex-start', paddingHorizontal: 6 }}>
+          <TabHighlight x={tabX[active]} y={tabY} width={TAB_W} color={p.modern ? p.text : p.fill} />
           {TABS.map((t) => {
             const on = t.key === active;
             const color = on ? (p.modern ? p.bg : p.text) : p.sub;
@@ -129,7 +134,11 @@ export default function TabsLayout() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
                 onPress={() => router.replace(t.href as never)}
-                style={{ width: TAB_W, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? (p.modern ? p.text : p.fill) : 'transparent' }}
+                onLayout={(e) => {
+                  const { x, y } = e.nativeEvent.layout;
+                  if (tabX[t.key] !== x || tabY !== y) setTabPos((cur) => ({ x: { ...cur.x, [t.key]: x }, y }));
+                }}
+                style={{ zIndex: 1, width: TAB_W, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', gap: 2 }}
               >
                 <Icon name={t.icon} size={24} color={on && !p.modern ? p.accent : color} width={on ? 2.1 : 1.8} />
                 <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: on ? '700' : '500', color }}>
@@ -142,4 +151,16 @@ export default function TabsLayout() {
       </View>
     </View>
   );
+}
+
+/** The active tab's pill. It slides from tab to tab instead of jumping, and lands with a soft spring. */
+function TabHighlight({ x, y, width, color }: { x: number | undefined; y: number; width: number; color: string }) {
+  const pos = useRef<Animated.Value | null>(null);
+  if (pos.current === null && x !== undefined) pos.current = new Animated.Value(x);
+  useEffect(() => {
+    if (x === undefined || !pos.current) return;
+    Animated.spring(pos.current, { toValue: x, useNativeDriver: true, speed: 22, bounciness: 5 }).start();
+  }, [x]);
+  if (x === undefined || !pos.current) return null;
+  return <Animated.View pointerEvents="none" style={{ position: 'absolute', zIndex: 0, left: 0, top: y, width, height: 54, borderRadius: 27, backgroundColor: color, transform: [{ translateX: pos.current }] }} />;
 }
