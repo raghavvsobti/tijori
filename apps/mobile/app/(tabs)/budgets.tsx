@@ -72,11 +72,16 @@ export default function Budgets() {
             </Text>
             <Text style={{ fontSize: 15, color: p.sub, marginTop: -4 }}>{total.spent > total.limit ? 'over budget' : `left of ${fmt(total.limit)}`}</Text>
             <Bar pct={total.pct} color={total.pct >= 100 ? p.neg : total.pct >= 80 ? tone(p, 'orange').fg : p.on} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+              <Text style={{ fontSize: 13, color: p.sub }}>Total spent</Text>
+              <Text testID="budgets.spent" style={{ fontSize: 13, fontWeight: '600', color: p.text }}>
+                {fmt(total.spent)}
+              </Text>
+            </View>
             <View
               style={{
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                marginTop: 4,
               }}
             >
               <Text style={{ fontSize: 13, color: p.sub }}>Balance now</Text>
