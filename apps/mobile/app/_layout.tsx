@@ -41,6 +41,7 @@ export default function RootLayout() {
             <Stack.Screen name="add-log" options={{ presentation: 'modal' }} />
             <Stack.Screen name="cash" options={{ presentation: 'modal' }} />
             <Stack.Screen name="give-take" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="byaaz-loan" options={{ presentation: 'modal' }} />
             <Stack.Screen name="activity-log" />
           </Stack>
         </AppLock>

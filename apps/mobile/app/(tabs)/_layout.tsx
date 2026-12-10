@@ -11,7 +11,7 @@ import { useAppState } from '../../lib/app-state';
 import { usePersisted } from '../../lib/persisted';
 import { useTheme, type IconName } from '../../lib/theme';
 
-type TabKey = 'home' | 'activity' | 'flow' | 'budgets' | 'invest' | 'wealth' | 'insights' | 'docs' | 'settings';
+type TabKey = 'home' | 'activity' | 'flow' | 'budgets' | 'invest' | 'wealth' | 'byaaz' | 'insights' | 'docs' | 'settings';
 
 const TABS: { key: TabKey; label: string; href: string; icon: IconName }[] = [
   { key: 'home', label: 'Home', href: '/', icon: 'home' },
@@ -20,13 +20,14 @@ const TABS: { key: TabKey; label: string; href: string; icon: IconName }[] = [
   { key: 'budgets', label: 'Budgets', href: '/budgets', icon: 'budget' },
   { key: 'invest', label: 'Invest', href: '/invest', icon: 'income' },
   { key: 'wealth', label: 'Net worth', href: '/wealth', icon: 'wealth' },
+  { key: 'byaaz', label: 'Byaaz', href: '/byaaz', icon: 'givetake' },
   { key: 'insights', label: 'Insights', href: '/insights', icon: 'insights' },
   { key: 'docs', label: 'Docs', href: '/docs', icon: 'doc' },
   { key: 'settings', label: 'Settings', href: '/settings', icon: 'settings' },
 ];
 
 /** A floating pill tab bar that hovers over the content. The active tab sits in its own rounded
- *  highlight. Eight tabs don't fit a phone, so the pill scrolls sideways; the next tab peeks in.
+ *  highlight. Ten tabs don't fit a phone, so the pill scrolls sideways; the next tab peeks in.
  *  Hand-rolled (not expo-router's Tabs) to keep the tab.<key> testIDs the e2e suite expects. */
 export default function TabsLayout() {
   const router = useRouter();

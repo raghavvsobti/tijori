@@ -21,6 +21,8 @@ export const LAST_BACKUP_KEY = 'lastBackupAt';
 export const KNOWN_SETTING_KEYS = [
   'appLock',
   'billSplits',
+  'byaazLoans',
+  'byaazInvoiceNo',
   'bills',
   'cardSettings',
   'categoryRules',

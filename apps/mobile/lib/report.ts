@@ -140,6 +140,8 @@ export interface ReportData {
   title: string;
   /** The big line on the cover. Left out, the cover shows the dates. */
   heading?: string;
+  /** Who it is from or for, on the cover. Left out, the cover says "Prepared for" the name. */
+  byline?: string;
   name: string;
   generatedAt: string;
   filters: ReportFilters;
