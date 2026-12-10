@@ -1,5 +1,5 @@
 import { Animated, Easing, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 /** Where each part of the door opening happens, as shares of the whole effect (0 to 1). */
 export const OPEN = { zoom: 0.12, turnA: 0.3, turnB: 0.46, lever: 0.55, swing: 0.56 } as const;
@@ -22,7 +22,7 @@ function Brass({ id }: { id: string }) {
 function Dial({ size }: { size: number }) {
   const major = Array.from({ length: 10 }, (_, i) => {
     const a = (i * Math.PI) / 5;
-    return `M${50 + Math.sin(a) * 34} ${50 - Math.cos(a) * 34}L${50 + Math.sin(a) * 42.5} ${50 - Math.cos(a) * 42.5}`;
+    return `M${50 + Math.sin(a) * 37.5} ${50 - Math.cos(a) * 37.5}L${50 + Math.sin(a) * 42.5} ${50 - Math.cos(a) * 42.5}`;
   }).join('');
   const circ = 2 * Math.PI * 40;
   return (
@@ -35,11 +35,18 @@ function Dial({ size }: { size: number }) {
       <Circle cx={50} cy={50} r={44.5} fill="#131416" />
       <Circle cx={50} cy={50} r={40} fill="none" stroke="#F3F0E6" strokeOpacity={0.75} strokeWidth={4} strokeDasharray={`0.7 ${(circ / 50 - 0.7).toFixed(3)}`} />
       <Path d={major} stroke="#F3F0E6" strokeWidth={1.6} strokeLinecap="round" />
-      <Circle cx={50} cy={50} r={25} fill="#2A2C2F" />
-      <Circle cx={50} cy={50} r={21} fill="url(#lockDial)" />
-      <Circle cx={50} cy={50} r={21} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={0.8} />
-      <Rect x={48.4} y={31} width={3.2} height={15} rx={1.6} fill="#6B4A0C" fillOpacity={0.8} />
-      <Circle cx={50} cy={50} r={11} fill="none" stroke="#6B4A0C" strokeOpacity={0.3} strokeWidth={1} />
+      {Array.from({ length: 10 }, (_, i) => (
+        <G key={i} rotation={i * 36} origin="50, 50">
+          <SvgText x={50} y={21.5} fontSize={6.2} fontWeight="700" fill="#F3F0E6" textAnchor="middle">
+            {i * 10}
+          </SvgText>
+        </G>
+      ))}
+      <Circle cx={50} cy={50} r={22.5} fill="#2A2C2F" />
+      <Circle cx={50} cy={50} r={19} fill="url(#lockDial)" />
+      <Circle cx={50} cy={50} r={19} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={0.8} />
+      <Rect x={48.4} y={33} width={3.2} height={13} rx={1.6} fill="#6B4A0C" fillOpacity={0.8} />
+      <Circle cx={50} cy={50} r={10} fill="none" stroke="#6B4A0C" strokeOpacity={0.3} strokeWidth={1} />
     </Svg>
   );
 }
@@ -129,18 +136,17 @@ function Hinge({ h }: { h: number }) {
 }
 
 /**
- * The rest of the door, also shown only while it opens: hinges down the left, rivets in the corners, and three bolts on the right
+ * The rest of the door, there the whole time it is locked: hinges down the left, rivets in the corners, and three bolts on the right
  * that pull back into the door when the lever drops.
  */
-export function DoorFittings({ open, width, height }: { open: Animated.Value; width: number; height: number }) {
-  const show = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0, 1, 1] });
-  const pull = open.interpolate({ inputRange: [0, OPEN.turnB, OPEN.lever, 1], outputRange: [0, 0, -30, -30], easing: Easing.out(Easing.cubic) });
+export function DoorFittings({ open, width, height }: { /** Left out while the door just stands locked. */ open?: Animated.Value | undefined; width: number; height: number }) {
+  const pull = open?.interpolate({ inputRange: [0, OPEN.turnB, OPEN.lever, 1], outputRange: [0, 0, -30, -30], easing: Easing.out(Easing.cubic) });
   const hingeH = 84;
   const rivet = (left: number, top: number) => (
     <View key={`${left}-${top}`} style={{ position: 'absolute', left: left - 6, top: top - 6, width: 12, height: 12, borderRadius: 6, backgroundColor: '#D9A93A', borderWidth: 1, borderColor: '#6B4A0C' }} />
   );
   return (
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height, opacity: show }}>
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height }}>
       {[0.2, 0.8].map((f) => (
         <View key={f} style={{ position: 'absolute', left: 0, top: height * f - hingeH / 2 }}>
           <Hinge h={hingeH} />
@@ -148,7 +154,7 @@ export function DoorFittings({ open, width, height }: { open: Animated.Value; wi
       ))}
       {[0.16, 0.62, 0.84].map((f) => (
         <View key={f} style={{ position: 'absolute', right: 0, top: height * f - 15, width: 58, height: 30, borderTopLeftRadius: 8, borderBottomLeftRadius: 8, backgroundColor: '#0B120E', overflow: 'hidden', justifyContent: 'center' }}>
-          <Animated.View style={{ marginLeft: 26, width: 36, height: 18, borderRadius: 4, backgroundColor: '#D9A93A', borderWidth: 1, borderColor: '#6B4A0C', transform: [{ translateX: pull }] }}>
+          <Animated.View style={{ marginLeft: 26, width: 36, height: 18, borderRadius: 4, backgroundColor: '#D9A93A', borderWidth: 1, borderColor: '#6B4A0C', ...(pull ? { transform: [{ translateX: pull }] } : {}) }}>
             <View style={{ height: 5, marginTop: 2, marginHorizontal: 3, borderRadius: 3, backgroundColor: '#FFF0B8', opacity: 0.7 }} />
           </Animated.View>
         </View>
@@ -174,10 +180,19 @@ export function DoorEdge({ open }: { open: Animated.Value }) {
   );
 }
 
-/** What shows behind the opening door: the safe's dark frame round the app, and warm light spilling out from the middle. Both fade as the door clears. */
+/** Sparkles that fly out of the safe: the same every time, spread round the circle with a little unevenness. */
+const SPARKS = Array.from({ length: 18 }, (_, i) => {
+  const r = (n: number) => (((Math.sin((i + 1) * 12.9898 * n) * 43758.5453) % 1) + 1) % 1;
+  return { angle: (i / 18) * Math.PI * 2 + r(1) * 0.5, far: 0.28 + r(2) * 0.42, size: 16 + Math.round(r(3) * 24), wait: r(4) * 0.1, turn: `${Math.round(60 + r(5) * 120)}deg` };
+});
+
+/** What shows behind the opening door: the safe's dark frame round the app, warm light with slow rays from the middle, and sparkles flying out. All of it fades as the door clears. */
 export function SafeInside({ open, width, height }: { open: Animated.Value; width: number; height: number }) {
   const light = open.interpolate({ inputRange: [0, OPEN.swing, OPEN.swing + 0.12, 1], outputRange: [0, 1, 0.85, 0] });
   const frame = open.interpolate({ inputRange: [0, OPEN.swing + 0.2, 1], outputRange: [1, 1, 0] });
+  const rays = open.interpolate({ inputRange: [0, OPEN.swing, OPEN.swing + 0.14, 1], outputRange: [0, 0, 1, 0] });
+  const sweep = open.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: ['0deg', '0deg', '38deg'] });
+  const reach = Math.hypot(width, height) * 0.75;
   const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
   return (
     <View pointerEvents="none" style={fill}>
@@ -193,6 +208,38 @@ export function SafeInside({ open, width, height }: { open: Animated.Value; widt
           <Rect width={width} height={height} fill="url(#lockLight)" />
         </Svg>
       </Animated.View>
+      <Animated.View style={{ position: 'absolute', left: width / 2 - reach, top: height * 0.42 - reach, width: reach * 2, height: reach * 2, opacity: rays, transform: [{ rotate: sweep }] }}>
+        <Svg width={reach * 2} height={reach * 2} viewBox="-100 -100 200 200">
+          {Array.from({ length: 12 }, (_, i) => (
+            <Path key={i} d="M0 0L-7 -100L7 -100Z" fill="#FFFFFF" fillOpacity={i % 2 ? 0.2 : 0.34} transform={`rotate(${i * 30})`} />
+          ))}
+        </Svg>
+      </Animated.View>
+      {SPARKS.map((k, i) => {
+        const at = [0, OPEN.swing + k.wait, Math.min(0.99, OPEN.swing + k.wait + 0.3), 1];
+        const far = Math.min(width, height) * k.far;
+        return (
+          <Animated.View
+            key={i}
+            style={{
+              position: 'absolute',
+              left: width / 2 - k.size / 2,
+              top: height * 0.42 - k.size / 2,
+              opacity: open.interpolate({ inputRange: [0, at[1]!, at[1]! + 0.04, at[2]! - 0.08, at[2]!, 1], outputRange: [0, 0, 1, 1, 0, 0] }),
+              transform: [
+                { translateX: open.interpolate({ inputRange: at, outputRange: [0, 0, Math.cos(k.angle) * far, Math.cos(k.angle) * far], easing: Easing.out(Easing.quad) }) },
+                { translateY: open.interpolate({ inputRange: at, outputRange: [0, 0, Math.sin(k.angle) * far, Math.sin(k.angle) * far], easing: Easing.out(Easing.quad) }) },
+                { scale: open.interpolate({ inputRange: at, outputRange: [0.2, 0.2, 1, 1] }) },
+                { rotate: open.interpolate({ inputRange: at, outputRange: ['0deg', '0deg', k.turn, k.turn] }) },
+              ],
+            }}
+          >
+            <Svg width={k.size} height={k.size} viewBox="-10 -10 20 20">
+              <Path d="M0 -10Q1.6 -1.6 10 0Q1.6 1.6 0 10Q-1.6 1.6 -10 0Q-1.6 -1.6 0 -10Z" fill={i % 3 ? '#F2B63A' : '#FFFFFF'} stroke="#9A6E14" strokeWidth={0.9} />
+            </Svg>
+          </Animated.View>
+        );
+      })}
       <Animated.View style={{ ...fill, borderWidth: 16, borderColor: '#0E1712', opacity: frame }} />
       <Animated.View style={{ ...fill, margin: 16, borderWidth: 2, borderColor: '#D9A93A', opacity: frame }} />
     </View>

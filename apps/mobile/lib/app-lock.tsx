@@ -208,7 +208,7 @@ export function LockView({
           </Pressable>
         </Animated.View>
       ) : null}
-      {open ? <DoorFittings open={open} width={width} height={height} /> : null}
+      {p.modern ? <DoorFittings open={open} width={width} height={height} /> : null}
       {open ? <DoorHardware open={open} width={Math.min(width, 460)} cy={height * 0.4} ink={ink} /> : null}
       {shade ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#000000', opacity: shade }} /> : null}
       {open ? <DoorEdge open={open} /> : null}
