@@ -98,11 +98,17 @@ export interface PotLink {
 /** Words only a move into or out of a savings goal uses. Plain "goal" is too common to count. */
 const GOAL_MOVE = /rule\s*trans-?\s*fer|save\s+for\s|savings?\s+pot/i;
 
+/** A transfer out to another account: an IBAN after "to", or a bank's own fund transfer notice. */
+const SENT_AWAY = /\btransfer\s+to\s+[A-Z]{2}\d{2}|fund\s+transfer/i;
+
 export const POT_WORDS = ['goal', 'rule transfer', 'save for', 'savings pot', 'saving pot', 'piggy'];
 
 /** The pot a message on `accountId` is about, if its text names one. */
 export function potFor(body: string, accountId: string, pots: readonly PotLink[] = []): PotLink | undefined {
   const text = body.toLowerCase();
+  // Money sent to another bank account ("MOBILE BANKING TRANSFER TO AE45…", "Fund Transfer through Liv app") never
+  // goes into a pot, even if a pot keyword such as "transfer" appears.
+  if (SENT_AWAY.test(body) && !GOAL_MOVE.test(body)) return undefined;
   return pots.find((p) => p.parentId === accountId && (p.keywords?.length ? p.keywords : POT_WORDS).some((w) => w && text.includes(w.toLowerCase())));
 }
 

@@ -97,3 +97,31 @@ describe('one bank, two messages for one payment', () => {
     expect(store.candidates()).toHaveLength(2);
   });
 });
+
+describe('Liv, 10 Dec: the real messages', () => {
+  const liv = anAccount({ id: 'liv', currency: 'AED', institution: 'Liv', last4: '5401', smsSenders: ['Liv'] });
+  const pot = anAccount({ id: 'pot', currency: 'AED', kind: 'pot', institution: 'Liv Goal', smsSenders: [] });
+  const enbd = anAccount({ id: 'enbd', currency: 'AED', institution: 'Emirates NBD', last4: '4821', smsSenders: ['ENBD'] });
+  const send = 'AED 2,000.00 has been debited from your account no. 095XXX69XXX01 MOBILE BANKING TRANSFER TO AE45026000012XXX93XXX-01. The available balance is AED 6,251.14.';
+  const notice = 'Dear Customer, AED 2,000.00 has been deducted from your account 5401 for Fund Transfer through Liv app.';
+  const goal = 'AED 6,000.00 has been debited from your account no. 095XXX69XXX01 RULE TRANSFER TO SAVE FOR SOMETHING ELSE WITH ONE-. The available balance is AED 251.14.';
+
+  for (const keywords of [undefined, ['transfer']]) {
+    it(`one 2,000 out, nothing into the goal for it, the 6,000 into the goal (pot keywords: ${keywords ?? 'none'})`, () => {
+      const store = new MemoryStore([liv, pot, enbd], [], [], [...DEFAULT_CATEGORIES]);
+      let n = 0;
+      const ctx = { store, trackingOn: true, newId: (p: string) => `${p}_${++n}`, profiles: profilesFor([liv, enbd]), pots: [{ potId: 'pot', parentId: 'liv', ...(keywords ? { keywords } : {}) }] };
+      processMessage(aRawMessage({ sender: 'Liv', body: send, receivedAt: '2026-12-10T22:26' }), ctx);
+      processMessage(aRawMessage({ sender: 'Liv', body: notice, receivedAt: '2026-12-10T22:26' }), ctx);
+      processMessage(aRawMessage({ sender: 'Liv', body: goal, receivedAt: '2026-12-10T22:59' }), ctx);
+      const livMoves = [...store.entries(), ...store.candidates()].filter((e) => e.accountId === 'liv').map((e) => e.money.minor);
+      expect(livMoves.sort()).toEqual([-200000, -600000].sort());
+      expect(
+        store
+          .entries()
+          .filter((e) => e.accountId === 'pot')
+          .map((e) => e.money.minor),
+      ).toEqual([600000]);
+    });
+  }
+});
