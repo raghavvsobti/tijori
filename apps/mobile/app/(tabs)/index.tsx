@@ -4,7 +4,7 @@ import { Text } from '../../components/text';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { HeroSurface, heroInk } from '../../components/hero';
 import { CountUp } from '../../components/motion';
-import { Bars, Donut } from '../../components/charts';
+import { Bars, Donut, LegendRow } from '../../components/charts';
 import { FestiveBanner } from '../../components/festive';
 import { sceneFor } from '../../lib/festive-art';
 import { monthByCategory, weekSpend } from '../../lib/home-charts';
@@ -39,6 +39,7 @@ export default function Home() {
   const [budgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
   void version;
   const [index, setIndex] = useState(0);
+  const [catPick, setCatPick] = useState(-1);
   const [view, setView] = usePersisted<'networth' | 'balance'>(settings, 'homeView', 'networth');
   const now = new Date();
   const pending = trackingOn ? candidates : [];
@@ -216,11 +217,13 @@ export default function Home() {
       {chartCode && cats.length ? (
         <>
           <SectionHeader title="By category" onSeeAll={() => router.replace('/flow')} testID="home.cats.all" />
-          <Card style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <Card style={{ padding: 10, paddingRight: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Donut
               testID="home.cats"
-              size={140}
-              stroke={20}
+              size={128}
+              stroke={18}
+              selected={catPick}
+              onSelect={setCatPick}
               format={(n) => formatMoney(money(n, chartCode))}
               parts={cats.map((c) => ({ minor: c.minor, tone: c.rest ? 'gray' : categoryLook(c.categoryId, 'expense').tone, label: c.rest ? 'Everything else' : (categoryName(categories, c.categoryId) ?? 'Uncategorized') }))}
               center={
@@ -238,24 +241,24 @@ export default function Home() {
               }
             />
             <View style={{ flex: 1, gap: 6 }}>
-              {cats.map((c) => (
-                <View key={c.categoryId ?? 'rest'} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tone(p, c.rest ? 'gray' : categoryLook(c.categoryId, 'expense').tone).fg }} />
-                  <Text numberOfLines={1} style={{ flex: 1, fontSize: 13, color: p.text }}>
-                    {c.rest ? 'Everything else' : (categoryName(categories, c.categoryId) ?? 'Uncategorized')}
-                  </Text>
-                  <Text style={{ fontSize: 13, color: p.sub }}>
-                    {Math.round(
-                      (c.minor /
-                        Math.max(
-                          1,
-                          cats.reduce((a, x) => a + x.minor, 0),
-                        )) *
-                        100,
-                    )}
-                    %
-                  </Text>
-                </View>
+              {cats.map((c, i) => (
+                <LegendRow
+                  key={c.categoryId ?? 'rest'}
+                  compact
+                  color={tone(p, c.rest ? 'gray' : categoryLook(c.categoryId, 'expense').tone).fg}
+                  label={c.rest ? 'Everything else' : (categoryName(categories, c.categoryId) ?? 'Uncategorized')}
+                  share={`${Math.round(
+                    (c.minor /
+                      Math.max(
+                        1,
+                        cats.reduce((a, x) => a + x.minor, 0),
+                      )) *
+                      100,
+                  )}%`}
+                  picked={catPick}
+                  on={i}
+                  onPick={setCatPick}
+                />
               ))}
             </View>
           </Card>

@@ -4,6 +4,9 @@ import type { Arc, Box, LineLayout } from '../lib/chart-geom';
 /** What a renderer gets: shapes already laid out, colours, and which part is picked (-1 for none).
  *  The Basic design draws these with SVG, the Modern design with Skia. */
 
+/** Room every chart canvas gets past its box on each side, so a picked part's pop and glow never hit the canvas edge. */
+export const BLEED = 18;
+
 export interface DonutDraw {
   size: number;
   stroke: number;

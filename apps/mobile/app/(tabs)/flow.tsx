@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/text';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
-import { Bars, Donut } from '../../components/charts';
+import { Bars, Donut, LegendRow } from '../../components/charts';
 import { Card, Empty, GroupLabel, Icon, NavLink, Row, Screen, Segmented } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
 import { anchorLabel, daysIn, flowByCategory, flowSeries, flows, shiftAnchor, totalOf, type FlowKind, type FlowRange } from '../../lib/cashflow';
@@ -20,6 +20,9 @@ export default function Flow() {
   const now = nowLocal();
   const currencies = [...new Set(accounts.map((a) => a.currency))];
   const [kind, setKind] = useState<FlowKind>('expense');
+  const [pick, setPick] = useState(-1);
+  // A new currency or view has other slices, so let go of the old pick.
+  useEffect(() => setPick(-1), [kind]);
   const [cur, setCur] = useState<CurrencyCode | null>(null);
   const [range, setRange] = useState<FlowRange>('month');
   const [month, setMonth] = useState(now.slice(0, 7));
@@ -138,6 +141,8 @@ export default function Flow() {
                 parts={cats.map((x) => ({ minor: x.minor, tone: categoryLook(x.categoryId, kind).tone, label: categoryName(categories, x.categoryId) ?? 'Uncategorized' }))}
                 size={180}
                 stroke={24}
+                selected={pick}
+                onSelect={setPick}
                 center={
                   <View style={{ alignItems: 'center' }}>
                     <Text style={{ fontSize: 13, color: p.sub }}>{kind === 'expense' ? 'Spent' : 'Earned'}</Text>
@@ -146,13 +151,18 @@ export default function Flow() {
                 }
               />
             </View>
-            {cats.map((x) => (
-              <Pressable key={x.categoryId} onPress={() => setCategoryId(x.categoryId)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tone(p, categoryLook(x.categoryId, kind).tone).fg }} />
-                <Text style={{ flex: 1, fontSize: 15, color: p.text }}>{name(x.categoryId)}</Text>
-                <Text style={{ fontSize: 13, color: p.sub, minWidth: 40, textAlign: 'right' }}>{total ? `${Math.round((x.minor / total) * 100)}%` : ''}</Text>
-                <Text style={{ fontSize: 15, fontWeight: '600', color: p.text, minWidth: 96, textAlign: 'right' }}>{fmt(x.minor)}</Text>
-              </Pressable>
+            {cats.map((x, i) => (
+              <LegendRow
+                key={x.categoryId}
+                color={tone(p, categoryLook(x.categoryId, kind).tone).fg}
+                label={name(x.categoryId)}
+                share={total ? `${Math.round((x.minor / total) * 100)}%` : ''}
+                value={fmt(x.minor)}
+                picked={pick}
+                on={i}
+                onPick={setPick}
+                onOpen={() => setCategoryId(x.categoryId)}
+              />
             ))}
           </Card>
         </>

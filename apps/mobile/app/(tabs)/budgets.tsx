@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../../components/text';
 import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Bar, Card, CircleButton, Empty, IconTile, PrimaryButton, Row, Screen, Segmented } from '../../components/ui';
-import { Donut } from '../../components/charts';
+import { Donut, LegendRow } from '../../components/charts';
 import { useAppState } from '../../lib/app-state';
 import { BUDGETS_KEY, usePersisted, type Budget } from '../../lib/persisted';
 import { budgetRows, budgetTotal, daysLeftInMonth } from '../../lib/plans';
@@ -29,6 +29,9 @@ export default function Budgets() {
   const bare = (minor: number) => fmt(minor).replace(cur, '').trim();
   const addNew = () => router.push('/budget');
   const [view, setView] = useState<'list' | 'chart'>('list');
+  const [pick, setPick] = useState(-1);
+  // A new currency or view has other slices, so let go of the old pick.
+  useEffect(() => setPick(-1), [cur]);
   const spentRows = rows.filter((r) => r.spent > 0);
   const nameOf = (id: string) => categories.find((c) => c.id === id)?.name ?? id;
 
@@ -106,6 +109,8 @@ export default function Budgets() {
                   }))}
                   size={188}
                   stroke={24}
+                  selected={pick}
+                  onSelect={setPick}
                   center={
                     <View style={{ alignItems: 'center' }}>
                       <Text style={{ fontSize: 13, color: p.sub }}>Spent</Text>
@@ -119,46 +124,18 @@ export default function Budgets() {
                 .slice()
                 .sort((a, b) => b.spent - a.spent)
                 .map((r) => (
-                  <View
+                  <LegendRow
                     key={r.categoryId}
                     testID={`budgets.slice.${nameOf(r.categoryId)}`}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 10,
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 10,
-                        height: 10,
-                        borderRadius: 5,
-                        backgroundColor: tone(p, categoryLook(r.categoryId).tone).fg,
-                      }}
-                    />
-                    <Text style={{ flex: 1, fontSize: 15, color: p.text }}>{nameOf(r.categoryId)}</Text>
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        color: p.sub,
-                        minWidth: 40,
-                        textAlign: 'right',
-                      }}
-                    >
-                      {total.spent ? `${Math.round((r.spent / total.spent) * 100)}%` : ''}
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 15,
-                        fontWeight: '600',
-                        color: r.status === 'over' ? p.neg : p.text,
-                        minWidth: 96,
-                        textAlign: 'right',
-                      }}
-                    >
-                      {fmt(r.spent)}
-                    </Text>
-                  </View>
+                    color={tone(p, categoryLook(r.categoryId).tone).fg}
+                    label={nameOf(r.categoryId)}
+                    share={total.spent ? `${Math.round((r.spent / total.spent) * 100)}%` : ''}
+                    value={fmt(r.spent)}
+                    valueColor={r.status === 'over' ? p.neg : p.text}
+                    picked={pick}
+                    on={spentRows.indexOf(r)}
+                    onPick={setPick}
+                  />
                 ))}
             </Card>
           ) : (

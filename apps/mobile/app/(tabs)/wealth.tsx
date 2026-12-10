@@ -4,7 +4,7 @@ import { Text } from '../../components/text';
 import { useRouter } from 'expo-router';
 import { balanceOf, formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, CircleButton, GroupLabel, Row, Screen, Segmented } from '../../components/ui';
-import { Donut, TrendLine } from '../../components/charts';
+import { Donut, LegendRow, TrendLine } from '../../components/charts';
 import { useAppState } from '../../lib/app-state';
 import { HISTORY_KEY, recordHistory, series, type History } from '../../lib/assets';
 import { balanceAsOf } from '../../lib/clock';
@@ -58,6 +58,9 @@ export default function NetWorth() {
   const [live] = usePersisted<MetalRates | null>(settings, METAL_RATES_KEY, null);
   const combined = combine(Object.fromEntries(currencies.map((x) => [x, byCurrency[x]?.total ?? 0])), fx, live);
   const [cur, setCur] = useState<CurrencyCode | null>(null);
+  const [pick, setPick] = useState(-1);
+  // A new currency or view has other slices, so let go of the old pick.
+  useEffect(() => setPick(-1), [cur]);
   const c = cur && currencies.includes(cur) ? cur : (currencies[0] ?? 'INR');
   const b = byCurrency[c];
   const fmt = (m: number) => formatMoney(money(m, c));
@@ -154,43 +157,22 @@ export default function NetWorth() {
           <GroupLabel>Breakup</GroupLabel>
           <Card style={{ padding: 16, gap: 14 }}>
             <View style={{ alignItems: 'center' }}>
-              <Donut testID="wealth.donut" parts={positive} format={fmt} size={168} stroke={22} />
+              <Donut testID="wealth.donut" parts={positive} format={fmt} size={168} stroke={22} selected={pick} onSelect={setPick} />
             </View>
             {b.assets.map((x) => (
-              <View key={x.key} testID={`wealth.part.${x.key}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 5,
-                    backgroundColor: tone(p, x.tone).fg,
-                  }}
-                />
-                <Text style={{ flex: 1, fontSize: 15, color: p.text }} onPress={() => router.push(HREF[x.key] as never)}>
-                  {x.label}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 13,
-                    color: p.sub,
-                    minWidth: 40,
-                    textAlign: 'right',
-                  }}
-                >
-                  {b.assetsMinor > 0 && x.minor > 0 ? `${Math.round((x.minor / b.assetsMinor) * 100)}%` : ''}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 15,
-                    fontWeight: '600',
-                    color: x.minor < 0 ? p.neg : p.text,
-                    minWidth: 96,
-                    textAlign: 'right',
-                  }}
-                >
-                  {fmt(x.minor)}
-                </Text>
-              </View>
+              <LegendRow
+                key={x.key}
+                testID={`wealth.part.${x.key}`}
+                color={tone(p, x.tone).fg}
+                label={x.label}
+                share={b.assetsMinor > 0 && x.minor > 0 ? `${Math.round((x.minor / b.assetsMinor) * 100)}%` : ''}
+                value={fmt(x.minor)}
+                valueColor={x.minor < 0 ? p.neg : p.text}
+                picked={pick}
+                on={positive.indexOf(x)}
+                onPick={setPick}
+                onOpen={() => router.push(HREF[x.key] as never)}
+              />
             ))}
           </Card>
         </>

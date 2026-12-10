@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { PanResponder, View } from 'react-native';
+import { PanResponder, Pressable, View } from 'react-native';
+import { Icon } from './ui';
 import { Text } from './text';
 import Svg, { Circle, Defs, G, LinearGradient, Line, Path, Stop } from 'react-native-svg';
 import { arcPath, barPath, barsLayout, donutArcs, hitDonut, hitPoint, hitSlot, lineLayout, pairLayout, sharePct, tipLeft } from '../lib/chart-geom';
 import { swipeGuard } from '../lib/swipe';
 import { tone, useTheme, type Tone } from '../lib/theme';
-import { withAlpha, type BarsDraw, type ChartRenderers, type DonutDraw, type LineDraw, type PairDraw } from './chart-draw';
+import { BLEED, withAlpha, type BarsDraw, type ChartRenderers, type DonutDraw, type LineDraw, type PairDraw } from './chart-draw';
 import { SKIA_CHARTS } from './charts-skia';
 
 /** Charts you can touch. Tap a part (or slide across bars and lines) to pick it: the rest fades back and a tip
@@ -20,40 +21,46 @@ function SvgDonut({ size, stroke, arcs, colors, track, selected }: DonutDraw) {
   const c = size / 2;
   const r = (size - stroke) / 2;
   return (
-    <Svg width={size} height={size}>
-      <Circle cx={c} cy={c} r={r} fill="none" stroke={track} strokeWidth={stroke} />
-      {arcs.map((a, i) => {
-        const d = arcPath(c, c, r, a, arcs.length > 1 ? 2 : 0);
-        return d ? <Path key={i} d={d} fill="none" stroke={colors[i] ?? '#888888'} strokeWidth={selected === i ? stroke + 6 : stroke} opacity={dim(selected, i)} /> : null;
-      })}
+    <Svg width={size + BLEED * 2} height={size + BLEED * 2} style={{ margin: -BLEED }}>
+      <G transform={`translate(${BLEED} ${BLEED})`}>
+        <Circle cx={c} cy={c} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+        {arcs.map((a, i) => {
+          const d = arcPath(c, c, r, a, arcs.length > 1 ? 2 : 0);
+          return d ? <Path key={i} d={d} fill="none" stroke={colors[i] ?? '#888888'} strokeWidth={selected === i ? stroke + 6 : stroke} opacity={dim(selected, i)} /> : null;
+        })}
+      </G>
     </Svg>
   );
 }
 
 function SvgBars({ width, height, bars, colors, sep, selected }: BarsDraw) {
   return (
-    <Svg width={width} height={height}>
-      <Line x1={0} y1={height - 0.5} x2={width} y2={height - 0.5} stroke={sep} strokeWidth={1} />
-      {bars.map((b, i) => {
-        const d = barPath(b);
-        return d ? <Path key={i} d={d} fill={colors[i] ?? colors[0] ?? '#888888'} opacity={dim(selected, i)} /> : null;
-      })}
+    <Svg width={width + BLEED * 2} height={height + BLEED * 2} style={{ margin: -BLEED }}>
+      <G transform={`translate(${BLEED} ${BLEED})`}>
+        <Line x1={0} y1={height - 0.5} x2={width} y2={height - 0.5} stroke={sep} strokeWidth={1} />
+        {bars.map((b, i) => {
+          const d = barPath(b);
+          return d ? <Path key={i} d={d} fill={colors[i] ?? colors[0] ?? '#888888'} opacity={dim(selected, i)} /> : null;
+        })}
+      </G>
     </Svg>
   );
 }
 
 function SvgPair({ width, height, a, b, colorA, colorB, sep, selected }: PairDraw) {
   return (
-    <Svg width={width} height={height}>
-      <Line x1={0} y1={height - 0.5} x2={width} y2={height - 0.5} stroke={sep} strokeWidth={1} />
-      {a.map((x, i) => {
-        const d = barPath(x);
-        return d ? <Path key={`a${i}`} d={d} fill={colorA} opacity={dim(selected, i)} /> : null;
-      })}
-      {b.map((x, i) => {
-        const d = barPath(x);
-        return d ? <Path key={`b${i}`} d={d} fill={colorB} opacity={dim(selected, i)} /> : null;
-      })}
+    <Svg width={width + BLEED * 2} height={height + BLEED * 2} style={{ margin: -BLEED }}>
+      <G transform={`translate(${BLEED} ${BLEED})`}>
+        <Line x1={0} y1={height - 0.5} x2={width} y2={height - 0.5} stroke={sep} strokeWidth={1} />
+        {a.map((x, i) => {
+          const d = barPath(x);
+          return d ? <Path key={`a${i}`} d={d} fill={colorA} opacity={dim(selected, i)} /> : null;
+        })}
+        {b.map((x, i) => {
+          const d = barPath(x);
+          return d ? <Path key={`b${i}`} d={d} fill={colorB} opacity={dim(selected, i)} /> : null;
+        })}
+      </G>
     </Svg>
   );
 }
@@ -62,22 +69,24 @@ function SvgLine({ width, height, layout, color, guide, card, selected }: LineDr
   const pt = selected >= 0 ? layout.points[selected] : undefined;
   if (!layout.line) return null;
   return (
-    <Svg width={width} height={height}>
-      <Defs>
-        <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={color} stopOpacity={0.22} />
-          <Stop offset="1" stopColor={color} stopOpacity={0} />
-        </LinearGradient>
-      </Defs>
-      <Path d={layout.area} fill="url(#area)" />
-      <Path d={layout.line} fill="none" stroke={color} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
-      {pt ? (
-        <G>
-          <Line x1={pt.x} y1={0} x2={pt.x} y2={height} stroke={guide} strokeWidth={1} />
-          <Circle cx={pt.x} cy={pt.y} r={6} fill={card} />
-          <Circle cx={pt.x} cy={pt.y} r={4} fill={color} />
-        </G>
-      ) : null}
+    <Svg width={width + BLEED * 2} height={height + BLEED * 2} style={{ margin: -BLEED }}>
+      <G transform={`translate(${BLEED} ${BLEED})`}>
+        <Defs>
+          <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={color} stopOpacity={0.22} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Path d={layout.area} fill="url(#area)" />
+        <Path d={layout.line} fill="none" stroke={color} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+        {pt ? (
+          <G>
+            <Line x1={pt.x} y1={0} x2={pt.x} y2={height} stroke={guide} strokeWidth={1} />
+            <Circle cx={pt.x} cy={pt.y} r={6} fill={card} />
+            <Circle cx={pt.x} cy={pt.y} r={4} fill={color} />
+          </G>
+        ) : null}
+      </G>
     </Svg>
   );
 }
@@ -95,14 +104,17 @@ function useRenderers(): ChartRenderers {
  * Picks a part under the finger. A tap on the part already picked lets it go; a slide moves the pick along.
  * Vertical drags still scroll the page, and the tab swipe stays out of the way while a chart is touched.
  */
-function usePick(pick: (x: number, y: number) => number) {
-  const [selected, setSelected] = useState(-1);
-  const state = useRef({ selected: -1, before: -1, moved: false, pick });
+function usePick(pick: (x: number, y: number) => number, value?: number, onChange?: (i: number) => void) {
+  const [own, setOwn] = useState(-1);
+  const selected = value ?? own;
+  const state = useRef({ selected: -1, before: -1, moved: false, pick, onChange });
   state.current.pick = pick;
+  state.current.onChange = onChange;
   state.current.selected = selected;
   const set = (i: number) => {
     state.current.selected = i;
-    setSelected(i);
+    setOwn(i);
+    state.current.onChange?.(i);
   };
   const handlers = useMemo(
     () =>
@@ -232,6 +244,9 @@ export interface DonutPart {
 }
 
 /** Ring chart: one arc per part. A picked part shows its name, value and share in the hole (under the ring when it is small). */
+/** Space round a donut for its picked slice to grow into. */
+const DONUT_PAD = 12;
+
 export function Donut({
   parts,
   size = 168,
@@ -239,6 +254,8 @@ export function Donut({
   center,
   format = plain,
   testID,
+  selected: picked,
+  onSelect,
 }: {
   parts: DonutPart[];
   size?: number;
@@ -247,13 +264,16 @@ export function Donut({
   center?: ReactNode;
   format?: (minor: number) => string;
   testID?: string;
+  /** Pass these to pick a part from outside, such as from a legend row. */
+  selected?: number | undefined;
+  onSelect?: ((i: number) => void) | undefined;
 }): ReactElement {
   const { p } = useTheme();
   const R = useRenderers();
   const values = parts.map((x) => x.minor);
   const arcs = useMemo(() => donutArcs(values), [values.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = values.reduce((s, v) => s + Math.max(0, v), 0);
-  const { selected, handlers } = usePick((x, y) => hitDonut(x, y, size, stroke, arcs));
+  const { selected, handlers } = usePick((x, y) => hitDonut(x, y, size, stroke, arcs), picked, onSelect);
   const part = selected >= 0 ? parts[selected] : undefined;
   const color = part ? tone(p, part.tone).fg : undefined;
   const big = size >= 140;
@@ -271,7 +291,8 @@ export function Donut({
     </>
   ) : null;
   return (
-    <View testID={testID} style={{ alignItems: 'center' }}>
+    // The padding keeps a picked slice's pop and glow inside the chart's own space.
+    <View testID={testID} style={{ alignItems: 'center', padding: DONUT_PAD }}>
       <View style={{ width: size, height: size }} {...handlers}>
         <View pointerEvents="none">
           <R.Donut size={size} stroke={stroke} arcs={arcs} colors={parts.map((x) => tone(p, x.tone).fg)} track={p.track} selected={selected} dataKey={values.join(',')} />
@@ -408,5 +429,68 @@ export function PairBars({
       </View>
       <AxisLabels labels={groups.map((x) => x.label)} slot={layout.slot} every={1} selected={i} width={width} />
     </View>
+  );
+}
+
+/**
+ * One row of a donut's legend. A tap picks its slice in the donut, a second tap lets go
+ * (or runs `onOpen`, when the row leads somewhere). The picked row gets a soft fill and the others fade back, like the slices.
+ */
+export function LegendRow({
+  color,
+  label,
+  share,
+  value,
+  valueColor,
+  picked,
+  on,
+  onPick,
+  onOpen,
+  compact,
+  testID,
+}: {
+  color: string;
+  label: string;
+  share?: string;
+  value?: string;
+  valueColor?: string;
+  /** Which slice is picked right now, -1 for none. */
+  picked: number;
+  /** This row's slice. */
+  on: number;
+  onPick: (i: number) => void;
+  onOpen?: () => void;
+  compact?: boolean;
+  testID?: string;
+}) {
+  const { p } = useTheme();
+  const me = on >= 0 && picked === on;
+  const faded = picked >= 0 && !me;
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected: me }}
+      onPress={() => (me ? (onOpen ? onOpen() : onPick(-1)) : on >= 0 ? onPick(on) : onOpen?.())}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: compact ? 8 : 10,
+        marginHorizontal: compact ? -6 : -10,
+        paddingHorizontal: compact ? 6 : 10,
+        paddingVertical: compact ? 3 : 6,
+        borderRadius: 10,
+        backgroundColor: me ? p.fill : 'transparent',
+        opacity: faded ? 0.45 : 1,
+      }}
+    >
+      <View style={{ width: me ? 12 : 10, height: me ? 12 : 10, borderRadius: 6, backgroundColor: color }} />
+      <Text numberOfLines={1} style={{ flex: 1, fontSize: compact ? 13 : 15, fontWeight: me ? '700' : '400', color: p.text }}>
+        {label}
+      </Text>
+      {share !== undefined ? <Text style={{ fontSize: 13, color: p.sub, minWidth: compact ? 0 : 40, textAlign: 'right' }}>{share}</Text> : null}
+      {value !== undefined ? <Text style={{ fontSize: 15, fontWeight: '600', color: valueColor ?? p.text, minWidth: 96, textAlign: 'right' }}>{value}</Text> : null}
+      {me && onOpen ? <Icon name="chevron" size={14} color={p.sub} /> : null}
+    </Pressable>
   );
 }
