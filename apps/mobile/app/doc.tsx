@@ -5,12 +5,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Card, GroupLabel, NavLink, PrimaryButton, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { nowLocal } from '../lib/clock';
-import { openDocFile, pickDocFile, pickDocPhotos, removeDocFile } from '../lib/doc-files';
-import { DOCS_KEY, DOC_CATEGORIES, expiryOf, isPdf, type DocCategory, type DocFile, type DocItem } from '../lib/docs';
+import { openDocFile, pickDocFile, pickDocPhotos, removeDocFile, shareDocFile } from '../lib/doc-files';
+import { DOCS_KEY, DOC_CATEGORIES, expiryOf, type DocCategory, type DocFile, type DocItem } from '../lib/docs';
 import { uuid } from '../lib/ids';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
+
+const isImageFile = (f: DocFile): boolean => /\.(jpe?g|png|webp|heic|gif)$/i.test(f.name) || /\.(jpe?g|png|webp|heic|gif)$/i.test(f.uri);
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -120,12 +122,13 @@ export default function DocScreen() {
       <GroupLabel>Files</GroupLabel>
       {files.map((f) => (
         <Card key={f.uri} style={{ padding: 12, gap: 8 }}>
-          {!isPdf(f) ? <Image source={{ uri: f.uri }} style={{ width: '100%', height: 200, borderRadius: 10 }} resizeMode="contain" /> : null}
+          {isImageFile(f) ? <Image source={{ uri: f.uri }} style={{ width: '100%', height: 200, borderRadius: 10 }} resizeMode="contain" /> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text numberOfLines={1} style={{ flex: 1, fontSize: 15, color: p.text }}>
               {f.name}
             </Text>
-            <NavLink label={isPdf(f) ? 'Open' : 'Share'} onPress={() => void openDocFile(f)} />
+            <NavLink label="Open" onPress={() => void openDocFile(f)} />
+            <NavLink label="Share" onPress={() => void shareDocFile(f)} />
             <NavLink label="Remove" onPress={() => dropFile(f)} />
           </View>
         </Card>

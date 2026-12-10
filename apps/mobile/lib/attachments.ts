@@ -1,24 +1,12 @@
 import { withoutLock } from './lock-hold';
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Directory, File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
-import { uuid } from './ids';
+import { File } from 'expo-file-system';
+import { keepFile, openStored, shareStored } from './stored-file';
 import type { Attachment } from './assets';
 
 /** Photos and documents live in the app's own folder, so they stay even if the original is deleted. */
-function folder(): Directory {
-  const d = new Directory(Paths.document, 'attachments');
-  if (!d.exists) d.create({ intermediates: true, idempotent: true });
-  return d;
-}
-
-function keep(uri: string, name: string): Attachment {
-  const ext = /\.[a-z0-9]{2,5}$/i.exec(name)?.[0] ?? '';
-  const dest = new File(folder(), `${uuid()}${ext}`);
-  new File(uri).copySync(dest);
-  return { uri: dest.uri, name };
-}
+const keep = (uri: string, name: string, mime?: string | null): Attachment => keepFile('attachments', uri, name, mime);
 
 export async function pickPhotos(): Promise<Attachment[]> {
   return withoutLock(async () => {
@@ -36,17 +24,15 @@ export async function pickDocument(): Promise<Attachment | null> {
     const f = Array.isArray(picked) ? picked[0] : picked;
     if (!f || (f as { canceled?: boolean }).canceled) return null;
     const file = (f as { result?: File }).result ?? (f as File);
-    return keep(file.uri, file.name ?? 'document');
+    return keep(file.uri, file.name || 'document', file.type);
   });
 }
 
-/** Opens a photo or document in another app (PDF viewer, gallery) through the share sheet. */
-export async function openAttachment(a: Attachment): Promise<void> {
-  return withoutLock(async () => {
-    if (Platform.OS === 'web') return;
-    await Sharing.shareAsync(a.uri, { dialogTitle: a.name });
-  });
-}
+/** Opens a photo or document in a viewer app. */
+export const openAttachment = (a: Attachment): Promise<void> => openStored(a);
+
+/** Sends a photo or document through the share sheet under its real name and type. */
+export const shareAttachment = (a: Attachment): Promise<void> => shareStored(a);
 
 export function removeAttachment(a: Attachment): void {
   try {
