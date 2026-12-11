@@ -485,6 +485,7 @@ export const ICONS = {
   subs: 'M17 2l3 3-3 3M3 11V9a4 4 0 0 1 4-4h13M7 22l-3-3 3-3M21 13v2a4 4 0 0 1-4 4H4',
   income: 'M12 3v12M7 10l5 5 5-5M4 21h16',
   transfer: 'M7 7h13l-4-4M17 17H4l4 4',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
   refund: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   other: 'M6 12h.01M12 12h.01M18 12h.01',
   budget: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',

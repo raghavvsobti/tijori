@@ -9,6 +9,9 @@ import { NetWorthSnapshot } from './wealth';
 import { BillMatcher } from '../../lib/bill-matcher';
 import { useAppState } from '../../lib/app-state';
 import { readJson, usePersisted, writeJson } from '../../lib/persisted';
+import { MarketDrawer } from '../../components/market-drawer';
+import { WidgetSync } from '../../components/widget-sync';
+import { onMarketsRequest } from '../../lib/market-open';
 import { DOCK_PAGES, countVisit, dockPages, togglePin, type TabUse } from '../../lib/dock';
 import { useTheme, type IconName } from '../../lib/theme';
 import { tapHaptic } from '../../lib/haptic';
@@ -65,6 +68,13 @@ export default function TabsLayout() {
 
   // Swipe left or right anywhere on a tab to move to the next or previous one. Horizontal
   // scrollers inside a tab (Home's currency cards) claim their own drags first, so they keep working.
+  const [drawer, setDrawer] = useState<'left' | 'right' | null>(null);
+  const [drawerSide, setDrawerSide] = useState<'left' | 'right'>('left');
+  useEffect(() => {
+    if (drawer) setDrawerSide(drawer);
+  }, [drawer]);
+  // the rates widget opens the drawer
+  useEffect(() => onMarketsRequest(() => setDrawer('left')), []);
   const index = TABS.findIndex((t) => t.key === active);
   const indexRef = useRef(index);
   indexRef.current = index;
@@ -87,7 +97,14 @@ export default function TabsLayout() {
       },
       onPanResponderRelease: (_, g) => {
         const w = widthRef.current;
-        const next = swipeTarget(indexRef.current, TABS.length, g.dx, g.vx);
+        const i = indexRef.current;
+        // Pushed into the wall at either end: the markets drawer comes out of that wall.
+        if (((g.dx > 0 && i === 0) || (g.dx < 0 && i === TABS.length - 1)) && (Math.abs(g.dx) > 60 || Math.abs(g.vx) > 0.5)) {
+          slide(0, 220);
+          tapHaptic();
+          return setDrawer(g.dx > 0 ? 'left' : 'right');
+        }
+        const next = swipeTarget(i, TABS.length, g.dx, g.vx);
         if (next === indexRef.current) return slide(0, 220);
         const out = g.dx < 0 ? -w : w;
         // Finish sliding this tab off, then bring the next one in from the opposite edge.
@@ -108,6 +125,8 @@ export default function TabsLayout() {
         <NetWorthSnapshot />
         <BillMatcher />
       </Animated.View>
+      <WidgetSync />
+      <MarketDrawer open={drawer !== null} side={drawer ?? drawerSide} onClose={() => setDrawer(null)} />
       <View
         testID="tab"
         accessibilityRole="tablist"

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/w_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/tijori_widget_bg"
+  android:orientation="vertical"
+  android:padding="16dp">
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="RATES" android:textColor="#E9C46A" android:textSize="11sp" android:letterSpacing="0.12" android:textStyle="bold" />
+  <TextView android:id="@+id/w_value" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="1 AED = Rs …" android:textColor="#FFFFFF" android:textSize="22sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Gold 24K, 10 g, Dubai" android:textColor="#CCFFFFFF" android:textSize="13sp" android:maxLines="1" />
+    <TextView android:id="@+id/w_gold_dxb" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="…" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
+  </LinearLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Gold 24K, 10 g, Chandigarh" android:textColor="#CCFFFFFF" android:textSize="13sp" android:maxLines="1" />
+    <TextView android:id="@+id/w_gold_chd" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="…" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
+  </LinearLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Silver, 10 g, Chandigarh" android:textColor="#CCFFFFFF" android:textSize="13sp" android:maxLines="1" />
+    <TextView android:id="@+id/w_silver_chd" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="…" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
+  </LinearLayout>
+  <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+  <TextView android:id="@+id/w_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Live" android:textColor="#80FFFFFF" android:textSize="11sp" />
+</LinearLayout>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="tijori_widget_today_description">What you spent today, and what is safe to spend</string>
+  <string name="tijori_widget_cards_description">Available limit and dues across your credit cards</string>
+  <string name="tijori_widget_rates_description">AED to INR, and gold and silver in Dubai and Chandigarh</string>
+</resources>

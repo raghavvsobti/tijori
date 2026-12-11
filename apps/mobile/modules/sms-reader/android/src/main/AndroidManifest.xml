@@ -2,6 +2,7 @@
   <uses-permission android:name="android.permission.READ_SMS" />
   <uses-permission android:name="android.permission.RECEIVE_SMS" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.INTERNET" />
   <application>
     <!-- Reads UPI app payment notifications once the user turns on Notification access. -->
     <service
@@ -24,5 +25,24 @@
     </receiver>
     <!-- Fires deposit maturity and SIP reminders scheduled by the app. -->
     <receiver android:name="expo.modules.smsreader.ReminderReceiver" android:exported="false" />
+    <!-- Home-screen widgets: spent today, credit cards, and live rates. -->
+    <receiver android:name="expo.modules.smsreader.TodayWidget" android:exported="false" android:label="Tijori: Spent today">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/tijori_widget_today" />
+    </receiver>
+    <receiver android:name="expo.modules.smsreader.CardsWidget" android:exported="false" android:label="Tijori: Cards">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/tijori_widget_cards" />
+    </receiver>
+    <receiver android:name="expo.modules.smsreader.RatesWidget" android:exported="false" android:label="Tijori: Rates">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/tijori_widget_rates" />
+    </receiver>
   </application>
 </manifest>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/w_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/tijori_widget_bg"
+  android:orientation="vertical"
+  android:padding="16dp">
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SPENT TODAY" android:textColor="#E9C46A" android:textSize="11sp" android:letterSpacing="0.12" android:textStyle="bold" />
+  <TextView android:id="@+id/w_value" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Open Tijori" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+  <TextView android:id="@+id/w_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="#CCFFFFFF" android:textSize="13sp" android:maxLines="1" />
+  <TextView android:id="@+id/w_safe" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="#9FE3C8" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+  <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+  <TextView android:id="@+id/w_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Tijori" android:textColor="#80FFFFFF" android:textSize="11sp" />
+</LinearLayout>

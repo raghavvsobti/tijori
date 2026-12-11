@@ -72,6 +72,8 @@ class SmsReaderModule : Module() {
     Function("notify") { title: String, text: String, sound: String?, link: String? -> Notifier.show(reactContext(), title, text, link = link ?: "tijori://prompt", sound = sound) }
 
     Function("setCreditSound") { on: Boolean -> Notifier.setCreditSound(reactContext(), on) }
+    // Home-screen widgets: the app hands over ready-made words (lib/home-widgets.ts).
+    Function("setWidgets") { json: String -> HomeWidgets.save(reactContext(), json) }
     Function("setDebitSound") { on: Boolean -> Notifier.setDebitSound(reactContext(), on) }
 
     // Which senders are the user's banks and UPI apps, and whether tracking is on: what the
