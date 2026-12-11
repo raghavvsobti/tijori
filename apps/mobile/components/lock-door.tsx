@@ -1,6 +1,8 @@
 import { Animated, Easing, View } from 'react-native';
 import { Text } from './text';
 import { HAS_LOCK_FX, LeverImpact, VaultBurst } from './lock-fx';
+import { lockLook } from '../lib/lock-look';
+import { useTheme } from '../lib/theme';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 /** Where each part of the door opening happens, as shares of the whole effect (0 to 1). */
@@ -147,6 +149,7 @@ export function doorLayout(width: number, height: number) {
  * the dial turns one way then back, the wheel spins and the caller swings the door. `open` runs 0 to 1.
  */
 export function DoorHardware({ open, width, height, ink }: { open: Animated.Value; width: number; height: number; ink: string }) {
+  const { design } = useTheme();
   const { cx, dial, dialY, wheel, wheelY } = doorLayout(width, height);
   const show = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0, 1, 1] });
   const grow = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0.4, 1, 1], easing: Easing.out(Easing.back(1.4)) });
@@ -244,7 +247,7 @@ export function DoorHardware({ open, width, height, ink }: { open: Animated.Valu
       <Animated.View style={{ ...at(cx, wheelY, wheel), transform: [{ rotate: spin }] }}>
         <Wheel size={wheel} />
       </Animated.View>
-      {HAS_LOCK_FX ? <LeverImpact width={width} height={height} cx={cx} cy={wheelY} r={wheel / 2} ms={520} delay={OPEN_MS * OPEN.lever} /> : null}
+      {HAS_LOCK_FX ? <LeverImpact width={width} height={height} cx={cx} cy={wheelY} r={wheel / 2} ms={520} delay={OPEN_MS * OPEN.lever} color={lockLook(design).seam} /> : null}
     </Animated.View>
   );
 }
@@ -397,6 +400,7 @@ function Coin({ size }: { size: number }) {
 
 /** What shows behind the opening door: the safe's dark frame round the app, warm light with slow rays from the middle, sparkles flying out and gold coins tumbling down. All of it fades as the door clears. */
 export function SafeInside({ open, width, height }: { open: Animated.Value; width: number; height: number }) {
+  const { design } = useTheme();
   const light = open.interpolate({ inputRange: [0, OPEN.swing, OPEN.swing + 0.12, 1], outputRange: [0, 1, 0.85, 0] });
   const frame = open.interpolate({ inputRange: [0, OPEN.swing + 0.2, 1], outputRange: [1, 1, 0] });
   const rays = open.interpolate({ inputRange: [0, OPEN.swing, OPEN.swing + 0.14, 1], outputRange: [0, 0, 1, 0] });
@@ -406,7 +410,7 @@ export function SafeInside({ open, width, height }: { open: Animated.Value; widt
   return (
     <View pointerEvents="none" style={fill}>
       {HAS_LOCK_FX ? (
-        <VaultBurst width={width} height={height} ms={OPEN_MS * (1 - OPEN.swing)} delay={OPEN_MS * OPEN.swing} />
+        <VaultBurst width={width} height={height} ms={OPEN_MS * (1 - OPEN.swing)} delay={OPEN_MS * OPEN.swing} look={lockLook(design)} />
       ) : (
         <>
           <Animated.View style={{ ...fill, opacity: light }}>

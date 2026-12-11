@@ -4,7 +4,7 @@ import { useIsFocused } from 'expo-router';
 import { BlurMask, Canvas, Circle, Group, LinearGradient, Path, RadialGradient, Rect, Skia, rect, rrect, vec, type SkPath } from '@shopify/react-native-skia';
 import { Easing, ReduceMotion, cancelAnimation, useDerivedValue, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { circle, star } from '../lib/festive-art';
-import { FROST, LEGS, PINE, SLEIGH, SLEIGH_FOOT, TREE, TREE_LIGHTS, TREE_TOP, lightString, ridgeY, rnd, type Bulb, type Part, type Weather } from '../lib/weather';
+import { LEGS, PINE, SLEIGH, SLEIGH_FOOT, TREE, TREE_LIGHTS, TREE_TOP, frostFern, icicles, lightString, ridgeY, rnd, snowflake, type Bulb, type Part, type Weather } from '../lib/weather';
 
 /** The Christmas theme's weather, drawn with Skia on the phone. The web build and tests use weather.tsx, which draws nothing. */
 export const HAS_WEATHER = true;
@@ -50,10 +50,10 @@ function Pine({ x, y, scale, opacity = 1 }: { x: number; y: number; scale: numbe
   );
 }
 
-/** Flakes scattered over one page, as a single path. Drawn twice, one page apart, so the fall never shows a seam. */
-function flakes(seed: number, count: number, w: number, h: number, min: number, max: number): SkPath | null {
+/** Snow crystals scattered over one page, as a single stroked path. Drawn twice, one page apart, so the fall never shows a seam. */
+function flakes(seed: number, count: number, w: number, h: number, min: number, max: number, detail: 0 | 1 | 2): SkPath | null {
   let d = '';
-  for (let i = 0; i < count; i++) d += circle(rnd(i, seed) * w, rnd(i, seed + 0.37) * h, min + rnd(i, seed + 0.71) * (max - min));
+  for (let i = 0; i < count; i++) d += snowflake(rnd(i, seed) * w, rnd(i, seed + 0.37) * h, min + rnd(i, seed + 0.71) * (max - min), rnd(i, seed + 1.13) * Math.PI, detail);
   return svg(d);
 }
 
@@ -65,7 +65,7 @@ function SnowLayer({
   sway,
   drift,
   color,
-  blur,
+  stroke,
 }: {
   clock: SharedValue<number>;
   path: SkPath | null;
@@ -74,7 +74,7 @@ function SnowLayer({
   sway: number;
   drift: number;
   color: string;
-  blur?: number;
+  stroke: number;
 }) {
   const a = useDerivedValue(() => [{ translateX: Math.sin(clock.value * TAU * drift) * sway }, { translateY: ((clock.value * beats) % 1) * height }]);
   const b = useDerivedValue(() => [{ translateX: Math.sin(clock.value * TAU * drift) * sway }, { translateY: ((clock.value * beats) % 1) * height - height }]);
@@ -82,16 +82,58 @@ function SnowLayer({
   return (
     <>
       <Group transform={a}>
-        <Path path={path} color={color}>
-          {blur ? <BlurMask blur={blur} style="normal" /> : null}
-        </Path>
+        <Path path={path} style="stroke" strokeWidth={stroke} strokeCap="round" color={color} />
       </Group>
       <Group transform={b}>
-        <Path path={path} color={color}>
-          {blur ? <BlurMask blur={blur} style="normal" /> : null}
-        </Path>
+        <Path path={path} style="stroke" strokeWidth={stroke} strokeCap="round" color={color} />
       </Group>
     </>
+  );
+}
+
+const NEAR = Array.from({ length: 9 }, (_, i) => ({
+  x: rnd(i, 4.7),
+  start: rnd(i, 5.3),
+  r: 6.5 + rnd(i, 6.1) * 5.5,
+  falls: 6 + Math.round(rnd(i, 7.9) * 4),
+  turns: (i % 2 ? -1 : 1) * (2 + Math.round(rnd(i, 8.3) * 3)),
+  sway: 10 + rnd(i, 9.7) * 16,
+  swings: 5 + Math.round(rnd(i, 3.9) * 5),
+}));
+
+/** One big crystal close to the eye: it falls, sways and slowly turns on its own. */
+function BigFlake({ clock, i, width, height }: { clock: SharedValue<number>; i: number; width: number; height: number }) {
+  const f = NEAR[i]!;
+  const path = useMemo(() => svg(snowflake(0, 0, f.r, 0, 2)), [f.r]);
+  const move = useDerivedValue(() => {
+    const u = (clock.value * f.falls + f.start) % 1;
+    return [{ translateX: f.x * width + Math.sin(clock.value * TAU * f.swings) * f.sway }, { translateY: u * (height + 60) - 30 }, { rotate: clock.value * TAU * f.turns }];
+  });
+  if (!path) return null;
+  return (
+    <Group transform={move}>
+      <Path path={path} style="stroke" strokeWidth={2.6} strokeCap="round" color="rgba(190,230,255,0.22)">
+        <BlurMask blur={2.2} style="normal" />
+      </Path>
+      <Path path={path} style="stroke" strokeWidth={1.15} strokeCap="round" color="rgba(255,255,255,0.82)" />
+    </Group>
+  );
+}
+
+/** Frost that has crept in from a corner: a wide soft bloom of ice with sharp white ferns over it. */
+function FrostCorner({ x, y, from, to, reach, seed, strength }: { x: number; y: number; from: number; to: number; reach: number; seed: number; strength: number }) {
+  const fern = useMemo(() => svg(frostFern(reach, from, to, seed)), [reach, from, to, seed]);
+  if (!fern) return null;
+  return (
+    <Group transform={[{ translateX: x }, { translateY: y }]} opacity={strength}>
+      <Circle cx={0} cy={0} r={reach * 0.9}>
+        <RadialGradient c={vec(0, 0)} r={reach * 0.9} colors={['rgba(206,238,255,0.5)', 'rgba(206,238,255,0.12)', 'rgba(206,238,255,0)']} positions={[0, 0.55, 1]} />
+      </Circle>
+      <Path path={fern} style="stroke" strokeWidth={2.4} strokeCap="round" color="rgba(170,222,250,0.3)">
+        <BlurMask blur={2} style="normal" />
+      </Path>
+      <Path path={fern} style="stroke" strokeWidth={0.9} strokeCap="round" color="rgba(244,252,255,0.9)" />
+    </Group>
   );
 }
 
@@ -238,8 +280,8 @@ export function WeatherBackdrop({ width, height, top, mode, band = true }: { wid
       back: hill(width, base - 14, 70, back),
       front: hill(width, base, 90, front),
       crest: crest(width, base, front),
-      far: flakes(1.3, 34, width, height, 0.7, 1.4),
-      mid: flakes(2.9, 22, width, height, 1.2, 2.3),
+      far: flakes(1.3, 30, width, height, 1.5, 2.6, 0),
+      mid: flakes(2.9, 18, width, height, 3.2, 5.4, 1),
       stars: svg(Array.from({ length: 16 }, (_, i) => circle(rnd(i, 5.1) * width, rnd(i, 6.3) * (top + 30), 0.5 + rnd(i, 7.7) * 0.8)).join('')),
       moon: svg('M30 4a18 18 0 1 0 10 26A15 15 0 0 1 30 4z'),
       rays: svg(
@@ -249,7 +291,6 @@ export function WeatherBackdrop({ width, height, top, mode, band = true }: { wid
             `M${(Math.cos((i * TAU) / 12 - 0.06) * 24).toFixed(1)} ${(Math.sin((i * TAU) / 12 - 0.06) * 24).toFixed(1)}L${(Math.cos((i * TAU) / 12) * (i % 2 ? 36 : 42)).toFixed(1)} ${(Math.sin((i * TAU) / 12) * (i % 2 ? 36 : 42)).toFixed(1)}L${(Math.cos((i * TAU) / 12 + 0.06) * 24).toFixed(1)} ${(Math.sin((i * TAU) / 12 + 0.06) * 24).toFixed(1)}Z`,
         ).join(''),
       ),
-      frost: svg(FROST),
       glints: svg([0.1, 0.27, 0.46, 0.63, 0.8, 0.93].map((u, i) => star(u * width, base + front(u * width) + 6 + (i % 2) * 8, 4 + (i % 3) * 1.5, 0.22)).join('')),
     };
   }, [width, height, top, base]);
@@ -286,11 +327,6 @@ export function WeatherBackdrop({ width, height, top, mode, band = true }: { wid
           <Rect x={0} y={0} width={width} height={top + 220}>
             <RadialGradient c={sun} r={width * 0.75} colors={['rgba(255,214,130,0.5)', 'rgba(255,200,120,0.14)', 'rgba(255,200,120,0)']} positions={[0, 0.45, 1]} />
           </Rect>
-          {art.frost ? (
-            <Group opacity={0.6}>
-              <Path path={art.frost} style="stroke" strokeWidth={1.4} strokeCap="round" color="#E4F4FF" />
-            </Group>
-          ) : null}
           {band ? (
             <>
               <Group origin={sun} transform={turn}>
@@ -337,23 +373,27 @@ export function WeatherBackdrop({ width, height, top, mode, band = true }: { wid
 
       {snowing ? (
         <>
-          <SnowLayer clock={clock} path={art.far} height={height} beats={4} sway={8} drift={5} color="rgba(255,255,255,0.5)" />
-          <SnowLayer clock={clock} path={art.mid} height={height} beats={6} sway={12} drift={8} color="rgba(255,255,255,0.8)" />
+          <SnowLayer clock={clock} path={art.far} height={height} beats={4} sway={8} drift={5} color="rgba(255,255,255,0.55)" stroke={0.8} />
+          <SnowLayer clock={clock} path={art.mid} height={height} beats={6} sway={12} drift={8} color="rgba(255,255,255,0.85)" stroke={0.95} />
         </>
       ) : null}
+      {/* ice on the glass: frost creeping in from the top corners, stronger in the sun where it catches the light */}
+      <FrostCorner x={0} y={0} from={0.08} to={Math.PI / 2 - 0.08} reach={Math.min(150, width * 0.4)} seed={4.3} strength={snowing ? 0.5 : 0.8} />
+      <FrostCorner x={width} y={0} from={Math.PI / 2 + 0.08} to={Math.PI - 0.08} reach={Math.min(120, width * 0.32)} seed={7.9} strength={snowing ? 0.4 : 0.7} />
     </Canvas>
   );
 }
 
-/** The few big, soft flakes closest to the eye. They fall over the cards, so keep them sparse and faint. */
+/** The few big crystals closest to the eye. They fall over the cards, turning as they go, so keep them sparse. */
 export function WeatherFront({ width, height, mode }: { width: number; height: number; mode: Weather }) {
   const focused = useIsFocused();
   const clock = useClock(focused && mode === 'snow');
-  const near = useMemo(() => flakes(4.7, 9, width, height, 2.4, 4), [width, height]);
   if (mode !== 'snow' || width <= 0 || height <= 0) return null;
   return (
     <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
-      <SnowLayer clock={clock} path={near} height={height} beats={10} sway={18} drift={6} color="rgba(255,255,255,0.4)" blur={1.6} />
+      {NEAR.map((_, i) => (
+        <BigFlake key={i} clock={clock} i={i} width={width} height={height} />
+      ))}
     </Canvas>
   );
 }
@@ -365,17 +405,19 @@ const DRIPS = [0.19, 0.47, 0.76];
  * Drawn inside the card, clipped to its corners.
  */
 export function WeatherCap({ width, height, radius, mode, active = true }: { width: number; height: number; radius: number; mode: Weather; active?: boolean }) {
-  const clock = useClock(active && mode === 'sun');
+  const clock = useClock(active);
+  const snowing = mode === 'snow';
   const art = useMemo(() => {
     let snow = `M0 0H${width}V7`;
     for (let x = width; x > 0; x -= 26) snow += `q-6.5 ${5 + rnd(x, 3.3) * 6} -13 0t-13 0`;
-    let ice = `M0 0H${width}V3`;
-    for (let x = width, i = 0; x > 0; x -= 18, i++) {
-      const drop = 6 + rnd(i, 8.1) * 18;
-      ice += `l-5 ${drop.toFixed(1)}l-5 ${(-drop).toFixed(1)}h-8`;
-    }
-    return { snow: svg(`${snow}L0 7Z`), ice: svg(`${ice}L0 3Z`) };
-  }, [width]);
+    return {
+      snow: svg(`${snow}L0 7Z`),
+      // under the snow the ice is short, in the sun it hangs long
+      ice: svg(icicles(width, 8.1, snowing ? 15 : 30, snowing ? 13 : 16)),
+      fernA: svg(frostFern(Math.min(110, width * 0.3), Math.PI + 0.1, Math.PI * 1.5 - 0.1, 2.2, 4)),
+      fernB: svg(frostFern(Math.min(70, width * 0.2), -Math.PI / 2 + 0.1, -0.1, 5.6, 3)),
+    };
+  }, [width, snowing]);
   const clip = useMemo(() => rrect(rect(0, 0, width, height), radius, radius), [width, height, radius]);
   const d0 = useDerivedValue(() => [{ translateY: Math.max(0, ((clock.value * 18) % 1) - 0.45) * 160 }]);
   const d1 = useDerivedValue(() => [{ translateY: Math.max(0, ((clock.value * 18 + 0.37) % 1) - 0.45) * 160 }]);
@@ -383,6 +425,10 @@ export function WeatherCap({ width, height, radius, mode, active = true }: { wid
   const f0 = useDerivedValue(() => ((clock.value * 18) % 1 < 0.45 ? 0 : 1 - (((clock.value * 18) % 1) - 0.45) / 0.55));
   const f1 = useDerivedValue(() => ((clock.value * 18 + 0.37) % 1 < 0.45 ? 0 : 1 - (((clock.value * 18 + 0.37) % 1) - 0.45) / 0.55));
   const f2 = useDerivedValue(() => ((clock.value * 18 + 0.71) % 1 < 0.45 ? 0 : 1 - (((clock.value * 18 + 0.71) % 1) - 0.45) / 0.55));
+  // a band of light slides over the ice every ten seconds, then rests
+  const band = Math.max(60, width * 0.3);
+  const sheen = useDerivedValue(() => [{ translateX: -band * 2 + Math.min(1, ((clock.value * 6) % 1) / 0.22) * (width + band * 4) }, { skewX: -0.4 }]);
+  const glint = useDerivedValue(() => 0.35 + 0.65 * Math.abs(Math.sin(clock.value * TAU * 15)));
   if (width <= 0 || height <= 0) return null;
   const drips = [
     [d0, f0],
@@ -392,7 +438,33 @@ export function WeatherCap({ width, height, radius, mode, active = true }: { wid
   return (
     <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
       <Group clip={clip}>
-        {mode === 'snow' ? (
+        {/* the card is glazed: frost in two corners, a cold rim, and light sliding across */}
+        <Group transform={[{ translateX: width }, { translateY: height }]} opacity={snowing ? 0.4 : 0.6}>
+          {art.fernA ? <Path path={art.fernA} style="stroke" strokeWidth={0.9} strokeCap="round" color="rgba(236,250,255,0.9)" /> : null}
+        </Group>
+        <Group transform={[{ translateX: 0 }, { translateY: height }]} opacity={snowing ? 0.3 : 0.45}>
+          {art.fernB ? <Path path={art.fernB} style="stroke" strokeWidth={0.9} strokeCap="round" color="rgba(236,250,255,0.9)" /> : null}
+        </Group>
+        <Rect x={0} y={0} width={width} height={height}>
+          <LinearGradient start={vec(0, height * 0.5)} end={vec(0, height)} colors={['rgba(190,232,255,0)', 'rgba(190,232,255,0.1)']} />
+        </Rect>
+        <Group transform={sheen}>
+          <Rect x={0} y={-20} width={band} height={height + 40}>
+            <LinearGradient start={vec(0, 0)} end={vec(band, 0)} colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.13)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.09)', 'rgba(255,255,255,0)']} positions={[0, 0.4, 0.55, 0.7, 1]} />
+          </Rect>
+        </Group>
+        {art.ice ? (
+          <Group transform={[{ translateY: snowing ? 6 : 0 }]}>
+            <Path path={art.ice} color="rgba(0,20,30,0.2)" transform={[{ translateY: 2 }]}>
+              <BlurMask blur={3} style="normal" />
+            </Path>
+            <Path path={art.ice}>
+              <LinearGradient start={vec(0, 0)} end={vec(0, snowing ? 16 : 30)} colors={['rgba(244,252,255,0.96)', 'rgba(176,226,250,0.72)', 'rgba(140,206,240,0.34)']} positions={[0, 0.5, 1]} />
+            </Path>
+            <Path path={art.ice} style="stroke" strokeWidth={0.8} color="rgba(255,255,255,0.75)" opacity={glint} />
+          </Group>
+        ) : null}
+        {snowing ? (
           art.snow ? (
             <>
               <Path path={art.snow} color="rgba(0,0,0,0.18)" transform={[{ translateY: 2 }]}>
@@ -403,15 +475,11 @@ export function WeatherCap({ width, height, radius, mode, active = true }: { wid
           ) : null
         ) : (
           <>
-            {art.ice ? (
-              <Path path={art.ice}>
-                <LinearGradient start={vec(0, 0)} end={vec(0, 28)} colors={['#F4FBFF', 'rgba(169,221,245,0.5)']} />
-              </Path>
-            ) : null}
             <Rect x={10} y={0} width={Math.max(0, width - 20)} height={2} color="rgba(255,255,255,0.9)" />
             {drips.map(([move, fade], i) => (
               <Group key={i} transform={move} opacity={fade}>
-                <Circle cx={width * DRIPS[i]!} cy={24} r={2.4} color="#CFEFFF" />
+                <Circle cx={width * DRIPS[i]!} cy={26} r={2.4} color="#CFEFFF" />
+                <Circle cx={width * DRIPS[i]! - 0.7} cy={25.2} r={0.8} color="#FFFFFF" />
               </Group>
             ))}
           </>

@@ -12,6 +12,7 @@ import { isTestMode } from './test-mode';
 import { mix, useTheme } from './theme';
 import { onHold } from './lock-hold';
 import { deniedHaptic } from './haptic';
+import { lockLook } from './lock-look';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { playUnlockHaptics, playUnlockSound, prepareUnlockSound } from './unlock-sound';
 
@@ -154,7 +155,8 @@ export function LockView({
   /** 0 to 1 while the door opens: the dial turns, then the whole screen swings away on its left hinges. */
   open?: Animated.Value | undefined;
 }) {
-  const { p } = useTheme();
+  const { p, design } = useTheme();
+  const look = lockLook(p.modern ? design : 'basic');
   const { height } = useWindowDimensions();
   const wall = p.modern ? p.hero[0] : p.bg;
   const ink = p.modern ? p.onHero : p.text;
@@ -251,7 +253,7 @@ export function LockView({
     >
       <LockBackdrop ink={ink} fill={wall} spin={spin} idle={idle} />
       {p.modern && HAS_LOCK_FX ? <DoorSteel width={width} height={height} ink={ink} idle={idle} /> : null}
-      {p.modern && HAS_LOCK_FX && idle ? <DoorAura width={width} height={height} cx={width / 2} cy={height * 0.45 - 63} r={92} ink={ink} idle={idle} /> : null}
+      {p.modern && HAS_LOCK_FX && idle ? <DoorAura width={width} height={height} cx={width / 2} cy={height * 0.45 - 63} r={92} ink={ink} idle={idle} look={look} /> : null}
       <Animated.View style={{ alignItems: 'center', gap: 14, marginTop: -height * 0.1, transform: [{ translateX: shakeX }] }}>
         <Animated.View style={markGrow ? { opacity: markOpacity, transform: [{ scale: markGrow }] } : { opacity: markFade, transform: [{ scale: markIn }] }}>
           <BrandMark size={92} />
@@ -259,9 +261,7 @@ export function LockView({
         <Animated.View style={{ alignItems: 'center', gap: 10, ...(wordsOpacity ? { opacity: wordsOpacity } : { opacity: wordsFade, transform: [{ translateY: wordsIn }] }) }}>
           <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase', color: sub }}>{greeting}</Text>
           <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: ink }}>Tijori is locked</Text>
-          <Text style={{ fontSize: 15, lineHeight: 21, color: failed ? (p.modern ? p.heroBar : p.neg) : sub, textAlign: 'center', maxWidth: 260 }}>
-            {failed ? 'That did not match. Try again.' : 'Use your fingerprint, face or phone PIN.'}
-          </Text>
+          <Text style={{ fontSize: 15, lineHeight: 21, color: failed ? (p.modern ? p.heroBar : p.neg) : sub, textAlign: 'center', maxWidth: 260 }}>{failed ? 'That did not match. Try again.' : look.line}</Text>
         </Animated.View>
       </Animated.View>
       {canUnlock ? (
@@ -306,7 +306,7 @@ export function LockView({
       {shade ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#000000', opacity: shade }} /> : null}
       {open && seam && HAS_LOCK_FX ? (
         <Animated.View pointerEvents="none" style={{ ...fill, opacity: seam }}>
-          <SeamLight width={width} height={height} />
+          <SeamLight width={width} height={height} color={look.seam} />
         </Animated.View>
       ) : null}
       {open ? <DoorEdge open={open} /> : null}

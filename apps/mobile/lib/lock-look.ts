@@ -1,0 +1,76 @@
+/** How the lock screen dresses for each theme: what hangs in the air while it stands locked, and the colour of the light that pours out when it opens. */
+export interface LockLook {
+  /** What drifts over the locked door. */
+  air: 'dust' | 'snow' | 'embers' | 'sparkle' | 'stars';
+  /** The halo behind the mark, as `r,g,b`. */
+  halo: string;
+  /** The flood of light out of the open safe, centre to edge. */
+  flood: [string, string, string, string];
+  /** Rays and the ring of light. */
+  ray: string;
+  /** The specks carried out on the light, and their glow. */
+  mote: string;
+  moteGlow: string;
+  /** The line of light down the opening edge. */
+  seam: string;
+  /** Short words under the title, in the theme's own voice. */
+  line: string;
+}
+
+const GOLD: LockLook = {
+  air: 'dust',
+  halo: '255,220,140',
+  flood: ['rgba(255,250,228,1)', 'rgba(250,224,150,0.92)', 'rgba(217,169,58,0.6)', 'rgba(120,84,14,0.35)'],
+  ray: 'rgba(255,244,205,0.5)',
+  mote: '#FFF8DC',
+  moteGlow: 'rgba(255,226,150,0.35)',
+  seam: '#FFE9A8',
+  line: 'Use your fingerprint, face or phone PIN.',
+};
+
+const LOOKS: Record<string, LockLook> = {
+  christmas: {
+    air: 'snow',
+    halo: '190,232,255',
+    flood: ['rgba(255,255,255,1)', 'rgba(214,240,255,0.92)', 'rgba(140,200,236,0.6)', 'rgba(40,96,120,0.35)'],
+    ray: 'rgba(226,246,255,0.5)',
+    mote: '#FFFFFF',
+    moteGlow: 'rgba(190,232,255,0.4)',
+    seam: '#D8F1FF',
+    line: 'Frozen shut. Your fingerprint thaws it.',
+  },
+  diwali: {
+    air: 'embers',
+    halo: '255,170,80',
+    flood: ['rgba(255,246,220,1)', 'rgba(255,200,110,0.92)', 'rgba(240,130,40,0.6)', 'rgba(130,40,20,0.35)'],
+    ray: 'rgba(255,214,150,0.5)',
+    mote: '#FFE2A0',
+    moteGlow: 'rgba(255,150,60,0.45)',
+    seam: '#FFC872',
+    line: 'Lamps are lit. Touch to open.',
+  },
+  newyear: {
+    air: 'sparkle',
+    halo: '255,214,110',
+    flood: ['rgba(255,252,236,1)', 'rgba(255,226,140,0.92)', 'rgba(242,182,50,0.6)', 'rgba(60,44,8,0.4)'],
+    ray: 'rgba(255,238,180,0.55)',
+    mote: '#FFF3C4',
+    moteGlow: 'rgba(255,214,110,0.45)',
+    seam: '#FFE08A',
+    line: 'A new year inside. Touch to open.',
+  },
+  eid: {
+    air: 'stars',
+    halo: '160,240,210',
+    flood: ['rgba(250,255,244,1)', 'rgba(200,240,200,0.9)', 'rgba(212,175,55,0.55)', 'rgba(15,90,74,0.4)'],
+    ray: 'rgba(230,250,220,0.5)',
+    mote: '#FFF6D0',
+    moteGlow: 'rgba(212,175,55,0.45)',
+    seam: '#F3E3A0',
+    line: 'Under the new moon. Touch to open.',
+  },
+};
+
+export function lockLook(design: string): LockLook {
+  return LOOKS[design] ?? GOLD;
+}

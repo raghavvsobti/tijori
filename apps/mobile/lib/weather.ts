@@ -173,3 +173,83 @@ export function lightString(w: number, y: number, span = 92, sag = 9): { wire: s
   }
   return { wire, sets };
 }
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
+
+/**
+ * A snow crystal as stroked lines: six arms round (cx, cy), each with two pairs of side branches and, on the big ones, a small
+ * fork at the tip. `detail` 0 is a bare six-point star for the far, tiny flakes; 1 adds one pair of branches; 2 the full crystal.
+ */
+export function snowflake(cx: number, cy: number, r: number, rot = 0, detail: 0 | 1 | 2 = 2): string {
+  let d = '';
+  for (let k = 0; k < 6; k++) {
+    const a = rot + (k * Math.PI) / 3;
+    const ux = Math.cos(a);
+    const uy = Math.sin(a);
+    d += `M${r1(cx)} ${r1(cy)}L${r1(cx + ux * r)} ${r1(cy + uy * r)}`;
+    if (detail === 0) continue;
+    const pairs = detail === 2 ? [0.42, 0.7] : [0.58];
+    for (const at of pairs) {
+      const bx = cx + ux * r * at;
+      const by = cy + uy * r * at;
+      const len = r * (at < 0.5 ? 0.36 : 0.26);
+      for (const side of [-1, 1]) {
+        const b = a + (side * Math.PI) / 3;
+        d += `M${r1(bx)} ${r1(by)}L${r1(bx + Math.cos(b) * len)} ${r1(by + Math.sin(b) * len)}`;
+      }
+    }
+  }
+  if (detail === 2) {
+    // the little hexagon at the heart of a crystal
+    for (let k = 0; k < 6; k++) {
+      const a = rot + (k * Math.PI) / 3;
+      d += `${k ? 'L' : 'M'}${r1(cx + Math.cos(a) * r * 0.2)} ${r1(cy + Math.sin(a) * r * 0.2)}`;
+    }
+    d += 'Z';
+  }
+  return d;
+}
+
+/**
+ * Frost creeping out of a corner: feathery stems that fork again and again, as stroked lines. Grows from (0, 0) into the quarter
+ * between `from` and `to` (radians), `reach` long. The same seed draws the same frost.
+ */
+export function frostFern(reach: number, from: number, to: number, seed: number, stems = 5): string {
+  let d = '';
+  let id = 0;
+  const grow = (x: number, y: number, a: number, len: number, depth: number) => {
+    const ex = x + Math.cos(a) * len;
+    const ey = y + Math.sin(a) * len;
+    d += `M${r1(x)} ${r1(y)}L${r1(ex)} ${r1(ey)}`;
+    if (depth <= 0 || len < 5) return;
+    const barbs = depth >= 2 ? 4 : 2;
+    for (let i = 1; i <= barbs; i++) {
+      const t = i / (barbs + 1);
+      const px = x + (ex - x) * t;
+      const py = y + (ey - y) * t;
+      const side = i % 2 ? 1 : -1;
+      const wobble = (rnd(id++, seed) - 0.5) * 0.3;
+      grow(px, py, a + side * (0.7 + wobble), len * (0.42 - t * 0.14), depth - 1);
+    }
+  };
+  for (let s = 0; s < stems; s++) {
+    const a = from + ((to - from) * (s + 0.5)) / stems + (rnd(s, seed + 1.9) - 0.5) * 0.12;
+    grow(0, 0, a, reach * (0.55 + rnd(s, seed + 3.1) * 0.45), 3);
+  }
+  return d;
+}
+
+/** A row of icicles hanging from y = 0 across `width`: a filled shape, uneven like the real thing, a few long ones among the short. */
+export function icicles(width: number, seed: number, longest = 26, step = 15): string {
+  let d = `M0 0H${r1(width)}V2`;
+  let i = 0;
+  for (let x = width; x > 0; i++) {
+    const w = Math.min(x, step * (0.55 + rnd(i, seed) * 0.7));
+    const big = rnd(i, seed + 0.61) > 0.72;
+    const drop = longest * (big ? 0.7 + rnd(i, seed + 1.3) * 0.3 : 0.16 + rnd(i, seed + 2.7) * 0.34);
+    // a fat root narrowing to a point, with a slight lean
+    d += `q${r1(-w * 0.18)} ${r1(drop * 0.55)} ${r1(-w * 0.5)} ${r1(drop)}q${r1(-w * 0.32)} ${r1(-drop * 0.45)} ${r1(-w * 0.5)} ${r1(-drop)}`;
+    x -= w;
+  }
+  return `${d}L0 2Z`;
+}

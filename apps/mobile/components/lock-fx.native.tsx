@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { BlurMask, Canvas, Circle, FractalNoise, Group, LinearGradient, Path, RadialGradient, Rect, Skia, vec } from '@shopify/react-native-skia';
+import { frostFern, icicles, snowflake } from '../lib/weather';
+import type { LockLook } from '../lib/lock-look';
 import { Easing, ReduceMotion, cancelAnimation, useDerivedValue, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 
 /** Skia drawing for the lock screen and the door opening, on the phone. The web build and tests use lock-fx.tsx, which draws nothing. */
@@ -56,14 +58,14 @@ export function DoorSteel({ width, height, ink, idle }: { width: number; height:
 }
 
 /** Light leaking round the door just before it swings: a hot line down the opening edge with a wide soft glow. Fade it in from outside. */
-export function SeamLight({ width, height }: { width: number; height: number }) {
+export function SeamLight({ width, height, color = '#FFE9A8' }: { width: number; height: number; color?: string }) {
   if (width <= 0 || height <= 0) return null;
   return (
     <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
       <Rect x={width - 70} y={0} width={70} height={height}>
         <LinearGradient start={vec(width - 70, 0)} end={vec(width, 0)} colors={['rgba(255,214,120,0)', 'rgba(255,214,120,0.34)']} />
       </Rect>
-      <Rect x={width - 5} y={10} width={5} height={height - 20} color="#FFE9A8">
+      <Rect x={width - 5} y={10} width={5} height={height - 20} color={color}>
         <BlurMask blur={9} style="normal" />
       </Rect>
       <Rect x={width - 2} y={0} width={2} height={height} color="#FFFBEA" />
@@ -77,8 +79,10 @@ export function SeamLight({ width, height }: { width: number; height: number }) 
 const RAYS = Array.from({ length: 16 }, (_, i) => ({ angle: (i / 16) * Math.PI * 2 + rnd(i, 1) * 0.3, half: 0.03 + rnd(i, 2) * 0.07 }));
 const MOTES = Array.from({ length: 44 }, (_, i) => ({ angle: rnd(i, 4) * Math.PI * 2, far: 0.12 + rnd(i, 5) * 0.62, size: 1.2 + rnd(i, 6) * 3.2, wait: rnd(i, 7) * 0.22, drift: 0.04 + rnd(i, 8) * 0.1, blink: 3 + rnd(i, 9) * 6 }));
 
-function Mote({ i, t, cx, cy, reach }: { i: number; t: SharedValue<number>; cx: number; cy: number; reach: number }) {
+function Mote({ i, t, cx, cy, reach, look }: { i: number; t: SharedValue<number>; cx: number; cy: number; reach: number; look: LockLook }) {
   const m = MOTES[i]!;
+  // Christmas: the light carries snow crystals out, not dust
+  const flake = useMemo(() => (look.air === 'snow' ? Skia.Path.MakeFromSVGString(snowflake(0, 0, m.size * 2.4, m.angle, 1)) : null), [look.air, m.size, m.angle]);
   // u runs 0 to 1 over this mote's own life
   const pos = useDerivedValue(() => {
     const u = Math.max(0, Math.min(1, (t.value - m.wait) / (1 - m.wait)));
@@ -91,10 +95,10 @@ function Mote({ i, t, cx, cy, reach }: { i: number; t: SharedValue<number>; cx: 
   });
   return (
     <Group transform={pos} opacity={fade}>
-      <Circle cx={0} cy={0} r={m.size * 2.6} color="rgba(255,226,150,0.35)">
+      <Circle cx={0} cy={0} r={m.size * 2.6} color={look.moteGlow}>
         <BlurMask blur={m.size * 2} style="normal" />
       </Circle>
-      <Circle cx={0} cy={0} r={m.size} color="#FFF8DC" />
+      {flake ? <Path path={flake} style="stroke" strokeWidth={1} strokeCap="round" color={look.mote} /> : <Circle cx={0} cy={0} r={m.size} color={look.mote} />}
     </Group>
   );
 }
@@ -103,7 +107,7 @@ function Mote({ i, t, cx, cy, reach }: { i: number; t: SharedValue<number>; cx: 
  * What pours out of the safe as the door swings: a bloom of warm light, soft rays that turn slowly, one ring of light
  * racing outwards, and gold dust drifting up. Runs once on its own clock for `ms`, starting `delay` ms after it mounts.
  */
-export function VaultBurst({ width, height, ms, delay }: { width: number; height: number; ms: number; delay: number }) {
+export function VaultBurst({ width, height, ms, delay, look }: { width: number; height: number; ms: number; delay: number; look: LockLook }) {
   const t = useSharedValue(0);
   useEffect(() => {
     t.value = 0;
@@ -135,26 +139,26 @@ export function VaultBurst({ width, height, ms, delay }: { width: number; height
     <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
       <Group opacity={flood}>
         <Rect x={0} y={0} width={width} height={height}>
-          <RadialGradient c={vec(cx, cy)} r={reach} colors={['rgba(255,250,228,1)', 'rgba(250,224,150,0.92)', 'rgba(217,169,58,0.6)', 'rgba(120,84,14,0.35)']} positions={[0, 0.3, 0.7, 1]} />
+          <RadialGradient c={vec(cx, cy)} r={reach} colors={look.flood} positions={[0, 0.3, 0.7, 1]} />
         </Rect>
       </Group>
       <Group opacity={rayFade} blendMode="plus">
         <Group transform={rayTurn}>
-          <Path path={rays} color="rgba(255,244,205,0.5)">
+          <Path path={rays} color={look.ray}>
             <BlurMask blur={14} style="normal" />
           </Path>
         </Group>
       </Group>
       <Group opacity={flood} blendMode="plus">
         <Circle cx={cx} cy={cy} r={bloomR}>
-          <RadialGradient c={vec(cx, cy)} r={reach} colors={['rgba(255,255,255,0.95)', 'rgba(255,236,170,0.4)', 'rgba(255,236,170,0)']} positions={[0, 0.22, 0.6]} />
+          <RadialGradient c={vec(cx, cy)} r={reach} colors={['rgba(255,255,255,0.95)', `rgba(${look.halo},0.4)`, `rgba(${look.halo},0)`]} positions={[0, 0.22, 0.6]} />
         </Circle>
       </Group>
-      <Circle cx={cx} cy={cy} r={ringR} style="stroke" strokeWidth={ringW} color="rgba(255,248,220,0.85)" opacity={ringFade}>
+      <Circle cx={cx} cy={cy} r={ringR} style="stroke" strokeWidth={ringW} color={look.seam} opacity={ringFade}>
         <BlurMask blur={10} style="normal" />
       </Circle>
       {MOTES.map((_, i) => (
-        <Mote key={i} i={i} t={t} cx={cx} cy={cy} reach={Math.min(width, height)} />
+        <Mote key={i} i={i} t={t} cx={cx} cy={cy} reach={Math.min(width, height)} look={look} />
       ))}
     </Canvas>
   );
@@ -183,7 +187,7 @@ function Dust({ i, t, width, height }: { i: number; t: SharedValue<number>; widt
  * The lever dropping home: a ring of brass light jumps out from the wheel, the door flashes for an instant, and dust
  * shaken off the top of the frame drifts down. Runs once for `ms`, starting `delay` ms after it mounts.
  */
-export function LeverImpact({ width, height, cx, cy, r, ms, delay }: { width: number; height: number; cx: number; cy: number; r: number; ms: number; delay: number }) {
+export function LeverImpact({ width, height, cx, cy, r, ms, delay, color = '#FFE9A8' }: { width: number; height: number; cx: number; cy: number; r: number; ms: number; delay: number; color?: string }) {
   const t = useSharedValue(0);
   useEffect(() => {
     t.value = 0;
@@ -198,7 +202,7 @@ export function LeverImpact({ width, height, cx, cy, r, ms, delay }: { width: nu
   return (
     <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
       <Rect x={0} y={0} width={width} height={height} color="#FFF6D6" opacity={flash} />
-      <Circle cx={cx} cy={cy} r={ringR} style="stroke" strokeWidth={ringW} color="#FFE9A8" opacity={ringFade}>
+      <Circle cx={cx} cy={cy} r={ringR} style="stroke" strokeWidth={ringW} color={color} opacity={ringFade}>
         <BlurMask blur={5} style="normal" />
       </Circle>
       {DUST.map((_, i) => (
@@ -208,27 +212,81 @@ export function LeverImpact({ width, height, cx, cy, r, ms, delay }: { width: nu
   );
 }
 
-const FLOAT = Array.from({ length: 18 }, (_, i) => ({ x: rnd(i, 21), y: rnd(i, 22), size: 0.8 + rnd(i, 23) * 1.8, rise: 0.06 + rnd(i, 24) * 0.12, sway: 6 + rnd(i, 25) * 14, phase: rnd(i, 26) }));
+const FLOAT = Array.from({ length: 22 }, (_, i) => ({
+  x: rnd(i, 21),
+  y: rnd(i, 22),
+  size: 0.8 + rnd(i, 23) * 1.8,
+  rise: 0.06 + rnd(i, 24) * 0.12,
+  sway: 6 + rnd(i, 25) * 14,
+  phase: rnd(i, 26),
+  turns: (i % 2 ? -1 : 1) * (1 + Math.round(rnd(i, 27) * 2)),
+  falls: 1 + Math.round(rnd(i, 28) * 2),
+  blinks: 3 + Math.round(rnd(i, 29) * 5),
+}));
+const TAU = Math.PI * 2;
+const star4 = (r: number): string => `M0 ${-r}Q${r * 0.14} ${-r * 0.14} ${r} 0Q${r * 0.14} ${r * 0.14} 0 ${r}Q${-r * 0.14} ${r * 0.14} ${-r} 0Q${-r * 0.14} ${-r * 0.14} 0 ${-r}Z`;
 
-function Floater({ i, t, width, height, color }: { i: number; t: SharedValue<number>; width: number; height: number; color: string }) {
+/** One thing hanging in the air over the locked door. What it is depends on the theme. */
+function Floater({ i, t, width, height, color, look }: { i: number; t: SharedValue<number>; width: number; height: number; color: string; look: LockLook }) {
   const f = FLOAT[i]!;
+  const air = look.air;
+  const shape = useMemo(() => {
+    if (air === 'snow') return Skia.Path.MakeFromSVGString(snowflake(0, 0, 3 + f.size * 3.4, 0, f.size > 1.7 ? 2 : 1));
+    if (air === 'sparkle' || air === 'stars') return Skia.Path.MakeFromSVGString(star4(2 + f.size * (air === 'sparkle' ? 3.2 : 1.8)));
+    return null;
+  }, [air, f.size]);
   const pos = useDerivedValue(() => {
+    if (air === 'snow') {
+      // falls the whole door, swaying and turning
+      const u = (t.value * f.falls + f.phase) % 1;
+      return [{ translateX: f.x * width + Math.sin(t.value * TAU * (f.blinks - 1)) * f.sway }, { translateY: u * (height + 40) - 20 }, { rotate: t.value * TAU * f.turns }];
+    }
+    if (air === 'embers') {
+      // rises from the foot of the door like sparks off a lamp
+      const u = (t.value * (f.falls + 1) + f.phase) % 1;
+      return [{ translateX: f.x * width + Math.sin(u * TAU * 1.5 + f.phase * 6) * f.sway }, { translateY: height - u * height * (0.5 + f.rise * 3) }, { rotate: 0 }];
+    }
+    if (air === 'sparkle' || air === 'stars') return [{ translateX: f.x * width }, { translateY: f.y * height * (air === 'stars' ? 0.55 : 1) }, { rotate: 0 }];
     const u = (t.value + f.phase) % 1;
-    return [{ translateX: f.x * width + Math.sin(u * Math.PI * 2) * f.sway }, { translateY: f.y * height - u * height * f.rise }];
+    return [{ translateX: f.x * width + Math.sin(u * TAU) * f.sway }, { translateY: f.y * height - u * height * f.rise }, { rotate: 0 }];
   });
-  const fade = useDerivedValue(() => Math.sin(((t.value + f.phase) % 1) * Math.PI) * 0.5);
+  const fade = useDerivedValue(() => {
+    if (air === 'snow') return 0.55 + 0.35 * f.phase;
+    if (air === 'embers') {
+      const u = (t.value * (f.falls + 1) + f.phase) % 1;
+      return Math.sin(u * Math.PI) * (0.6 + 0.4 * Math.sin(u * 40 + i));
+    }
+    if (air === 'sparkle' || air === 'stars') return Math.max(0, Math.sin(t.value * TAU * f.blinks + f.phase * TAU)) * (air === 'stars' ? 0.85 : 0.75);
+    return Math.sin(((t.value + f.phase) % 1) * Math.PI) * 0.5;
+  });
   return (
     <Group transform={pos} opacity={fade}>
-      <Circle cx={0} cy={0} r={f.size} color={color} />
+      {air === 'embers' ? (
+        <>
+          <Circle cx={0} cy={0} r={f.size * 3} color={look.moteGlow}>
+            <BlurMask blur={f.size * 2} style="normal" />
+          </Circle>
+          <Circle cx={0} cy={0} r={f.size} color={look.mote} />
+        </>
+      ) : shape ? (
+        air === 'snow' ? (
+          <Path path={shape} style="stroke" strokeWidth={1} strokeCap="round" color="rgba(255,255,255,0.9)" />
+        ) : (
+          <Path path={shape} color={look.mote} />
+        )
+      ) : (
+        <Circle cx={0} cy={0} r={f.size} color={color} />
+      )}
     </Group>
   );
 }
 
 /**
- * The locked door at rest: a halo behind the mark that breathes, and motes of brass dust hanging in the light.
- * Stops while the door opens.
+ * The locked door at rest, dressed for the theme. Always: a halo behind the mark that breathes. Then the air:
+ * brass dust (the plain themes), falling snow crystals with frost in the corners and icicles along the top (Christmas),
+ * sparks rising off the lamps (Diwali), gold glitter (New Year), or a crescent among blinking stars (Eid).
  */
-export function DoorAura({ width, height, cx, cy, r, ink, idle }: { width: number; height: number; cx: number; cy: number; r: number; ink: string; idle: boolean }) {
+export function DoorAura({ width, height, cx, cy, r, ink, idle, look }: { width: number; height: number; cx: number; cy: number; r: number; ink: string; idle: boolean; look: LockLook }) {
   const breath = useSharedValue(0);
   const drift = useSharedValue(0);
   useEffect(() => {
@@ -240,24 +298,80 @@ export function DoorAura({ width, height, cx, cy, r, ink, idle }: { width: numbe
     breath.value = 0;
     breath.value = withRepeat(withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.sin), reduceMotion: RM }), -1, true);
     drift.value = 0;
-    drift.value = withRepeat(withTiming(1, { duration: 16000, easing: Easing.linear, reduceMotion: RM }), -1);
+    drift.value = withRepeat(withTiming(1, { duration: look.air === 'dust' ? 16000 : 24000, easing: Easing.linear, reduceMotion: RM }), -1);
     return () => {
       cancelAnimation(breath);
       cancelAnimation(drift);
     };
-  }, [idle, breath, drift]);
+  }, [idle, breath, drift, look.air]);
   const haloR = useDerivedValue(() => r * (1.5 + 0.28 * breath.value));
   const haloFade = useDerivedValue(() => 0.5 + 0.5 * breath.value);
+  const ice = useMemo(() => {
+    if (look.air !== 'snow' || width <= 0) return null;
+    const reach = Math.min(190, width * 0.5);
+    return {
+      top: Skia.Path.MakeFromSVGString(icicles(width, 3.7, 46, 20)),
+      tl: Skia.Path.MakeFromSVGString(frostFern(reach, 0.06, Math.PI / 2 - 0.06, 4.3, 6)),
+      tr: Skia.Path.MakeFromSVGString(frostFern(reach * 0.8, Math.PI / 2 + 0.06, Math.PI - 0.06, 7.9, 5)),
+      bl: Skia.Path.MakeFromSVGString(frostFern(reach * 0.9, -Math.PI / 2 + 0.06, -0.06, 2.1, 5)),
+      br: Skia.Path.MakeFromSVGString(frostFern(reach, Math.PI + 0.06, Math.PI * 1.5 - 0.06, 9.4, 6)),
+    };
+  }, [look.air, width]);
+  const moon = useMemo(() => (look.air === 'stars' ? Skia.Path.MakeFromSVGString('M30 4a18 18 0 1 0 10 26A15 15 0 0 1 30 4z') : null), [look.air]);
   if (width <= 0 || height <= 0) return null;
   const i = hex(ink, '#F3EBDD');
+  const fern = (path: ReturnType<typeof Skia.Path.MakeFromSVGString>, x: number, y: number) =>
+    path ? (
+      <Group transform={[{ translateX: x }, { translateY: y }]}>
+        <Path path={path} style="stroke" strokeWidth={2.6} strokeCap="round" color="rgba(170,222,250,0.28)">
+          <BlurMask blur={2.4} style="normal" />
+        </Path>
+        <Path path={path} style="stroke" strokeWidth={1} strokeCap="round" color="rgba(244,252,255,0.85)" />
+      </Group>
+    ) : null;
   return (
     <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
+      {look.air === 'snow' ? (
+        <>
+          {/* a cold wash over the steel, frost in from all four corners, ice hanging off the top of the frame */}
+          <Rect x={0} y={0} width={width} height={height}>
+            <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={['rgba(190,232,255,0.2)', 'rgba(190,232,255,0.03)', 'rgba(190,232,255,0.14)']} positions={[0, 0.5, 1]} />
+          </Rect>
+          <Group opacity={haloFade}>
+            {fern(ice?.tl ?? null, 0, 0)}
+            {fern(ice?.tr ?? null, width, 0)}
+            {fern(ice?.bl ?? null, 0, height)}
+            {fern(ice?.br ?? null, width, height)}
+          </Group>
+          {ice?.top ? (
+            <>
+              <Path path={ice.top}>
+                <LinearGradient start={vec(0, 0)} end={vec(0, 46)} colors={['rgba(244,252,255,0.95)', 'rgba(176,226,250,0.7)', 'rgba(140,206,240,0.3)']} positions={[0, 0.5, 1]} />
+              </Path>
+              <Path path={ice.top} style="stroke" strokeWidth={0.8} color="rgba(255,255,255,0.7)" />
+            </>
+          ) : null}
+        </>
+      ) : null}
+      {look.air === 'embers' ? (
+        <Rect x={0} y={height * 0.55} width={width} height={height * 0.45}>
+          <LinearGradient start={vec(0, height * 0.55)} end={vec(0, height)} colors={[`rgba(${look.halo},0)`, `rgba(${look.halo},0.22)`]} />
+        </Rect>
+      ) : null}
+      {moon ? (
+        <Group transform={[{ translateX: width - 96 }, { translateY: 70 }, { scale: 1.3 }]}>
+          <Path path={moon} color={look.moteGlow}>
+            <BlurMask blur={9} style="normal" />
+          </Path>
+          <Path path={moon} color={look.mote} />
+        </Group>
+      ) : null}
       <Group opacity={haloFade}>
         <Circle cx={cx} cy={cy} r={haloR}>
-          <RadialGradient c={vec(cx, cy)} r={r * 1.8} colors={['rgba(255,220,140,0.34)', 'rgba(255,220,140,0.1)', 'rgba(255,220,140,0)']} positions={[0, 0.5, 1]} />
+          <RadialGradient c={vec(cx, cy)} r={r * 1.8} colors={[`rgba(${look.halo},0.34)`, `rgba(${look.halo},0.1)`, `rgba(${look.halo},0)`]} positions={[0, 0.5, 1]} />
         </Circle>
       </Group>
-      {idle ? FLOAT.map((_, k) => <Floater key={k} i={k} t={drift} width={width} height={height} color={rgba(i, 0.8)} />) : null}
+      {idle ? FLOAT.map((_, k) => <Floater key={k} i={k} t={drift} width={width} height={height} color={rgba(i, 0.8)} look={look} />) : null}
     </Canvas>
   );
 }
