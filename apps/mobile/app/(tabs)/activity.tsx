@@ -1,15 +1,16 @@
 import { useState, useMemo } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../../components/text';
 import { useRouter } from 'expo-router';
-import { type CurrencyCode, balancesAfter } from '@tijori/core';
-import { Card, CircleButton, Empty, GroupLabel, Icon, Row, Screen, Segmented, Toast, noOutline } from '../../components/ui';
+import { type CurrencyCode, balancesAfter, formatMoney, money } from '@tijori/core';
+import { Card, Chip, CircleButton, Empty, GroupLabel, Icon, Row, Screen, Segmented, Toast, noOutline } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
 import { balanceLine, formatSigned } from '../../lib/format';
 import { accountLabel, categoryName, entryMeta, groupByDay, timeOf, entryTitle } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
 import { RECEIPTS_KEY, openAttachment, type Receipts } from '../../lib/attachments';
 import { usePersisted } from '../../lib/persisted';
+import { passes, sourceChips, type SourceFilter } from '../../lib/activity-filter';
 
 type Filter = 'All' | CurrencyCode;
 
@@ -24,17 +25,35 @@ export default function Activity() {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('All');
   const [query, setQuery] = useState('');
+  const [source, setSource] = useState<SourceFilter>('all');
   const q = query.trim().toLowerCase();
   const matches = (...texts: (string | undefined)[]) => !q || texts.some((t) => t?.toLowerCase().includes(q));
   const now = new Date();
   const keep = (c: CurrencyCode) => filter === 'All' || c === filter;
+  const chips = sourceChips(accounts);
+  // a chip for an account that was deleted falls back to All
+  const src = chips.some((c) => c.key === source) ? source : 'all';
   const entries = store
     .entries()
-    .filter((e) => e.kind !== 'opening' && keep(e.money.currency) && matches(e.merchant, categoryName(categories, e.categoryId), e.kind))
+    .filter((e) => e.kind !== 'opening' && keep(e.money.currency) && passes(src, e.accountId, accounts) && matches(e.merchant, categoryName(categories, e.categoryId), e.kind))
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
-  const pending = trackingOn ? candidates.filter((c) => keep(c.money.currency) && matches(c.merchant)) : [];
+  const pending = trackingOn ? candidates.filter((c) => keep(c.money.currency) && passes(src, c.accountId, accounts) && matches(c.merchant)) : [];
   const after = useMemo(() => balancesAfter(store.entries()), [store, version]);
   const currencies = [...new Set(accounts.map((a) => a.currency))];
+  // In and out for the chosen source, when it all sits in one currency. Transfers between own accounts count only on one account.
+  const shown = [...new Set(entries.map((e) => e.money.currency))];
+  const sums =
+    src !== 'all' && shown.length === 1
+      ? entries.reduce(
+          (t, e) => {
+            if (e.kind === 'transfer' && !src.startsWith('acc:')) return t;
+            if (e.money.minor > 0) t.in += e.money.minor;
+            else t.out -= e.money.minor;
+            return t;
+          },
+          { in: 0, out: 0 },
+        )
+      : null;
   const warn = tone(p, 'orange');
 
   return (
@@ -61,7 +80,21 @@ export default function Activity() {
         />
       </View>
 
+      {chips.length > 2 ? (
+        <ScrollView testID="activity.source" horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+          {chips.map((c) => (
+            <Chip key={c.key} testID={`activity.source.${c.key}`} label={c.label} on={src === c.key} onPress={() => setSource(c.key)} />
+          ))}
+        </ScrollView>
+      ) : null}
+
       {currencies.length > 1 ? <Segmented<Filter> testID="activity.filter" options={[{ key: 'All', label: 'All' }, ...currencies.map((c) => ({ key: c as Filter, label: c }))]} value={filter} onChange={setFilter} /> : null}
+
+      {sums && shown[0] ? (
+        <Text testID="activity.source.sums" style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>
+          {[`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`, sums.in ? `in ${formatMoney(money(sums.in, shown[0]))}` : '', sums.out ? `out ${formatMoney(money(sums.out, shown[0]))}` : ''].filter(Boolean).join(' · ')}
+        </Text>
+      ) : null}
 
       {pending.length > 0 ? (
         <View style={{ gap: 6 }}>
@@ -86,6 +119,8 @@ export default function Activity() {
       {entries.length === 0 && pending.length === 0 ? (
         q ? (
           <Empty title="No results" body={`Nothing matches "${query.trim()}".`} />
+        ) : src !== 'all' ? (
+          <Empty testID="activity.source.empty" title="Nothing here yet" body={`No entries on ${chips.find((c) => c.key === src)?.label ?? 'this account'}.`} />
         ) : (
           <Empty testID="activity.empty" title="No activity yet" body="Bank SMS and your own logs show up here." />
         )
