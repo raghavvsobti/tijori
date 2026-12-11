@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BLOCK_SHOTS_KEY, LOCK_AFTER_KEY, lockAfterLabel, nextLockAfter } from '../../lib/lock-look';
 import { findTransferFixes } from '@tijori/core';
 import { AppState, Linking, Platform, View } from 'react-native';
 import { Text } from '../../components/text';
@@ -68,6 +69,8 @@ export default function Settings() {
     return f.pairs.length + f.singles.length;
   }, [store, categories, version]);
   const [lockOn, setLockOn] = usePersisted<boolean>(settings, APP_LOCK_KEY, true);
+  const [lockAfter, setLockAfter] = usePersisted<number>(settings, LOCK_AFTER_KEY, 0);
+  const [blockShots, setBlockShots] = usePersisted<boolean>(settings, BLOCK_SHOTS_KEY, false);
   const [lockSound, setLockSound] = usePersisted<boolean>(settings, UNLOCK_SOUND_KEY, true);
   const [lockable, setLockable] = useState(false);
   const [simple, setSimple] = usePersisted<boolean>(settings, 'simpleMode', false);
@@ -158,6 +161,25 @@ export default function Settings() {
               else void unlock().then((ok) => ok && setLockOn(false));
             }}
           />
+        ) : null}
+        {lockable && lockOn ? (
+          <SettingRow
+            testID="settings.lockAfter"
+            icon="pause"
+            iconTone="purple"
+            label="Lock again after"
+            hint="How long Tijori stays open when you step out to another app. Tap to change"
+            value={lockAfterLabel(lockAfter)}
+            onPress={() => {
+              const next = nextLockAfter(lockAfter);
+              // A longer wait is a weaker lock, so it asks first.
+              if (next === 0) setLockAfter(0);
+              else void unlock().then((ok) => ok && setLockAfter(next));
+            }}
+          />
+        ) : null}
+        {Platform.OS === 'android' ? (
+          <SettingRow testID="settings.blockShots" icon="eyeOff" iconTone="red" label="Block screenshots" hint="No screenshots or screen recording, and a blank card in recent apps" switchValue={blockShots} onSwitch={setBlockShots} />
         ) : null}
         {lockable && lockOn ? (
           <SettingRow testID="settings.lockSound" icon="music" iconTone="purple" label="Unlock sound" hint="The safe opens with a click and a clunk. Silent when the phone is on silent" switchValue={lockSound} onSwitch={setLockSound} />

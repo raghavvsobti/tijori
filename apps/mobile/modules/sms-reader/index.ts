@@ -27,6 +27,7 @@ interface SmsReaderNativeModule {
   setCreditSound(on: boolean): void;
   setDebitSound?(on: boolean): void;
   setWidgets?(json: string): void;
+  setSecure?(on: boolean): void;
   scheduleReminder(id: string, atMillis: number, title: string, text: string, link: string | null): void;
   cancelReminder(id: string): void;
   setWatch(senders: string[], tracking: boolean): void;
@@ -187,6 +188,11 @@ export async function readPdfText(uri: string, password: string): Promise<string
 export async function readImageText(uri: string): Promise<string> {
   if (!native) throw new Error('Scanning bills needs the Android app');
   return native.readImageText(uri);
+}
+
+/** Keeps the app out of screenshots, screen recordings and the recent-apps preview. */
+export function setSecure(on: boolean): void {
+  native?.setSecure?.(on);
 }
 
 /** Hands the home-screen widgets their numbers (see lib/home-widgets.ts). */

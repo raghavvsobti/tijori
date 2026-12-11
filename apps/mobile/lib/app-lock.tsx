@@ -12,7 +12,8 @@ import { isTestMode } from './test-mode';
 import { mix, useTheme } from './theme';
 import { onHold } from './lock-hold';
 import { deniedHaptic, tapHaptic } from './haptic';
-import { lockClock, lockLook } from './lock-look';
+import { BLOCK_SHOTS_KEY, LOCK_AFTER_KEY, lockClock, lockLook, shouldLock } from './lock-look';
+import { setSecure } from '../modules/sms-reader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { playUnlockHaptics, playUnlockSound, prepareUnlockSound } from './unlock-sound';
@@ -42,6 +43,12 @@ export function AppLock({ children }: { children: ReactNode }) {
   const { settings, onboarded } = useAppState();
   const [enabled] = usePersisted<boolean>(settings, APP_LOCK_KEY, true);
   const [sound] = usePersisted<boolean>(settings, UNLOCK_SOUND_KEY, true);
+  const [after] = usePersisted<number>(settings, LOCK_AFTER_KEY, 0);
+  const afterRef = useRef(after);
+  afterRef.current = after;
+  const leftAt = useRef<number | null>(null);
+  const [blockShots] = usePersisted<boolean>(settings, BLOCK_SHOTS_KEY, false);
+  useEffect(() => setSecure(blockShots), [blockShots]);
   const soundRef = useRef(sound);
   soundRef.current = sound;
   const [supported, setSupported] = useState<boolean | null>(null);
@@ -88,11 +95,21 @@ export function AppLock({ children }: { children: ReactNode }) {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       // The phone PIN screen and the camera also send Tijori to the background: don't lock for those.
-      if (s === 'background' && !asking.current && !onHold()) {
+      const lockNow = () => {
         setLocked(true);
         open.stopAnimation();
         open.setValue(0);
         setOpening(false);
+      };
+      if (s === 'background' && !asking.current && !onHold()) {
+        // With a wait set, the door stays open for a short trip to another app.
+        if (afterRef.current > 0 && !lockedRef.current) leftAt.current = Date.now();
+        else lockNow();
+      }
+      if (s === 'active' && leftAt.current !== null) {
+        const due = shouldLock(leftAt.current, Date.now(), afterRef.current);
+        leftAt.current = null;
+        if (due) lockNow();
       }
       // Coming back to a locked app asks for the fingerprint straight away, no tap needed.
       if (s === 'active' && lockedRef.current && activeRef.current) setTimeout(() => void askRef.current(), 250);

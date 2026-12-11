@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lockClock, lockLook } from './lock-look';
+import { lockAfterLabel, lockClock, lockLook, nextLockAfter, shouldLock } from './lock-look';
 import { frostFern, icicles, snowflake } from './weather';
 
 describe('lockLook', () => {
@@ -44,5 +44,21 @@ describe('lockClock', () => {
     expect(lockClock(new Date(2026, 0, 1, 0, 30))).toEqual({ time: '12:30', half: 'AM', date: 'Thursday, 1 January' });
     expect(lockClock(new Date(2026, 5, 2, 12, 0)).time).toBe('12:00');
     expect(lockClock(new Date(2026, 5, 2, 12, 0)).half).toBe('PM');
+  });
+});
+
+describe('lock delay', () => {
+  it('locks right away by default, and after the wait otherwise', () => {
+    expect(shouldLock(null, 5000, 60)).toBe(false);
+    expect(shouldLock(1000, 2000, 0)).toBe(true);
+    expect(shouldLock(1000, 30_000, 60)).toBe(false);
+    expect(shouldLock(1000, 61_000, 60)).toBe(true);
+    expect(shouldLock(90_000, 1000, 300)).toBe(true);
+  });
+  it('names and cycles the choices', () => {
+    expect([0, 60, 300].map(lockAfterLabel)).toEqual(['Right away', '1 minute', '5 minutes']);
+    expect(nextLockAfter(0)).toBe(60);
+    expect(nextLockAfter(300)).toBe(0);
+    expect(nextLockAfter(7)).toBe(0);
   });
 });

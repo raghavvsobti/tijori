@@ -83,3 +83,26 @@ export function lockClock(d: Date): { time: string; half: 'AM' | 'PM'; date: str
   const h = d.getHours();
   return { time: `${h % 12 === 0 ? 12 : h % 12}:${String(d.getMinutes()).padStart(2, '0')}`, half: h < 12 ? 'AM' : 'PM', date: `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}` };
 }
+
+export const LOCK_AFTER_KEY = 'lockAfter';
+export const BLOCK_SHOTS_KEY = 'blockShots';
+/** How long Tijori may sit in the background before it locks again, in seconds. */
+export const LOCK_AFTER = [0, 60, 300] as const;
+export type LockAfter = (typeof LOCK_AFTER)[number];
+
+export function lockAfterLabel(sec: number): string {
+  return sec <= 0 ? 'Right away' : sec < 120 ? '1 minute' : `${Math.round(sec / 60)} minutes`;
+}
+
+/** The next choice in the list, going round. */
+export function nextLockAfter(sec: number): LockAfter {
+  const i = LOCK_AFTER.indexOf(sec as LockAfter);
+  return LOCK_AFTER[(i + 1) % LOCK_AFTER.length]!;
+}
+
+/** Coming back to the app: lock when it was away at least `afterSec`. A clock that went backwards locks too. */
+export function shouldLock(leftAtMs: number | null, nowMs: number, afterSec: number): boolean {
+  if (leftAtMs === null) return false;
+  const away = nowMs - leftAtMs;
+  return afterSec <= 0 || away < 0 || away >= afterSec * 1000;
+}

@@ -73,6 +73,15 @@ class SmsReaderModule : Module() {
 
     Function("setCreditSound") { on: Boolean -> Notifier.setCreditSound(reactContext(), on) }
     // Home-screen widgets: the app hands over ready-made words (lib/home-widgets.ts).
+    // Keeps Tijori out of screenshots, screen recordings and the recent-apps preview.
+    Function("setSecure") { on: Boolean ->
+      val activity = appContext.currentActivity
+      activity?.runOnUiThread {
+        if (on) activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+      }
+    }
+
     Function("setWidgets") { json: String -> HomeWidgets.save(reactContext(), json) }
     Function("setDebitSound") { on: Boolean -> Notifier.setDebitSound(reactContext(), on) }
 

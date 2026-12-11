@@ -652,7 +652,7 @@ export const GUIDE: GuideSection[] = [
         icon: 'fingerprint',
         tone: 'green',
         about: 'The safe door opens with your fingerprint or the phone PIN.',
-        steps: ['Open Settings.', 'Turn on App lock.', 'Turn Unlock sound on or off.'],
+        steps: ['Open Settings.', 'Turn on App lock.', 'Lock again after sets how long Tijori stays open when you step out.', 'Block screenshots keeps the app out of screenshots and recent apps.', 'Turn Unlock sound on or off.'],
         href: '/settings',
         open: 'Open Settings',
       },
