@@ -11,6 +11,8 @@ import { balanceAsOf, nowLocal } from '../lib/clock';
 import { outstandingOf } from '../lib/cards';
 import { newId } from '../lib/ids';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
+import { todayIso } from '../lib/plans';
 
 /** Pay off some of a card's bill. The card's owed amount drops and, if you pick one, the bank balance drops by the same amount. */
 export default function CardPay() {
@@ -31,7 +33,7 @@ export default function CardPay() {
   const save = () => {
     const parsed = tryParseAmount(amount, card.currency);
     if (!parsed || parsed.minor <= 0) return setError('Enter the amount you paid, like 12,000');
-    if (!isDate(date) || date > nowLocal().slice(0, 10)) return setError('Date as YYYY-MM-DD, today or earlier');
+    if (!isDate(date) || date > nowLocal().slice(0, 10)) return setError('Pick a date, today or earlier');
     const at = date === nowLocal().slice(0, 10) ? nowLocal() : `${date}T12:00`;
     const put = (e: Entry) => (date === nowLocal().slice(0, 10) ? addEntry(e) : addPastEntry(e, false));
     put({ id: newId('ent'), accountId: card.id, kind: 'transfer', money: { minor: parsed.minor, currency: card.currency }, occurredAt: at, source: 'manual', merchant: 'Card payment' });
@@ -49,7 +51,7 @@ export default function CardPay() {
           <FormInput testID="card-pay.amount" value={amount} onChange={setAmount} placeholder="0.00" keyboard="decimal-pad" />
         </FormRow>
         <FormRow label="Date" last>
-          <FormInput testID="card-pay.date" value={date} onChange={setDate} placeholder="YYYY-MM-DD" />
+          <DateField testID="card-pay.date" value={date} onChange={setDate} title="Paid on" max={todayIso()} />
         </FormRow>
       </Card>
       <GroupLabel>Paid from</GroupLabel>

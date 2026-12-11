@@ -11,6 +11,7 @@ import { SIPS_KEY, type Sip } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
 
 /** Add or edit a SIP, and update its current value. */
 export default function SipSheet() {
@@ -36,7 +37,7 @@ export default function SipSheet() {
     if (num(monthly) < 0) return setError('Monthly amount is 0 or more');
     const d = Math.round(num(day));
     if (!(d >= 1 && d <= 28)) return setError('SIP date is a day from 1 to 28');
-    if (!isDate(start)) return setError('Start date as YYYY-MM-DD');
+    if (!isDate(start)) return setError('Pick the start date');
     const sip: Sip = {
       ...ex,
       id: ex?.id ?? newId('sip'),
@@ -74,7 +75,7 @@ export default function SipSheet() {
           <FormInput testID="sip.day" value={day} onChange={setDay} placeholder="Day, 1 to 28" keyboard="number-pad" />
         </FormRow>
         <FormRow label="Started on" last>
-          <FormInput value={start} onChange={setStart} placeholder="YYYY-MM-DD" keyboard="numbers-and-punctuation" />
+          <DateField testID="sip.start" value={start} onChange={setStart} title="SIP started on" />
         </FormRow>
       </Card>
       <GroupLabel>Tracking</GroupLabel>

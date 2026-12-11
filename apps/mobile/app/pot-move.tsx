@@ -12,6 +12,8 @@ import { newId } from '../lib/ids';
 import { readJson } from '../lib/persisted';
 import { POTS_KEY, type PotSettings } from '../lib/pots';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
+import { todayIso } from '../lib/plans';
 
 /** Top up a savings pot from a bank, or take money out of it. Both are one transfer: not spending, not income. */
 export default function PotMove() {
@@ -35,7 +37,7 @@ export default function PotMove() {
     const parsed = tryParseAmount(amount, pot.currency);
     if (!parsed || parsed.minor <= 0) return setError('Enter an amount, like 5,000');
     if (mode === 'out' && parsed.minor > inPot) return setError(`The pot has ${formatMoney(money(inPot, pot.currency))}`);
-    if (!isDate(date) || date > nowLocal().slice(0, 10)) return setError('Date as YYYY-MM-DD, today or earlier');
+    if (!isDate(date) || date > nowLocal().slice(0, 10)) return setError('Pick a date, today or earlier');
     if (!other) return setError('Pick the bank account');
     const today = date === nowLocal().slice(0, 10);
     const at = today ? nowLocal() : `${date}T12:00`;
@@ -73,7 +75,7 @@ export default function PotMove() {
           <FormInput testID="pot-move.amount" value={amount} onChange={setAmount} placeholder="0.00" keyboard="decimal-pad" />
         </FormRow>
         <FormRow label="Date" last>
-          <FormInput testID="pot-move.date" value={date} onChange={setDate} placeholder="YYYY-MM-DD" />
+          <DateField testID="pot-move.date" value={date} onChange={setDate} title="Moved on" max={todayIso()} />
         </FormRow>
       </Card>
       <GroupLabel>{mode === 'in' ? 'From' : 'To'}</GroupLabel>

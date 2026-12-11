@@ -20,6 +20,7 @@ import { readPdfText } from '../modules/sms-reader';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useTheme, type IconName, type Tone } from '../lib/theme';
+import { DateField } from '../components/date-field';
 
 const RANGES: { key: RangeKey; label: string }[] = [
   { key: 'month', label: 'This month' },
@@ -110,7 +111,7 @@ export default function ReportScreen() {
   const dateRow = (label: string, key: 'from' | 'to', last?: boolean) => (
     <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: p.sep }}>
       <Text style={{ fontSize: 17, color: p.text, width: 80 }}>{label}</Text>
-      <TextInput testID={`report.${key}`} value={f[key]} onChangeText={(v) => set({ [key]: v, range: 'custom' } as Partial<ReportFilters>)} placeholder="YYYY-MM-DD" placeholderTextColor={p.chev} style={input} />
+      <DateField testID={`report.${key}`} value={f[key]} onChange={(v) => set({ [key]: v, range: 'custom' } as Partial<ReportFilters>)} title={label} max={today} {...(key === 'to' ? { min: f.from } : {})} />
     </View>
   );
   const withDetails = accounts.filter((a) => a.kind === 'bank' && hasDetail(details[a.id]));

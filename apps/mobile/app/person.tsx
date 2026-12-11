@@ -9,6 +9,7 @@ import { tryParseAmount } from '../lib/amount';
 import { newId } from '../lib/ids';
 import { PEOPLE_KEY, usePersisted, type Person } from '../lib/persisted';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
 
 /** Add a give/take, or (with ?id=) record a payment on one, settle it, or delete it. */
 export default function PersonSheet() {
@@ -78,7 +79,7 @@ export default function PersonSheet() {
     const m = tryParseAmount(amount, currency);
     if (!name.trim()) return setError('Add a name');
     if (!m || m.minor <= 0) return setError('Enter an amount like 1,200');
-    if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return setError('Due date as YYYY-MM-DD, or leave it empty');
+    if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return setError('Pick a due date, or clear it');
     setPeople([...people, { id: newId('iou'), name: name.trim(), direction, money: m, payments: [], ...(due ? { dueOn: due } : {}), ...(note.trim() ? { note: note.trim() } : {}) }]);
     close();
   };
@@ -98,7 +99,7 @@ export default function PersonSheet() {
         {field('Who', <TextInput testID="person.name" value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={p.chev} style={input} />)}
         {field(`Amount`, <TextInput testID="person.amount" value={amount} onChangeText={setAmount} placeholder={`${currency} 0.00`} placeholderTextColor={p.chev} keyboardType="decimal-pad" style={input} />)}
         {field('For', <TextInput value={note} onChangeText={setNote} placeholder="Rent, dinner…" placeholderTextColor={p.chev} style={input} />)}
-        {field('Due', <TextInput value={due} onChangeText={setDue} placeholder="YYYY-MM-DD" placeholderTextColor={p.chev} style={input} />, true)}
+        {field('Due', <DateField value={due} onChange={setDue} title="Due" placeholder="Optional" optional />, true)}
       </Card>
       {error ? (
         <Text testID="person.error" style={{ fontSize: 13, color: p.neg, marginHorizontal: 4 }}>

@@ -13,6 +13,7 @@ import { LOANS_KEY, emiFor, emisLeft, endsOn, nextEmi, totalPayable, type Loan }
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
 
 /** A loan or EMI taken on a credit card. Give the amount, the months and the charges. Tijori works out the EMI,
  *  shows it every month in Upcoming and takes the unpaid amount off the card's available limit. */
@@ -70,7 +71,7 @@ export default function LoanSheet() {
   const fmt = (m: number) => formatMoney(money(m, currency));
 
   const save = () => {
-    if (!draft) return setError('Fill the name, loan amount, months and the first EMI date as YYYY-MM-DD');
+    if (!draft) return setError('Fill the name, loan amount, months and the first EMI date');
     setLoans(ex ? loans.map((l) => (l.id === ex.id ? draft : l)) : [...loans, draft]);
     close();
   };
@@ -134,7 +135,7 @@ export default function LoanSheet() {
           />
         </FormRow>
         <FormRow label="First EMI date" last>
-          <FormInput testID="loan.first" value={first} onChange={setFirst} placeholder="YYYY-MM-DD" />
+          <DateField testID="loan.first" value={first} onChange={setFirst} title="First EMI on" />
         </FormRow>
       </Card>
 

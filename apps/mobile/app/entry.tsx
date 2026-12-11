@@ -15,6 +15,8 @@ import { newId } from '../lib/ids';
 import { PEOPLE_KEY, usePersisted, type Person } from '../lib/persisted';
 import { accountLabel, whenLabel } from '../lib/present';
 import { categoryLook, tone, useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
+import { todayIso } from '../lib/plans';
 
 interface Line {
   key: string;
@@ -167,7 +169,7 @@ export default function EntryDetail() {
           <FormInput testID="entry.note" value={edit.note} onChange={(t) => set({ note: t })} placeholder="Add a note" />
         </FormRow>
         <FormRow label="Date and time" last>
-          <FormInput testID="entry.when" value={edit.when} onChange={(t) => set({ when: t })} placeholder="YYYY-MM-DD HH:mm" keyboard="numbers-and-punctuation" raw />
+          <DateField testID="entry.when" value={edit.when} onChange={(t) => set({ when: t })} title="Date and time" max={todayIso()} time />
         </FormRow>
       </Card>
 

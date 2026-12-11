@@ -13,6 +13,7 @@ import { FREQUENCIES, INSURANCE_KEY, POLICY_TYPES, REMIND_DAYS, coverLabel, gues
 import { usePersisted } from '../lib/persisted';
 import { useTheme } from '../lib/theme';
 import { canReadDocs, readImageText, readPdfText } from '../modules/sms-reader';
+import { DateField } from '../components/date-field';
 
 const minorText = (m: number | undefined) => (m ? String(m / 100) : '');
 
@@ -104,7 +105,7 @@ export default function PolicySheet() {
       ['Next due date', due],
       ['End date', end],
     ] as const)
-      if (v.trim() && !isDate(v.trim())) return setError(`${label} must be YYYY-MM-DD`);
+      if (v.trim() && !isDate(v.trim())) return setError(`${label} is not a real date`);
     const opt = (k: string, v: string) => (v.trim() ? { [k]: v.trim() } : {});
     const next: Policy = {
       id: ex?.id ?? newId('pol'),
@@ -195,13 +196,13 @@ export default function PolicySheet() {
 
       <Card>
         <FormRow label="Start date">
-          <FormInput testID="policy.start" value={start} onChange={setStart} placeholder="YYYY-MM-DD" keyboard="numbers-and-punctuation" />
+          <DateField testID="policy.start" value={start} onChange={setStart} title="Policy start" />
         </FormRow>
         <FormRow label="Next due">
-          <FormInput testID="policy.due" value={due} onChange={setDue} placeholder="YYYY-MM-DD" keyboard="numbers-and-punctuation" />
+          <DateField testID="policy.due" value={due} onChange={setDue} title="Next premium due" />
         </FormRow>
         <FormRow label="Ends on">
-          <FormInput testID="policy.end" value={end} onChange={setEnd} placeholder="Optional" keyboard="numbers-and-punctuation" />
+          <DateField testID="policy.end" value={end} onChange={setEnd} title="Policy ends" placeholder="Optional" optional />
         </FormRow>
         <FormRow label="Nominee">
           <FormInput testID="policy.nominee" value={nominee} onChange={setNominee} placeholder="Optional" />

@@ -11,6 +11,8 @@ import { openAttachment, pickDocument, pickPhotos, removeAttachment } from '../l
 import { newId } from '../lib/ids';
 import { usePersisted } from '../lib/persisted';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
+import { todayIso } from '../lib/plans';
 
 const KINDS: PropertyKind[] = ['Apartment', 'Villa', 'House', 'Land', 'Commercial'];
 
@@ -42,7 +44,7 @@ export default function PropertySheet() {
   const save = () => {
     if (!name.trim()) return setError('Name it, like Pune flat');
     if (!(num(value) > 0)) return setError('Add what it is worth today');
-    if (boughtOn && !isDate(boughtOn)) return setError('Bought on as YYYY-MM-DD');
+    if (boughtOn && !isDate(boughtOn)) return setError('Pick when you bought it');
     const item: Property = {
       id: ex?.id ?? newId('prop'),
       name: name.trim(),
@@ -101,7 +103,7 @@ export default function PropertySheet() {
           <FormInput testID="property.bought" value={bought} onChange={setBought} placeholder="Optional" keyboard="decimal-pad" />
         </FormRow>
         <FormRow label="Bought on">
-          <FormInput testID="property.bought-on" value={boughtOn} onChange={setBoughtOn} placeholder="YYYY-MM-DD" keyboard="numbers-and-punctuation" />
+          <DateField testID="property.bought-on" value={boughtOn} onChange={setBoughtOn} title="Bought on" placeholder="Optional" max={todayIso()} optional />
         </FormRow>
         <FormRow label="Loan left" last>
           <FormInput testID="property.loan" value={loan} onChange={setLoan} placeholder="Optional" keyboard="decimal-pad" />

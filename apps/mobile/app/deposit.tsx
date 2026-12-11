@@ -11,6 +11,7 @@ import { DEPOSITS_KEY, depositMaturity, splitMonths, type Deposit } from '../lib
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
 
 /** Add or edit an FD or RD. Shows maturity value, interest and TDS as you type. */
 export default function DepositSheet() {
@@ -63,7 +64,7 @@ export default function DepositSheet() {
 
   const save = () => {
     if (!bank.trim()) return setError('Add the bank name');
-    if (!draft) return setError('Fill amount, rate, start date (YYYY-MM-DD) and the term');
+    if (!draft) return setError('Fill amount, rate, start date and the term');
     // editing keeps fields the form does not show (like the bank's FD number); a copy starts clean
     const kept: Partial<Deposit> = { ...ex };
     delete kept.termDays;
@@ -106,7 +107,7 @@ export default function DepositSheet() {
           <FormInput testID="deposit.rate" value={rate} onChange={setRate} placeholder="7.25" keyboard="decimal-pad" />
         </FormRow>
         <FormRow label="Started on">
-          <FormInput testID="deposit.start" value={start} onChange={setStart} placeholder="YYYY-MM-DD" keyboard="numbers-and-punctuation" />
+          <DateField testID="deposit.start" value={start} onChange={setStart} title="Deposit start" />
         </FormRow>
         <FormRow label="Term" last>
           <View style={{ flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center' }}>

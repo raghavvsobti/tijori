@@ -13,6 +13,7 @@ import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { useMakeReport } from '../lib/use-make-report';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
 
 const INVOICE_NO_KEY = 'byaazInvoiceNo';
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -61,7 +62,7 @@ export default function ByaazLoanSheet() {
     const record = () => {
       const m = tryParseAmount(paid, existing.currency);
       if (!m || m.minor <= 0) return setError('Enter an amount like 5,000');
-      if (!isDate(paidOn) || paidOn < existing.startOn || paidOn > today) return setError('Paid on a date between the loan date and today, as YYYY-MM-DD');
+      if (!isDate(paidOn) || paidOn < existing.startOn || paidOn > today) return setError('Pick a date between the loan date and today');
       setError('');
       patch({ ...existing, payments: [...existing.payments, { id: newId('byp'), on: paidOn, minor: m.minor, ...(paidNote.trim() ? { note: paidNote.trim() } : {}) }] });
       setPaid('');
@@ -105,7 +106,7 @@ export default function ByaazLoanSheet() {
             <GroupLabel>Money received</GroupLabel>
             <Card>
               {field('Amount', <TextInput testID="byaazloan.paid" value={paid} onChangeText={setPaid} placeholder={`${existing.currency} 0.00`} placeholderTextColor={p.chev} keyboardType="decimal-pad" style={input} />)}
-              {field('Paid on', <TextInput testID="byaazloan.paid-on" value={paidOn} onChangeText={setPaidOn} placeholder="YYYY-MM-DD" placeholderTextColor={p.chev} style={input} />)}
+              {field('Paid on', <DateField testID="byaazloan.paid-on" value={paidOn} onChange={setPaidOn} title="Paid on" min={existing.startOn} max={today} />)}
               {field('Note', <TextInput value={paidNote} onChangeText={setPaidNote} placeholder="Cash, UPI…" placeholderTextColor={p.chev} style={input} />, true)}
             </Card>
             {error ? (
@@ -178,8 +179,8 @@ export default function ByaazLoanSheet() {
     if (!person.trim()) return setError('Add the name of the person');
     if (!m || m.minor <= 0) return setError('Enter the amount lent, like 1,00,000');
     if (!(r > 0) || r > 100) return setError('Enter the interest rate, like 2');
-    if (!isDate(startOn) || startOn > today) return setError('Given on a date up to today, as YYYY-MM-DD');
-    if (dueOn && (!isDate(dueOn) || dueOn < startOn)) return setError('Pay back date after the loan date, or leave it empty');
+    if (!isDate(startOn) || startOn > today) return setError('Pick the date given, today or earlier');
+    if (dueOn && (!isDate(dueOn) || dueOn < startOn)) return setError('Pick a pay back date after the loan date, or clear it');
     const next: ByaazLoan = {
       id: existing?.id ?? newId('byz'),
       person: person.trim(),
@@ -206,8 +207,8 @@ export default function ByaazLoanSheet() {
         {field('Given to', <TextInput testID="byaazloan.person" value={person} onChangeText={setPerson} placeholder="Name" placeholderTextColor={p.chev} style={input} />)}
         {field('Phone', <TextInput value={phone} onChangeText={setPhone} placeholder="Optional" placeholderTextColor={p.chev} keyboardType="phone-pad" style={input} />)}
         {field('Amount', <TextInput testID="byaazloan.amount" value={amount} onChangeText={setAmount} placeholder={`${currency} 0.00`} placeholderTextColor={p.chev} keyboardType="decimal-pad" style={input} />)}
-        {field('Given on', <TextInput testID="byaazloan.start" value={startOn} onChangeText={setStartOn} placeholder="YYYY-MM-DD" placeholderTextColor={p.chev} style={input} />)}
-        {field('Pay back by', <TextInput value={dueOn} onChangeText={setDueOn} placeholder="Optional, YYYY-MM-DD" placeholderTextColor={p.chev} style={input} />)}
+        {field('Given on', <DateField testID="byaazloan.start" value={startOn} onChange={setStartOn} title="Given on" max={today} />)}
+        {field('Pay back by', <DateField testID="byaazloan.due-on" value={dueOn} onChange={setDueOn} title="Pay back by" placeholder="Optional" min={startOn} optional />)}
         {field('For', <TextInput value={note} onChangeText={setNote} placeholder="Shop, wedding…" placeholderTextColor={p.chev} style={input} />, true)}
       </Card>
 

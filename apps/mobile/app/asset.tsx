@@ -12,6 +12,8 @@ import { METAL_RATES_KEY, PURITY, metalValueMinor, perGramMinor, type MetalRates
 import { usePersisted } from '../lib/persisted';
 import { syncMetals } from '../lib/price-sync';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
+import { todayIso } from '../lib/plans';
 
 const KINDS: { key: AssetKind; label: string }[] = [
   { key: 'Gold', label: 'Gold' },
@@ -61,7 +63,7 @@ export default function AssetSheet() {
     if (metal && !(num(grams) > 0)) return setError('Add the weight in grams');
     const worth = live ?? Math.round(num(value) * 100);
     if (!(worth > 0)) return setError(metal ? 'No rate yet. Tap Update rate, or type what it is worth' : 'Add what it is worth today');
-    if (boughtOn && !isDate(boughtOn)) return setError('Bought on as YYYY-MM-DD');
+    if (boughtOn && !isDate(boughtOn)) return setError('Pick when you bought it');
     const a: OtherAsset = {
       id: ex?.id ?? newId('ast'),
       name: name.trim() || (metal ? `${metal} ${pur}, ${num(grams)} g` : kind),
@@ -103,7 +105,7 @@ export default function AssetSheet() {
           <FormInput value={invested} onChange={setInvested} placeholder="Optional" keyboard="decimal-pad" />
         </FormRow>
         <FormRow label="Bought on" last>
-          <FormInput value={boughtOn} onChange={setBoughtOn} placeholder="YYYY-MM-DD" keyboard="numbers-and-punctuation" />
+          <DateField testID="asset.bought-on" value={boughtOn} onChange={setBoughtOn} title="Bought on" placeholder="Optional" max={todayIso()} optional />
         </FormRow>
       </Card>
       {metal ? (

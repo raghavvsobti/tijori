@@ -12,6 +12,7 @@ import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { accountLabel } from '../lib/present';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
 
 /** Add or edit a bill: amount, when it's due, how often, and where it's paid from. */
 export default function BillSheet() {
@@ -50,7 +51,7 @@ export default function BillSheet() {
       // Keep the first due date when the day didn't change, so paid months stay lined up.
       dueOn = ex && ex.repeat === 'monthly' && Number(ex.dueOn.slice(8, 10)) === d ? ex.dueOn : nextDue({ dueDay: d, remindDaysBefore: 0 }, today);
     } else {
-      if (!isDate(date)) return setError('Add the due date as YYYY-MM-DD');
+      if (!isDate(date)) return setError('Pick the due date');
       dueOn = date;
     }
     const keywords = words
@@ -121,7 +122,7 @@ export default function BillSheet() {
           </FormRow>
         ) : (
           <FormRow label={repeat === 'once' ? 'Due on' : 'Next due on'}>
-            <FormInput testID="bill.date" value={date} onChange={setDate} placeholder="YYYY-MM-DD" keyboard="numbers-and-punctuation" />
+            <DateField testID="bill.date" value={date} onChange={setDate} title="Due on" />
           </FormRow>
         )}
         <FormRow label="Remind me" last>

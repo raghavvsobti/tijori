@@ -11,6 +11,7 @@ import { uuid } from '../lib/ids';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
 
 const isImageFile = (f: DocFile): boolean => /\.(jpe?g|png|webp|heic|gif)$/i.test(f.name) || /\.(jpe?g|png|webp|heic|gif)$/i.test(f.uri);
 
@@ -64,7 +65,7 @@ export default function DocScreen() {
   const save = () => {
     if (!title.trim()) return setError('Give the document a name');
     if (!files.length) return setError('Add a PDF or a photo');
-    if (expiresOn.trim() && !DATE.test(expiresOn.trim())) return setError('Write the expiry date as YYYY-MM-DD');
+    if (expiresOn.trim() && !DATE.test(expiresOn.trim())) return setError('Pick the expiry date');
     const item: DocItem = {
       id: existing?.id ?? uuid(),
       title: title.trim(),
@@ -100,7 +101,7 @@ export default function DocScreen() {
         {field('Name', <TextInput testID="doc.title" value={title} onChangeText={setTitle} placeholder="e.g. My passport" placeholderTextColor={p.chev} style={input} />)}
         {field('Holder', <TextInput testID="doc.holder" value={holder} onChangeText={setHolder} placeholder="Whose it is" placeholderTextColor={p.chev} style={input} />)}
         {field('Number', <TextInput testID="doc.number" value={number} onChangeText={setNumber} placeholder="Optional" placeholderTextColor={p.chev} autoCapitalize="characters" style={input} />)}
-        {field('Expires', <TextInput testID="doc.expires" value={expiresOn} onChangeText={setExpiresOn} placeholder="YYYY-MM-DD" placeholderTextColor={p.chev} style={input} />)}
+        {field('Expires', <DateField testID="doc.expires" value={expiresOn} onChange={setExpiresOn} title="Expires on" placeholder="Optional" optional />)}
         {field('Note', <TextInput testID="doc.note" value={note} onChangeText={setNote} placeholder="Optional" placeholderTextColor={p.chev} style={input} />, true)}
       </Card>
       {ex?.label ? <Text style={{ marginHorizontal: 4, fontSize: 13, fontWeight: '600', color: ex.status === 'expired' ? p.neg : ex.status === 'soon' ? '#F08A00' : p.sub }}>{ex.label}. Tijori reminds you 30 and 7 days before.</Text> : null}

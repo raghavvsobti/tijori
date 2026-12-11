@@ -18,6 +18,7 @@ import type { Attachment } from '../lib/assets';
 import { usePersisted } from '../lib/persisted';
 import { readReceipt } from '../lib/receipt';
 import { readImageText } from '../modules/sms-reader';
+import { DateField } from '../components/date-field';
 
 type Kind = 'expense' | 'income';
 
@@ -77,7 +78,7 @@ export default function AddLog() {
     }
     const minor = Math.abs(parsed.minor);
     if (!isDate(date) || date > nowLocal().slice(0, 10)) {
-      setError('Date as YYYY-MM-DD, today or earlier');
+      setError('Pick a date, today or earlier');
       return;
     }
     const today = date === nowLocal().slice(0, 10);
@@ -189,15 +190,7 @@ export default function AddLog() {
       <Card>
         <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Text style={{ fontSize: 17, color: p.text, width: 70 }}>Date</Text>
-          <TextInput
-            testID="add-log.date"
-            value={date}
-            onChangeText={setDate}
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={p.chev}
-            keyboardType="numbers-and-punctuation"
-            style={{ ...noOutline, flex: 1, minWidth: 0, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
-          />
+          <DateField testID="add-log.date" value={date} onChange={setDate} title="Date" max={nowLocal().slice(0, 10)} />
         </View>
         {past ? (
           <FormSwitch

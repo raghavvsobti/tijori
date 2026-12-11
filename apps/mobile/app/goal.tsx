@@ -14,6 +14,7 @@ import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { accountLabel } from '../lib/present';
 import { useTheme } from '../lib/theme';
+import { DateField } from '../components/date-field';
 
 type Source = 'log' | 'account' | 'deposit';
 
@@ -77,8 +78,8 @@ export default function GoalSheet() {
   const save = () => {
     if (!name.trim()) return setError('Give the goal a name');
     if (!(num(target) > 0)) return setError('Add a target amount');
-    if (targetOn.trim() && !isDate(targetOn.trim())) return setError('Target date must be YYYY-MM-DD');
-    if (!isDate(startOn)) return setError('Start date must be YYYY-MM-DD');
+    if (targetOn.trim() && !isDate(targetOn.trim())) return setError('Pick a real target date');
+    if (!isDate(startOn)) return setError('Pick the start date');
     if (source !== 'log' && !link) return setError(source === 'account' ? 'Pick an account' : 'Pick a deposit');
     const g: Goal = { ...draft, id: ex?.id ?? newId('goal') };
     setGoals(ex ? goals.map((x) => (x.id === ex.id ? g : x)) : [...goals, g]);
@@ -99,10 +100,10 @@ export default function GoalSheet() {
           <FormInput testID="goal.target" value={target} onChange={setTarget} placeholder={`${currency} 0`} keyboard="decimal-pad" />
         </FormRow>
         <FormRow label="Reach it by">
-          <FormInput testID="goal.date" value={targetOn} onChange={setTargetOn} placeholder="YYYY-MM-DD" keyboard="numbers-and-punctuation" />
+          <DateField testID="goal.date" value={targetOn} onChange={setTargetOn} title="Reach it by" placeholder="Optional" min={todayIso()} optional />
         </FormRow>
         <FormRow label="Started on" last>
-          <FormInput testID="goal.start" value={startOn} onChange={setStartOn} placeholder="YYYY-MM-DD" keyboard="numbers-and-punctuation" />
+          <DateField testID="goal.start" value={startOn} onChange={setStartOn} title="Started on" />
         </FormRow>
       </Card>
       {currencies.length > 1 ? (
