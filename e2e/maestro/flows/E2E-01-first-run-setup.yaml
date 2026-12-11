@@ -21,6 +21,8 @@ tags: [smoke, onboarding]
 - inputText: "3215"
 - tapOn: { id: "setup.next" }
 - tapOn: { id: "setup.skip-history" }
+- assertVisible: { id: "tour.slide.welcome" }
+- tapOn: { id: "tour.skip" }
 - assertVisible: { id: "home.networth.AED" }
 - assertVisible: { id: "home.networth.USD" }
 - assertVisible: { id: "home.networth.INR" }

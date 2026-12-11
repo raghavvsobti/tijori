@@ -36,7 +36,7 @@ export default function Setup() {
   const finish = () => {
     const minor = tryParseAmount(cashAmount, primary)?.minor ?? 0;
     completeSetup({ currencies, banks, customBanks, openingCashMinor: minor });
-    router.replace('/(tabs)');
+    router.replace({ pathname: '/tour', params: { from: 'setup' } });
   };
 
   const head: Record<number, [string, string]> = {

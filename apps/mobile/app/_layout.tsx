@@ -36,6 +36,7 @@ export default function RootLayout() {
             <Stack.Screen name="sign-in" />
             <Stack.Screen name="setup" />
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="tour" options={{ animation: 'fade', gestureEnabled: false }} />
             <Stack.Screen name="prompt" options={{ presentation: 'modal' }} />
             <Stack.Screen name="notif-open" options={{ animation: 'none' }} />
             <Stack.Screen name="add-log" options={{ presentation: 'modal' }} />

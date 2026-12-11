@@ -80,6 +80,10 @@ export default function Settings() {
 
   return (
     <Screen title="Settings">
+      <Card>
+        <SettingRow testID="settings.guide" icon="book" iconTone="blue" label="Guide" hint="Short steps for every feature" onPress={() => router.push('/guide')} />
+        <SettingRow testID="settings.tour" icon="gift" iconTone="pink" label="App tour" hint="Ten cards, one minute" onPress={() => router.push('/tour')} last />
+      </Card>
       <View style={{ gap: 6 }}>
         <Card>
           <SettingRow label="Track bank messages" switchValue={trackingOn} onSwitch={setTracking} testID="settings.tracking" last />

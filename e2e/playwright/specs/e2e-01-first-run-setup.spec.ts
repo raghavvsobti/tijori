@@ -21,6 +21,8 @@ test('E2E-01 · first run setup', async ({ page }) => {
   await byId(page, 'setup.opening.cash.amount').fill('3215');
   await byId(page, 'setup.next').click();
   await byId(page, 'setup.skip-history').click();
+  await expect(byId(page, 'tour.slide.welcome')).toBeVisible();
+  await byId(page, 'tour.skip').click();
 
   await expect(byId(page, 'home.networth.AED')).toBeVisible();
   await expect(byId(page, 'home.networth.USD')).toBeVisible();

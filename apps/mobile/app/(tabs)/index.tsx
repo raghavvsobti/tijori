@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { HomeTips } from '../../components/home-tips';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/text';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
@@ -109,6 +110,7 @@ export default function Home() {
         <Pill testID="home.recap" label="Today's recap" dot={p.accent} onPress={() => router.push('/recap')} />
         {demo ? <Pill testID="home.demo" label="Demo mode" dot={tone(p, 'orange').fg} onPress={() => router.replace('/settings')} /> : null}
       </View>
+      <HomeTips />
 
       {currencies.length > 0 ? (
         <View style={{ gap: 8 }}>
