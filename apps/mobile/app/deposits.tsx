@@ -8,7 +8,8 @@ import { bankKey, depositBankCounts, principalOf, viewDeposits, type DepositSort
 import { useAppState } from '../lib/app-state';
 import { todayIso } from '../lib/plans';
 import { CURRENCY_NAME } from '../lib/present';
-import { DEPOSITS_KEY, depositMaturity, depositProgress, type Deposit } from '../lib/investments';
+import { DEPOSITS_KEY, depositMaturity, depositNow, depositProgress, termLabel, type Deposit } from '../lib/investments';
+import { dayMonthYear, timeUntil } from '../lib/calendar';
 import { usePersisted } from '../lib/persisted';
 import { tone, useTheme } from '../lib/theme';
 
@@ -72,7 +73,7 @@ export default function Deposits() {
           />
           {[...byCur.entries()].map(([c, list]) => {
             const principal = list.reduce((s, d) => s + principalOf(d), 0);
-            const atMaturity = list.reduce((s, d) => s + depositMaturity(d).maturityValue.minor, 0);
+            const atMaturity = list.reduce((s, d) => s + depositMaturity(depositNow(d, today).term).maturityValue.minor, 0);
             return (
               <View key={c} style={{ gap: 6 }}>
                 <GroupLabel>{CURRENCY_NAME[c] ?? c}</GroupLabel>
@@ -85,7 +86,7 @@ export default function Deposits() {
                 </Card>
                 <Card>
                   {list.map((d, i) => {
-                    const m = depositMaturity(d);
+                    const m = depositMaturity(depositNow(d, today).term);
                     const prog = depositProgress(d, today);
                     const soon = prog.daysLeft >= 0 && prog.daysLeft <= 30;
                     const done = prog.daysLeft < 0;
@@ -97,8 +98,7 @@ export default function Deposits() {
                           icon="bank"
                           iconTone={d.kind === 'RD' ? 'teal' : 'blue'}
                           title={`${d.bank} · ${d.kind} · ${fmt(d.amountMinor, c)}${d.kind === 'RD' ? '/mo' : ''}`}
-                          meta={`${d.ratePct}% · ${done ? 'Matured' : soon ? `${d.autoRenew ? 'Renews' : 'Matures'} in ${prog.daysLeft} day${prog.daysLeft === 1 ? '' : 's'}` : `${d.autoRenew ? 'Renews' : 'Matures'} ${m.maturesOn}`}`}
-                          metaColor={soon || done ? tone(p, 'orange').fg : p.sub}
+                          meta={`${d.ratePct}% · ${termLabel(d)}${prog.renewals ? ` · renewed ${prog.renewals}×` : ''}`}
                           trailing={
                             <View style={{ alignItems: 'flex-end', gap: 3 }}>
                               <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>{fmt(m.maturityValue.minor, c)}</Text>
@@ -113,6 +113,9 @@ export default function Deposits() {
                         />
                         <View style={{ paddingLeft: 60, paddingRight: 16, paddingBottom: 12, marginTop: -4 }}>
                           <Bar pct={done ? 100 : prog.pct} color={soon ? tone(p, 'orange').fg : tone(p, 'blue').fg} />
+                          <Text testID={`deposits.matures.${d.bank}`} style={{ marginTop: 6, fontSize: 13, fontWeight: soon || done ? '600' : '400', color: soon || done ? tone(p, 'orange').fg : p.sub }}>
+                            {done ? `Matured on ${dayMonthYear(prog.maturesOn)}, ${timeUntil(today, prog.maturesOn)}` : `${d.autoRenew ? 'Renews' : 'Matures'} on ${dayMonthYear(prog.maturesOn)}, ${timeUntil(today, prog.maturesOn)}`}
+                          </Text>
                         </View>
                       </View>
                     );

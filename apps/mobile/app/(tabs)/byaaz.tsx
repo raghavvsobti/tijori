@@ -7,7 +7,7 @@ import { HeroCard, heroInk } from '../../components/hero';
 import { Text } from '../../components/text';
 import { Card, CircleButton, Empty, GroupLabel, PrimaryButton, Row, Screen, Segmented } from '../../components/ui';
 import { useAppState } from '../../lib/app-state';
-import { BYAAZ_KEY, bookData, dmy, rateLabel, statement, totals, type ByaazLoan } from '../../lib/byaaz';
+import { BYAAZ_KEY, bookData, collectEvery, dmy, forecast, nextDues, rateLabel, spanLabel, statement, totals, type ByaazLoan } from '../../lib/byaaz';
 import { nowLocal } from '../../lib/clock';
 import { usePersisted } from '../../lib/persisted';
 import { todayIso } from '../../lib/plans';
@@ -31,6 +31,20 @@ export default function Byaaz() {
   const mine = loans.filter((l) => l.currency === cur).map((l) => ({ l, s: statement(l, today) }));
   const open = mine.filter((x) => !x.s.settled).sort((a, b) => Number(b.s.overdue) - Number(a.s.overdue) || b.s.totalDue - a.s.totalDue);
   const done = mine.filter((x) => x.s.settled);
+  const dues = nextDues(
+    loans.filter((l) => l.currency === cur),
+    today,
+  );
+  const year = forecast(
+    loans.filter((l) => l.currency === cur),
+    today,
+    12,
+  )[0];
+  const inDays = (on: string) => Math.round((Date.parse(on) - Date.parse(today)) / 86400000);
+  const when = (on: string) => {
+    const n = inDays(on);
+    return n <= 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 31 ? `In ${n} days` : `In ${spanLabel(n / 30)}`;
+  };
   const addNew = () => router.push('/byaaz-loan');
   const report = () => {
     const data = bookData(loans, { today, now: nowLocal(), lender: settings.get('userName') ?? '' });
@@ -73,6 +87,43 @@ export default function Byaaz() {
             </View>
           </HeroCard>
 
+          {dues.length ? (
+            <>
+              <GroupLabel>Upcoming</GroupLabel>
+              <Card>
+                {dues.map((d, i) => {
+                  const l = loans.find((x) => x.id === d.loanId)!;
+                  return (
+                    <Row
+                      key={d.loanId}
+                      testID={`byaaz.due.${i}`}
+                      icon="calendar"
+                      iconTone={d.lateMinor ? 'red' : inDays(d.on) <= 7 ? 'orange' : 'gray'}
+                      title={d.person}
+                      meta={`${dmy(d.on)} · ${when(d.on)}${d.lateMinor ? ` · ${fmt(d.lateMinor)} unpaid` : ''} · ${collectEvery(l) === 'month' ? 'monthly' : 'yearly'}`}
+                      {...(d.lateMinor ? { metaColor: p.neg } : {})}
+                      value={fmt(d.dueMinor)}
+                      subValue={`+${fmt(d.interestMinor)} this ${collectEvery(l)}`}
+                      chevron
+                      onPress={() => router.push(`/byaaz-loan?id=${d.loanId}`)}
+                      last={i === dues.length - 1}
+                    />
+                  );
+                })}
+              </Card>
+              {year && year.total > 0 ? (
+                <Text testID="byaaz.forecast" style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
+                  Next 12 months: about {fmt(year.total)} in interest if every loan runs on as it is. Busiest month{' '}
+                  {(() => {
+                    const top = year.byMonth.reduce((a, b) => (b.minor > a.minor ? b : a));
+                    return `${dmy(`${top.ym}-01`).replace(/^1 /, '')}, ${fmt(top.minor)}`;
+                  })()}
+                  .
+                </Text>
+              ) : null}
+            </>
+          ) : null}
+
           {open.length ? (
             <>
               <GroupLabel>Open loans</GroupLabel>
@@ -84,7 +135,7 @@ export default function Byaaz() {
                     icon="givetake"
                     iconTone={s.overdue ? 'red' : 'green'}
                     title={l.person}
-                    meta={`${rateLabel(l)} since ${dmy(l.startOn)}${s.overdue ? ', overdue' : ''}`}
+                    meta={`${rateLabel(l)}, ${collectEvery(l) === 'month' ? 'paid monthly' : 'paid yearly'}${s.overdue ? ', overdue' : ''}`}
                     {...(s.overdue ? { metaColor: p.neg } : {})}
                     value={fmt(s.totalDue)}
                     subValue={`${fmt(s.interestDue)} interest`}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookData, invoiceData, monthsApart, statement, totals, type ByaazLoan } from './byaaz';
+import { bookData, forecast, invoiceData, monthsApart, nextDues, statement, totals, upcoming, type ByaazLoan } from './byaaz';
 import { reportHtml } from './report-html';
 
 const loan = (over: Partial<ByaazLoan> = {}): ByaazLoan => ({ id: 'l1', person: 'Ramesh', currency: 'INR', principalMinor: 100_000_00, ratePct: 2, per: 'month', kind: 'simple', startOn: '2026-01-10', payments: [], ...over });
@@ -73,9 +73,51 @@ describe('byaaz', () => {
     expect(html).toContain('BYZ-0001');
     expect(html).toContain('Rs 81,600');
     expect(html).toContain('Payment: UPI');
-    expect(inv.blocks.map((b) => b.title)).toEqual(['Amount to pay (INR)', 'Loan terms', 'Account so far', 'If paid later']);
+    expect(inv.blocks.map((b) => b.title)).toEqual(['Amount to pay (INR)', 'Loan terms', 'Account so far', 'Next interest dates (monthly)', 'If paid later']);
     const book = bookData([l, loan({ id: 'l2', person: 'Sita' })], { today: '2026-04-10', now: '2026-04-10T10:00', lender: 'Raghav' });
-    expect(book.blocks.map((b) => b.type)).toEqual(['kpis', 'donut', 'table', 'table']);
+    expect(book.blocks.map((b) => b.title)).toEqual(['Summary (INR)', 'Who owes how much (INR)', 'Loans (INR)', 'Upcoming interest (INR)', 'Money received (INR)']);
     expect(reportHtml(book)).toContain('Who owes how much');
+  });
+});
+
+describe('byaaz upcoming', () => {
+  it('lists the next monthly dates with the interest each brings', () => {
+    const l = loan({ startOn: '2026-07-11' });
+    const next = upcoming(l, '2026-12-11');
+    expect(next.map((d) => d.on)).toEqual(['2026-12-11', '2027-01-11', '2027-02-11', '2027-03-11', '2027-04-11', '2027-05-11']);
+    expect(next[1]).toMatchObject({ interestMinor: 2_000_00, dueMinor: 12_000_00 });
+    // four earlier months went unpaid: they show as late on the next date
+    expect(next[0]).toMatchObject({ first: true, interestMinor: 2_000_00, dueMinor: 10_000_00, lateMinor: 8_000_00 });
+  });
+
+  it('uses the stated cycle: yearly interest falls once a year', () => {
+    const l = loan({ startOn: '2026-01-10', ratePct: 24, per: 'year' });
+    const next = upcoming(l, '2026-03-01');
+    expect(next.map((d) => d.on)).toEqual(['2027-01-10', '2028-01-10', '2029-01-10']);
+    expect(next[0]).toMatchObject({ interestMinor: 24_000_00, lateMinor: 0 });
+    expect(next[1]!.interestMinor).toBe(24_000_00);
+    expect(upcoming({ ...l, collect: 'month' }, '2026-03-01')[0]!.on).toBe('2026-03-10');
+  });
+
+  it('counts payments made so far and stops at the pay back date or once settled', () => {
+    const l = loan({ startOn: '2026-10-11', dueOn: '2027-01-20', payments: [{ id: 'p', on: '2026-11-11', minor: 52_000_00 }] });
+    const next = upcoming(l, '2026-12-01');
+    expect(next.map((d) => d.on)).toEqual(['2026-12-11', '2027-01-11']);
+    expect(next[0]!.dueMinor).toBe(1_000_00);
+    expect(upcoming(loan({ closedOn: '2026-02-01' }), '2026-12-11')).toEqual([]);
+  });
+
+  it('puts the next date of every loan in order and forecasts the year', () => {
+    const a = loan({ id: 'a', startOn: '2026-11-20' });
+    const b = loan({ id: 'b', person: 'Sita', startOn: '2026-11-15', principalMinor: 50_000_00 });
+    expect(nextDues([a, b], '2026-12-11').map((d) => d.loanId)).toEqual(['b', 'a']);
+    const [f] = forecast([a, b], '2026-12-11', 3);
+    expect(f!.byMonth.map((m) => m.ym)).toEqual(['2026-12', '2027-01', '2027-02']);
+    expect(f!.byMonth[1]!.minor).toBe(3_000_00);
+  });
+
+  it('marks payment rows so they can be changed', () => {
+    const s = statement(loan({ payments: [{ id: 'p9', on: '2026-02-10', minor: 100 }] }), '2026-03-10');
+    expect(s.rows.find((r) => r.what === 'Payment')?.paymentId).toBe('p9');
   });
 });

@@ -1,3 +1,4 @@
+import { dayMonthYear } from './calendar';
 import { addDays, addMonths, daysBetween, fdMaturity, holdingValue, money, rdMaturity, type CurrencyCode, type DepositType, type IsoDate, type Maturity, type Money } from '@tijori/core';
 
 export const DEPOSITS_KEY = 'deposits';
@@ -101,11 +102,27 @@ export function depositHeld(d: Deposit, today: IsoDate): number {
   return d.amountMinor * months;
 }
 
-export function depositProgress(d: Deposit, today: IsoDate): { pct: number; daysLeft: number; maturesOn: IsoDate } {
-  const maturesOn = depositEnd(d);
-  const total = Math.max(1, daysBetween(d.startOn, maturesOn));
-  const done = Math.min(total, Math.max(0, daysBetween(d.startOn, today)));
-  return { pct: Math.round((done / total) * 100), daysLeft: daysBetween(today, maturesOn), maturesOn };
+/**
+ * The term running today. A deposit that renews by itself starts a new term of the same length on the day the
+ * last one ended; an FD carries its maturity value into the next term. Others stay on their one term.
+ */
+export function depositNow(d: Deposit, today: IsoDate): { term: Deposit; renewals: number } {
+  let term = d;
+  let renewals = 0;
+  while (d.autoRenew && d.termMonths + (d.termDays ?? 0) > 0 && depositEnd(term) < today && renewals < 600) {
+    const next = depositEnd(term);
+    term = { ...term, startOn: next, ...(d.kind === 'FD' ? { amountMinor: depositMaturity(term).maturityValue.minor } : {}) };
+    renewals++;
+  }
+  return { term, renewals };
+}
+
+export function depositProgress(d: Deposit, today: IsoDate): { pct: number; daysLeft: number; maturesOn: IsoDate; renewals: number } {
+  const { term, renewals } = depositNow(d, today);
+  const maturesOn = depositEnd(term);
+  const total = Math.max(1, daysBetween(term.startOn, maturesOn));
+  const done = Math.min(total, Math.max(0, daysBetween(term.startOn, today)));
+  return { pct: Math.round((done / total) * 100), daysLeft: daysBetween(today, maturesOn), maturesOn, renewals };
 }
 
 export function sipValue(s: Sip): { value: number; gain: number; gainPct: number } {
@@ -156,7 +173,7 @@ export function remindersFor(deposits: readonly Deposit[], sips: readonly Sip[],
   const today = now.slice(0, 10);
   const out: Reminder[] = [];
   for (const d of deposits) {
-    const m = depositMaturity(d);
+    const m = depositMaturity(depositNow(d, today).term);
     const what = `${d.bank} ${d.kind} of ${fmt(d.amountMinor, d.currency)}${d.kind === 'RD' ? '/month' : ''}`;
     const verb = d.autoRenew ? 'renews' : 'matures';
     if (d.remindDays > 0)
@@ -164,14 +181,14 @@ export function remindersFor(deposits: readonly Deposit[], sips: readonly Sip[],
         id: `dep-${d.id}-early`,
         at: `${addDays(m.maturesOn, -d.remindDays)}T09:00`,
         title: `${d.kind} ${verb} in ${d.remindDays} day${d.remindDays === 1 ? '' : 's'}`,
-        text: `${what} ${verb} on ${m.maturesOn}. ${fmt(m.maturityValue.minor, d.currency)} at maturity.`,
+        text: `${what} ${verb} on ${dayMonthYear(m.maturesOn)}. ${fmt(m.maturityValue.minor, d.currency)} at maturity.`,
       });
     out.push({ id: `dep-${d.id}-day`, at: `${m.maturesOn}T09:00`, title: `${d.kind} ${verb} today`, text: `${what}: ${fmt(m.maturityValue.minor, d.currency)}. ${d.autoRenew ? 'Check the new rate.' : 'Decide where the money goes.'}` });
   }
   for (const s of sips) {
     if (!(s.monthlyMinor > 0)) continue;
     const next = nextSipDate(s, today);
-    out.push({ id: `sip-${s.id}`, at: `${addDays(next, -1)}T19:00`, title: `SIP tomorrow: ${s.name}`, text: `${fmt(s.monthlyMinor, s.currency)} goes out on ${next}. Keep the balance ready.` });
+    out.push({ id: `sip-${s.id}`, at: `${addDays(next, -1)}T19:00`, title: `SIP tomorrow: ${s.name}`, text: `${fmt(s.monthlyMinor, s.currency)} goes out on ${dayMonthYear(next)}. Keep the balance ready.` });
   }
   return out.filter((r) => r.at > now).sort((a, b) => a.at.localeCompare(b.at));
 }
@@ -190,13 +207,19 @@ export function upcomingInvestments(deposits: readonly Deposit[], sips: readonly
   for (const d of deposits) {
     const p = depositProgress(d, today);
     if (p.daysLeft >= 0 && p.daysLeft <= 30)
-      items.push({ id: d.id, on: p.maturesOn, kind: 'deposit', title: `${d.bank} ${d.kind} ${d.autoRenew ? 'renews' : 'matures'}`, meta: p.daysLeft === 0 ? 'Today' : `In ${p.daysLeft} day${p.daysLeft === 1 ? '' : 's'} · ${p.maturesOn}` });
+      items.push({
+        id: d.id,
+        on: p.maturesOn,
+        kind: 'deposit',
+        title: `${d.bank} ${d.kind} ${d.autoRenew ? 'renews' : 'matures'}`,
+        meta: p.daysLeft === 0 ? 'Today' : `In ${p.daysLeft} day${p.daysLeft === 1 ? '' : 's'} · ${dayMonthYear(p.maturesOn)}`,
+      });
   }
   for (const s of sips) {
     if (!(s.monthlyMinor > 0)) continue;
     const next = nextSipDate(s, today);
     const n = daysBetween(today, next);
-    if (n <= 7) items.push({ id: s.id, on: next, kind: 'sip', title: `SIP · ${s.name}`, meta: n === 0 ? 'Today' : `In ${n} day${n === 1 ? '' : 's'} · ${next}` });
+    if (n <= 7) items.push({ id: s.id, on: next, kind: 'sip', title: `SIP · ${s.name}`, meta: n === 0 ? 'Today' : `In ${n} day${n === 1 ? '' : 's'} · ${dayMonthYear(next)}` });
   }
   return items.sort((a, b) => a.on.localeCompare(b.on));
 }

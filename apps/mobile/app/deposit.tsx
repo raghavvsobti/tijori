@@ -7,6 +7,7 @@ import { FormInput, FormRow, FormSwitch, isDate, num } from '../components/form'
 import { Card, GroupLabel, NavLink, Segmented, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { newId } from '../lib/ids';
+import { niceDate, timeUntil } from '../lib/calendar';
 import { DEPOSITS_KEY, depositMaturity, splitMonths, type Deposit } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
@@ -139,8 +140,11 @@ export default function DepositSheet() {
               <Text testID="deposit.maturity" style={{ fontSize: 26, fontWeight: '700', color: p.text }}>
                 {fmt(m.maturityValue.minor)}
               </Text>
-              <Text style={{ fontSize: 15, color: p.sub }}>{m.maturesOn}</Text>
+              <Text testID="deposit.matures-on" style={{ fontSize: 15, fontWeight: '600', color: p.text }}>
+                {niceDate(m.maturesOn)}
+              </Text>
             </View>
+            <Text style={{ fontSize: 13, color: p.sub, marginTop: -4, textAlign: 'right' }}>Matures {timeUntil(todayIso(), m.maturesOn)}</Text>
             {[
               ['Interest', fmt(m.interest.minor)],
               [`TDS (${currency === 'INR' ? type : 'none'})`, currency === 'INR' ? `−${fmt(m.tds.minor)}` : fmt(0)],

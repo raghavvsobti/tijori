@@ -4,7 +4,7 @@ import { cardDueDate, cardName, isCard, type CardSettings } from './cards';
 import type { UpcomingPremium } from './insurance';
 import { endsOn, loanRows, type Loan } from './loans';
 import type { Person } from './persisted';
-import { depositMaturity, depositProgress, nextSipDate, type Deposit, type Sip } from './investments';
+import { depositMaturity, depositNow, depositProgress, nextSipDate, type Deposit, type Sip } from './investments';
 
 export type UpcomingTag = 'Bill' | 'SIP' | 'FD' | 'RD' | 'Card' | 'Insurance' | 'EMI' | 'Give' | 'Take';
 
@@ -100,7 +100,7 @@ export function upcomingRows(src: UpcomingSources, today: IsoDate, days = 30): U
       name: `${d.bank} ${d.kind}`,
       tag: d.kind,
       meta: d.autoRenew ? 'Renews' : 'Matures',
-      amountMinor: depositMaturity(d).maturityValue.minor,
+      amountMinor: depositMaturity(depositNow(d, today).term).maturityValue.minor,
       currency: d.currency,
       direction: 'in',
       href: `/deposit?id=${d.id}`,

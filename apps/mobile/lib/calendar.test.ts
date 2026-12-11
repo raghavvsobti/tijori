@@ -32,3 +32,15 @@ describe('calendar', () => {
     expect(quickDates('2026-12-11', '2026-12-09', '2026-12-11').map((q) => q.label)).toEqual(['Today', 'Yesterday']);
   });
 });
+
+describe('date words', () => {
+  it('says how far a date is', async () => {
+    const { dayMonthYear, timeUntil } = await import('./calendar');
+    expect(dayMonthYear('2027-06-14')).toBe('14 Jun 2027');
+    expect(timeUntil('2026-12-11', '2026-12-11')).toBe('today');
+    expect(timeUntil('2026-12-11', '2026-12-14')).toBe('in 3 days');
+    expect(timeUntil('2026-12-11', '2027-06-14')).toBe('in 6 months');
+    expect(timeUntil('2026-12-11', '2028-02-11')).toBe('in 1 year 2 months');
+    expect(timeUntil('2026-12-11', '2026-12-01')).toBe('10 days ago');
+  });
+});

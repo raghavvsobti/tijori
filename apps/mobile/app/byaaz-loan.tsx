@@ -6,7 +6,7 @@ import { Text, TextInput } from '../components/text';
 import { Card, GroupLabel, NavLink, PrimaryButton, Row, Segmented, SheetScreen, noOutline } from '../components/ui';
 import { tryParseAmount } from '../lib/amount';
 import { useAppState } from '../lib/app-state';
-import { BYAAZ_KEY, dmy, invoiceData, rateLabel, spanLabel, statement, type ByaazLoan } from '../lib/byaaz';
+import { BYAAZ_KEY, collectEvery, collectLabel, dmy, invoiceData, rateLabel, spanLabel, statement, upcoming, type ByaazLoan } from '../lib/byaaz';
 import { nowLocal } from '../lib/clock';
 import { newId } from '../lib/ids';
 import { usePersisted } from '../lib/persisted';
@@ -16,6 +16,8 @@ import { useTheme } from '../lib/theme';
 import { DateField } from '../components/date-field';
 
 const INVOICE_NO_KEY = 'byaazInvoiceNo';
+/** Months from a to b, for "in 3 days" or "in 1 month". */
+const monthsUntil = (a: string, b: string): number => Math.max(0, (Date.parse(b) - Date.parse(a)) / 86400000 / 30);
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
 /** A new loan given at interest, or (with ?id=) its account: payments, invoice, close. `?edit=1` changes the terms. */
@@ -42,6 +44,8 @@ export default function ByaazLoanSheet() {
   const [paid, setPaid] = useState('');
   const [paidOn, setPaidOn] = useState(today);
   const [paidNote, setPaidNote] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [collect, setCollect] = useState<'month' | 'year' | null>(existing?.collect ?? null);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState<'' | 'delete' | 'close'>('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/byaaz'));
@@ -64,10 +68,32 @@ export default function ByaazLoanSheet() {
       if (!m || m.minor <= 0) return setError('Enter an amount like 5,000');
       if (!isDate(paidOn) || paidOn < existing.startOn || paidOn > today) return setError('Pick a date between the loan date and today');
       setError('');
-      patch({ ...existing, payments: [...existing.payments, { id: newId('byp'), on: paidOn, minor: m.minor, ...(paidNote.trim() ? { note: paidNote.trim() } : {}) }] });
-      setPaid('');
-      setPaidNote('');
+      const pay = { id: editing ?? newId('byp'), on: paidOn, minor: m.minor, ...(paidNote.trim() ? { note: paidNote.trim() } : {}) };
+      patch({ ...existing, payments: editing ? existing.payments.map((x) => (x.id === editing ? pay : x)) : [...existing.payments, pay] });
+      clearForm();
     };
+    const clearForm = () => {
+      setEditing(null);
+      setPaid('');
+      setPaidOn(today);
+      setPaidNote('');
+      setError('');
+    };
+    const startEdit = (id: string) => {
+      const x = existing.payments.find((q) => q.id === id);
+      if (!x) return;
+      setEditing(id);
+      setPaid(String(x.minor / 100));
+      setPaidOn(x.on);
+      setPaidNote(x.note ?? '');
+      setError('');
+    };
+    const dropPayment = () => {
+      if (!editing) return;
+      patch({ ...existing, payments: existing.payments.filter((x) => x.id !== editing) });
+      clearForm();
+    };
+    const next = upcoming(existing, today);
     const invoice = () => {
       const n = Number(settings.get(INVOICE_NO_KEY) ?? '0') + 1;
       settings.set(INVOICE_NO_KEY, String(n));
@@ -94,16 +120,47 @@ export default function ByaazLoanSheet() {
         </View>
         <Card>
           <Row icon="cash" iconTone="green" title={`Given ${dmy(existing.startOn)}`} meta={`${spanLabel(s.months)} ago`} value={fmt(existing.principalMinor)} />
-          <Row icon="income" iconTone="orange" title="Interest" meta={rateLabel(existing)} value={s.settled ? fmt(s.interestCharged) : fmt(s.perMonth)} subValue={s.settled ? 'charged in all' : 'each month now'} />
+          <Row
+            icon="income"
+            iconTone="orange"
+            title="Interest"
+            meta={`${rateLabel(existing)} · ${collectLabel(existing).toLowerCase()}`}
+            value={s.settled ? fmt(s.interestCharged) : fmt(collectEvery(existing) === 'year' ? s.perMonth * 12 : s.perMonth)}
+            subValue={s.settled ? 'charged in all' : collectEvery(existing) === 'year' ? 'each year now' : 'each month now'}
+          />
           <Row icon="check" iconTone="blue" title="Paid so far" meta={`${fmt(s.interestPaid)} interest, ${fmt(s.principalPaid)} principal`} value={fmt(s.paid)} last={!existing.dueOn && !existing.phone && !existing.note} />
           {existing.dueOn ? <Row icon="calendar" iconTone={s.overdue ? 'red' : 'gray'} title="Pay back by" value={dmy(existing.dueOn)} last={!existing.phone && !existing.note} /> : null}
           {existing.phone ? <Row icon="call" iconTone="gray" title="Phone" value={existing.phone} last={!existing.note} /> : null}
           {existing.note ? <Row icon="tag" iconTone="gray" title="For" value={existing.note} last /> : null}
         </Card>
 
-        {s.settled ? null : (
+        {next.length ? (
           <>
-            <GroupLabel>Money received</GroupLabel>
+            <GroupLabel>{collectEvery(existing) === 'month' ? 'Upcoming interest, monthly' : 'Upcoming interest, yearly'}</GroupLabel>
+            <Card>
+              {next.map((d, i) => (
+                <Row
+                  key={d.on}
+                  testID={`byaazloan.next.${i}`}
+                  icon="calendar"
+                  iconTone={i === 0 ? (d.lateMinor ? 'red' : 'orange') : 'gray'}
+                  title={dmy(d.on)}
+                  meta={i === 0 ? (d.lateMinor ? `${fmt(d.lateMinor)} unpaid from before` : d.on === today ? 'Due today' : `In ${spanLabel(monthsUntil(today, d.on))}`) : `${fmt(d.dueMinor)} waiting if unpaid`}
+                  {...(i === 0 && d.lateMinor ? { metaColor: p.neg } : {})}
+                  value={`+${fmt(d.interestMinor)}`}
+                  {...(i === 0 ? { subValue: `${fmt(d.dueMinor)} due then` } : {})}
+                  {...(i === 0 && !editing ? { chevron: true, onPress: () => setPaid(String((d.on > today ? s.interestDue : d.dueMinor) / 100)) } : {})}
+                  last={i === next.length - 1}
+                />
+              ))}
+            </Card>
+            <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, marginHorizontal: 4 }}>Expected amounts if nothing more is paid. Tap the first date to fill the interest due today below. Change the cycle with Edit.</Text>
+          </>
+        ) : null}
+
+        {s.settled && !editing ? null : (
+          <>
+            <GroupLabel>{editing ? 'Change payment' : 'Money received'}</GroupLabel>
             <Card>
               {field('Amount', <TextInput testID="byaazloan.paid" value={paid} onChangeText={setPaid} placeholder={`${existing.currency} 0.00`} placeholderTextColor={p.chev} keyboardType="decimal-pad" style={input} />)}
               {field('Paid on', <DateField testID="byaazloan.paid-on" value={paidOn} onChange={setPaidOn} title="Paid on" min={existing.startOn} max={today} />)}
@@ -116,7 +173,17 @@ export default function ByaazLoanSheet() {
             ) : (
               <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, marginHorizontal: 4 }}>A payment clears the interest first. What is left comes off the principal.</Text>
             )}
-            <PrimaryButton testID="byaazloan.record" label="Record payment" onPress={record} />
+            <PrimaryButton testID="byaazloan.record" label={editing ? 'Save change' : 'Record payment'} onPress={record} />
+            {editing ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <PrimaryButton testID="byaazloan.pay-cancel" tone="plain" label="Cancel" onPress={clearForm} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <PrimaryButton testID="byaazloan.pay-delete" tone="plain" label="Delete payment" onPress={dropPayment} />
+                </View>
+              </View>
+            ) : null}
           </>
         )}
         <PrimaryButton testID="byaazloan.invoice" tone={s.settled ? 'accent' : 'plain'} label={s.settled ? 'Make final statement' : 'Make invoice'} onPress={invoice} />
@@ -133,6 +200,7 @@ export default function ByaazLoanSheet() {
               meta={`${dmy(r.date)} · left ${fmt(r.principalAfter + r.interestDueAfter)}`}
               value={r.what === 'Payment' ? `-${fmt(r.paidMinor)}` : r.what === 'Loan given' ? fmt(r.principalAfter) : `+${fmt(r.interestMinor)}`}
               {...(r.what === 'Payment' && r.interestMinor ? { subValue: `+${fmt(r.interestMinor)} interest` } : {})}
+              {...(r.paymentId ? { chevron: true, onPress: () => startEdit(r.paymentId!) } : {})}
               last={i === rows.length - 1}
             />
           ))}
@@ -190,6 +258,7 @@ export default function ByaazLoanSheet() {
       per,
       kind,
       startOn,
+      ...(collect && collect !== per ? { collect } : {}),
       payments: existing?.payments.filter((x) => x.on >= startOn) ?? [],
       ...(phone.trim() ? { phone: phone.trim() } : {}),
       ...(dueOn ? { dueOn } : {}),
@@ -231,6 +300,16 @@ export default function ByaazLoanSheet() {
         ]}
         value={kind}
         onChange={setKind}
+      />
+      <GroupLabel>Interest is paid</GroupLabel>
+      <Segmented<'month' | 'year'>
+        testID="byaazloan.collect"
+        options={[
+          { key: 'month', label: 'Every month' },
+          { key: 'year', label: 'Every year' },
+        ]}
+        value={collect ?? per}
+        onChange={setCollect}
       />
       {error ? (
         <Text testID="byaazloan.error" style={{ fontSize: 13, color: p.neg, marginHorizontal: 4 }}>

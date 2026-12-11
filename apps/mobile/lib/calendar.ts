@@ -54,3 +54,21 @@ export function quickDates(today: IsoDate, min?: IsoDate, max?: IsoDate): Quick[
   const list = pastOnly ? back : futureOnly ? ahead : [back[0]!, back[1]!, ahead[1]!, ahead[2]!];
   return list.filter((q) => allowed(q.date, min, max));
 }
+
+/** "14 Jun 2027": short, for lists. */
+export const dayMonthYear = (d: IsoDate): string => `${Number(d.slice(8, 10))} ${MONTH_NAMES[Number(d.slice(5, 7)) - 1]!.slice(0, 3)} ${d.slice(0, 4)}`;
+
+/** "in 3 days", "in 5 months", "in 1 year 2 months", or "today". */
+export function timeUntil(from: IsoDate, to: IsoDate): string {
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+  if (days === 0) return 'today';
+  const n = Math.abs(days);
+  const part = (v: number, w: string) => `${v} ${w}${v === 1 ? '' : 's'}`;
+  let text: string;
+  if (n < 45) text = part(n, 'day');
+  else {
+    const months = Math.round(n / 30.44);
+    text = months < 12 ? part(months, 'month') : [part(Math.floor(months / 12), 'year'), months % 12 ? part(months % 12, 'month') : ''].filter(Boolean).join(' ');
+  }
+  return days > 0 ? `in ${text}` : `${text} ago`;
+}

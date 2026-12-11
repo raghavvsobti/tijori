@@ -47,8 +47,8 @@ describe('investments', () => {
 
   it('lists what is coming up for Home', () => {
     expect(upcomingInvestments([fd, rd], [sip], '2026-12-06').map((u) => [u.kind, u.meta])).toEqual([
-      ['sip', 'In 4 days · 2026-12-10'],
-      ['deposit', 'In 8 days · 2026-12-14'],
+      ['sip', 'In 4 days · 10 Dec 2026'],
+      ['deposit', 'In 8 days · 14 Dec 2026'],
     ]);
   });
 });
@@ -74,5 +74,23 @@ describe('terms in years, months and days', () => {
     expect(termLabel(odd)).toBe('1 year 5 months 10 days');
     expect(termLabel({ termMonths: 12 })).toBe('1 year');
     expect(termLabel({ termMonths: 0, termDays: 45 })).toBe('45 days');
+  });
+});
+
+describe('deposits that renew', () => {
+  it('rolls an auto-renewing FD into its current term, carrying the maturity value', async () => {
+    const { depositNow } = await import('./investments');
+    const renews = { ...fd, autoRenew: true };
+    const now = depositNow(renews, '2027-03-01');
+    expect(now.renewals).toBe(1);
+    expect(now.term.startOn).toBe('2026-12-14');
+    expect(now.term.amountMinor).toBe(depositMaturity(fd).maturityValue.minor);
+    expect(depositProgress(renews, '2027-03-01')).toMatchObject({ maturesOn: '2027-12-14', renewals: 1 });
+    expect(depositProgress(renews, '2029-01-01').maturesOn).toBe('2029-12-14');
+  });
+
+  it('leaves a deposit that does not renew on its one term', () => {
+    expect(depositProgress(fd, '2027-03-01')).toMatchObject({ maturesOn: '2026-12-14', renewals: 0 });
+    expect(depositProgress(fd, '2027-03-01').daysLeft).toBeLessThan(0);
   });
 });

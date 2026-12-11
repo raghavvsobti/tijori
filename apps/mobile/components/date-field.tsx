@@ -3,7 +3,7 @@ import { Modal, Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Text, TextInput } from './text';
 import { Icon, noOutline } from './ui';
-import { MONTH_NAMES, WEEKDAYS, allowed, isIso, isoOf, monthGrid, niceDate, quickDates } from '../lib/calendar';
+import { MONTH_NAMES, WEEKDAYS, allowed, dayMonthYear, isIso, isoOf, monthGrid, niceDate, quickDates } from '../lib/calendar';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
 
@@ -79,7 +79,7 @@ export function DateField({
 
   const grid = open ? monthGrid(view.y, view.m) : [];
   const quick = quickDates(today, min, max);
-  const shown = has ? (time && value.length >= 16 ? `${niceDate(day)}, ${value.slice(11, 16)}` : niceDate(day)) : '';
+  const shown = has ? (time && value.length >= 16 ? `${dayMonthYear(day)}, ${value.slice(11, 16)}` : dayMonthYear(day)) : '';
   const circle = 40;
 
   return (

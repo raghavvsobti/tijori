@@ -28,6 +28,8 @@ export interface ByaazLoan {
   payments: ByaazPayment[];
   /** Set when the loan is settled or written off. Interest stops here. */
   closedOn?: IsoDate;
+  /** How often the interest is to be paid: every month or every year from the loan date. Left out, it follows `per`. */
+  collect?: 'month' | 'year';
 }
 
 export const monthlyRate = (l: Pick<ByaazLoan, 'ratePct' | 'per'>): number => (l.per === 'month' ? l.ratePct : l.ratePct / 12);
@@ -47,6 +49,8 @@ export interface LedgerRow {
   /** Interest charged up to this date since the row before. */
   interestMinor: number;
   paidMinor: number;
+  /** The payment behind a 'Payment' row, so it can be changed. */
+  paymentId?: string;
   principalAfter: number;
   interestDueAfter: number;
   note?: string;
@@ -120,13 +124,13 @@ export function statement(l: ByaazLoan, today: IsoDate): ByaazStatement {
       principal -= toPrincipal;
       interestPaid += toInterest;
       principalPaid += toPrincipal;
-      rows.push({ date: s.date, what: 'Payment', interestMinor: add, paidMinor: s.pay.minor, principalAfter: principal, interestDueAfter: due, ...(s.pay.note ? { note: s.pay.note } : {}) });
+      rows.push({ date: s.date, what: 'Payment', interestMinor: add, paidMinor: s.pay.minor, paymentId: s.pay.id, principalAfter: principal, interestDueAfter: due, ...(s.pay.note ? { note: s.pay.note } : {}) });
     }
   }
   accrue(asOf);
   const add = book();
   const settled = !!l.closedOn || (principal === 0 && due === 0 && l.payments.length > 0);
-  if (add > 0 || !settled) rows.push({ date: asOf, what: l.closedOn ? 'Closed' : 'Interest', interestMinor: add, paidMinor: 0, principalAfter: principal, interestDueAfter: due });
+  if (add > 0 || (!settled && rows[rows.length - 1]!.date !== asOf)) rows.push({ date: asOf, what: l.closedOn ? 'Closed' : 'Interest', interestMinor: add, paidMinor: 0, principalAfter: principal, interestDueAfter: due });
   return {
     asOf,
     principalLeft: principal,
@@ -142,6 +146,72 @@ export function statement(l: ByaazLoan, today: IsoDate): ByaazStatement {
     settled,
     rows,
   };
+}
+
+export const collectEvery = (l: Pick<ByaazLoan, 'collect' | 'per'>): 'month' | 'year' => l.collect ?? l.per;
+export const collectLabel = (l: Pick<ByaazLoan, 'collect' | 'per'>): string => (collectEvery(l) === 'month' ? 'Interest every month' : 'Interest every year');
+
+export interface UpcomingDue {
+  loanId: string;
+  person: string;
+  currency: CurrencyCode;
+  on: IsoDate;
+  /** Interest this period adds, if nothing is paid before then. */
+  interestMinor: number;
+  /** Interest waiting on that date: this period plus anything still unpaid from before. */
+  dueMinor: number;
+  /** Interest not paid by its date, carried into this one. */
+  lateMinor: number;
+  /** The next date for this loan. */
+  first: boolean;
+}
+
+/**
+ * The next interest dates of a loan, every month or every year from the day it was given, and what each is
+ * expected to bring if nothing is paid in between. Settled loans and dates past the pay back date are left out.
+ */
+export function upcoming(l: ByaazLoan, today: IsoDate, count?: number): UpcomingDue[] {
+  if (statement(l, today).settled) return [];
+  const step = collectEvery(l) === 'month' ? 1 : 12;
+  const n = count ?? (step === 1 ? 6 : 3);
+  const out: UpcomingDue[] = [];
+  let k = 1;
+  while (addMonths(l.startOn, k * step) < today && k < 2400) k++;
+  const known = { ...l, payments: l.payments.filter((p) => p.on <= today) };
+  // each period runs from the date before it, so the first one counts its whole month or year, not only the days left
+  let before = statement(known, addMonths(l.startOn, (k - 1) * step)).interestCharged;
+  for (let i = 0; i < n; i++, k++) {
+    const on = addMonths(l.startOn, k * step);
+    if (l.dueOn && on > l.dueOn && out.length) break;
+    const at = statement(known, on);
+    const period = at.interestCharged - before;
+    out.push({ loanId: l.id, person: l.person, currency: l.currency, on, interestMinor: period, dueMinor: at.interestDue, lateMinor: i === 0 ? Math.max(0, at.interestDue - period) : 0, first: i === 0 });
+    before = at.interestCharged;
+  }
+  return out;
+}
+
+/** The next date of every open loan, soonest first: what the Byaaz tab lists as upcoming. */
+export function nextDues(loans: readonly ByaazLoan[], today: IsoDate): UpcomingDue[] {
+  return loans.flatMap((l) => upcoming(l, today, 1)).sort((a, b) => a.on.localeCompare(b.on) || b.dueMinor - a.dueMinor);
+}
+
+/** What this year of loans should bring in interest, month by month, if every loan runs on as it is. */
+export function forecast(loans: readonly ByaazLoan[], today: IsoDate, months = 12): { currency: CurrencyCode; total: number; byMonth: { ym: string; minor: number }[] }[] {
+  const out = new Map<CurrencyCode, Map<string, number>>();
+  const end = addMonths(today, months);
+  for (const l of loans) {
+    for (const d of upcoming(l, today, collectEvery(l) === 'month' ? months : Math.ceil(months / 12) + 1)) {
+      if (d.on > end) continue;
+      const m = out.get(d.currency) ?? new Map<string, number>();
+      m.set(d.on.slice(0, 7), (m.get(d.on.slice(0, 7)) ?? 0) + d.interestMinor);
+      out.set(d.currency, m);
+    }
+  }
+  return [...out.entries()].map(([currency, m]) => {
+    const byMonth = [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([ym, minor]) => ({ ym, minor }));
+    return { currency, total: byMonth.reduce((t, x) => t + x.minor, 0), byMonth };
+  });
 }
 
 export interface ByaazTotals {
@@ -211,6 +281,7 @@ export function invoiceData(l: ByaazLoan, i: { today: IsoDate; now: string; lend
     ['Loan amount', f(l.principalMinor)],
     ['Given on', dmy(l.startOn)],
     ['Interest', `${rateLabel(l)} (${l.kind === 'compound' ? 'unpaid interest joins the principal each month' : 'on the principal left'})`],
+    ['Interest paid', collectEvery(l) === 'month' ? `Every month on day ${Number(l.startOn.slice(8, 10))}` : `Every year on ${dmy(l.startOn).replace(/ \d{4}$/, '')}`],
     ['Time so far', span(s.months)],
     ...(l.dueOn ? [['Pay back by', `${dmy(l.dueOn)}${s.overdue ? ' (overdue)' : ''}`]] : []),
     ...(l.note ? [['For', l.note]] : []),
@@ -241,6 +312,15 @@ export function invoiceData(l: ByaazLoan, i: { today: IsoDate; now: string; lend
       ...(s.settled
         ? []
         : [
+            {
+              type: 'table' as const,
+              id: 'income' as const,
+              title: `Next interest dates (${collectEvery(l) === 'month' ? 'monthly' : 'yearly'})`,
+              columns: ['Date', 'Interest for the period', 'Interest due then'],
+              rows: upcoming(l, i.today).map((d) => [dmy(d.on), f(d.interestMinor), f(d.dueMinor)]),
+              right: [1, 2],
+              note: 'Expected amounts, if nothing more is paid before each date.',
+            },
             {
               type: 'table' as const,
               id: 'loans' as const,
@@ -299,6 +379,26 @@ export function bookData(loans: readonly ByaazLoan[], i: { today: IsoDate; now: 
         .map(({ l, s }) => [l.person, dmy(l.startOn), f(l.principalMinor), rateLabel(l), span(s.months), f(s.principalLeft), f(s.interestDue), f(s.totalDue), s.settled ? 'Settled' : s.overdue ? 'Overdue' : 'Open']),
       right: [2, 5, 6, 7],
     });
+    const dues = nextDues(
+      mine.map(({ l }) => l),
+      i.today,
+    );
+    if (dues.length)
+      blocks.push({
+        type: 'table',
+        id: 'income',
+        title: `Upcoming interest (${t.currency})`,
+        columns: ['Date', 'Person', 'Cycle', 'Interest for the period', 'Due then'],
+        rows: dues.map((d) => [dmy(d.on), d.person, collectEvery(mine.find(({ l }) => l.id === d.loanId)!.l) === 'month' ? 'Monthly' : 'Yearly', f(d.interestMinor), f(d.dueMinor)]),
+        right: [3, 4],
+        note: `Next 12 months: about ${f(
+          forecast(
+            mine.map(({ l }) => l),
+            i.today,
+            12,
+          )[0]?.total ?? 0,
+        )} in interest.`,
+      });
     const got = mine.flatMap(({ l }) => l.payments.map((p) => ({ l, p }))).sort((a, b) => b.p.on.localeCompare(a.p.on));
     if (got.length)
       blocks.push({
