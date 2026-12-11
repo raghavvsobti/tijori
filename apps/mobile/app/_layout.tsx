@@ -31,7 +31,7 @@ export default function RootLayout() {
       <PriceSync />
       <Themed>
         <AppLock>
-          <Stack screenOptions={{ headerShown: false }}>
+          <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right' }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="sign-in" />
             <Stack.Screen name="setup" />

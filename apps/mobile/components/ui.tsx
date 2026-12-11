@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
-import { Dimensions, Image, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Animated, Dimensions, Image, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text, TextInput } from './text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -47,6 +47,10 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
   const wintry = HAS_WEATHER && design === 'christmas';
   const weather = useWeather(wintry);
   const headerEnd = insets.top + 8 + (eyebrow ? 52 : 36) + 10;
+  // The header answers the scroll: the mark tucks in a little and a hairline shows that content has gone under it.
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const markScale = scrollY.interpolate({ inputRange: [0, 60], outputRange: [1, 0.86], extrapolate: 'clamp' });
+  const lineOpacity = scrollY.interpolate({ inputRange: [0, 24], outputRange: [0, 1], extrapolate: 'clamp' });
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       {p.modern && HAS_FX ? <PageBackdrop width={width} accent={p.accent} ink={p.text} /> : null}
@@ -54,7 +58,9 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
       {title ? (
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.modern ? 'transparent' : p.bg }}>
           <Pressable onPress={() => router.navigate('/')} accessibilityRole="button" accessibilityLabel="Home" hitSlop={8}>
-            <BrandMark size={36} />
+            <Animated.View style={{ transform: [{ scale: markScale }] }}>
+              <BrandMark size={36} />
+            </Animated.View>
           </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
             {eyebrow ? (
@@ -74,9 +80,16 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
         </View>
       ) : null}
       {wintry && title ? <View style={{ height: 72 }} /> : null}
-      <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset + insets.bottom + kb.room, gap: 12 }} {...kb.scrollProps}>
+      {title && !wintry ? <Animated.View pointerEvents="none" style={{ height: 1, marginTop: -1, backgroundColor: p.modern ? p.line : p.sep, opacity: lineOpacity }} /> : null}
+      <Animated.ScrollView
+        testID={testID}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset + insets.bottom + kb.room, gap: 12 }}
+        {...kb.scrollProps}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web', listener: kb.scrollProps.onScroll as never })}
+      >
         {children}
-      </ScrollView>
+      </Animated.ScrollView>
       {wintry ? <WeatherFront width={width} height={height} mode={weather} /> : null}
       {footer}
     </View>

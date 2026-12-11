@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text } from './text';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 
 /** Motion for the Modern design, on the phone. Everything runs on the UI thread; the web build and tests use motion.tsx instead. */
 export const HAS_MOTION = true;
@@ -12,12 +12,22 @@ const SPRING = { damping: 18, stiffness: 260, mass: 0.6, reduceMotion: ReduceMot
  * Runs on opacity and translate only. A layout "entering" animation froze the card's height on Android,
  * so rows that arrived later (App lock, Unlock sound) were clipped.
  */
+// Cards that appear together come in one after another: each waits a little longer than the one before it.
+let lastEnter = 0;
+let enterIndex = 0;
+function enterDelay(): number {
+  const now = Date.now();
+  enterIndex = now - lastEnter < 120 ? Math.min(enterIndex + 1, 7) : 0;
+  lastEnter = now;
+  return enterIndex * 45;
+}
+
 export function Enter({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string | undefined }) {
   const t = useSharedValue(0);
   useEffect(() => {
-    t.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System });
+    t.value = withDelay(enterDelay(), withTiming(1, { duration: 360, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
   }, [t]);
-  const a = useAnimatedStyle(() => ({ opacity: t.value, transform: [{ translateY: (1 - t.value) * 20 }] }));
+  const a = useAnimatedStyle(() => ({ opacity: t.value, transform: [{ translateY: (1 - t.value) * 18 }, { scale: 0.97 + 0.03 * t.value }] }));
   return (
     <Animated.View style={[style, a]} testID={testID}>
       {children}

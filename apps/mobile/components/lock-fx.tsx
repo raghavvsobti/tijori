@@ -16,3 +16,7 @@ export function VaultBurst(_: { width: number; height: number; ms: number; delay
 export function LeverImpact(_: { width: number; height: number; cx: number; cy: number; r: number; ms: number; delay: number }) {
   return null;
 }
+
+export function DoorAura(_: { width: number; height: number; cx: number; cy: number; r: number; ink: string; idle: boolean }) {
+  return null;
+}

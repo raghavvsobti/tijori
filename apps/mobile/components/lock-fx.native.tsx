@@ -207,3 +207,57 @@ export function LeverImpact({ width, height, cx, cy, r, ms, delay }: { width: nu
     </Canvas>
   );
 }
+
+const FLOAT = Array.from({ length: 18 }, (_, i) => ({ x: rnd(i, 21), y: rnd(i, 22), size: 0.8 + rnd(i, 23) * 1.8, rise: 0.06 + rnd(i, 24) * 0.12, sway: 6 + rnd(i, 25) * 14, phase: rnd(i, 26) }));
+
+function Floater({ i, t, width, height, color }: { i: number; t: SharedValue<number>; width: number; height: number; color: string }) {
+  const f = FLOAT[i]!;
+  const pos = useDerivedValue(() => {
+    const u = (t.value + f.phase) % 1;
+    return [{ translateX: f.x * width + Math.sin(u * Math.PI * 2) * f.sway }, { translateY: f.y * height - u * height * f.rise }];
+  });
+  const fade = useDerivedValue(() => Math.sin(((t.value + f.phase) % 1) * Math.PI) * 0.5);
+  return (
+    <Group transform={pos} opacity={fade}>
+      <Circle cx={0} cy={0} r={f.size} color={color} />
+    </Group>
+  );
+}
+
+/**
+ * The locked door at rest: a halo behind the mark that breathes, and motes of brass dust hanging in the light.
+ * Stops while the door opens.
+ */
+export function DoorAura({ width, height, cx, cy, r, ink, idle }: { width: number; height: number; cx: number; cy: number; r: number; ink: string; idle: boolean }) {
+  const breath = useSharedValue(0);
+  const drift = useSharedValue(0);
+  useEffect(() => {
+    if (!idle) {
+      cancelAnimation(breath);
+      cancelAnimation(drift);
+      return;
+    }
+    breath.value = 0;
+    breath.value = withRepeat(withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.sin), reduceMotion: RM }), -1, true);
+    drift.value = 0;
+    drift.value = withRepeat(withTiming(1, { duration: 16000, easing: Easing.linear, reduceMotion: RM }), -1);
+    return () => {
+      cancelAnimation(breath);
+      cancelAnimation(drift);
+    };
+  }, [idle, breath, drift]);
+  const haloR = useDerivedValue(() => r * (1.5 + 0.28 * breath.value));
+  const haloFade = useDerivedValue(() => 0.5 + 0.5 * breath.value);
+  if (width <= 0 || height <= 0) return null;
+  const i = hex(ink, '#F3EBDD');
+  return (
+    <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
+      <Group opacity={haloFade}>
+        <Circle cx={cx} cy={cy} r={haloR}>
+          <RadialGradient c={vec(cx, cy)} r={r * 1.8} colors={['rgba(255,220,140,0.34)', 'rgba(255,220,140,0.1)', 'rgba(255,220,140,0)']} positions={[0, 0.5, 1]} />
+        </Circle>
+      </Group>
+      {idle ? FLOAT.map((_, k) => <Floater key={k} i={k} t={drift} width={width} height={height} color={rgba(i, 0.8)} />) : null}
+    </Canvas>
+  );
+}

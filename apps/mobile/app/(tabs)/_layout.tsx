@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, PanResponder, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { Text } from '../../components/text';
 import { isSideways, swipeGuard, swipeTarget } from '../../lib/swipe';
@@ -10,6 +10,7 @@ import { BillMatcher } from '../../lib/bill-matcher';
 import { useAppState } from '../../lib/app-state';
 import { usePersisted } from '../../lib/persisted';
 import { useTheme, type IconName } from '../../lib/theme';
+import { tapHaptic } from '../../lib/haptic';
 
 type TabKey = 'home' | 'activity' | 'flow' | 'budgets' | 'invest' | 'wealth' | 'byaaz' | 'insights' | 'docs' | 'settings';
 
@@ -134,14 +135,19 @@ export default function TabsLayout() {
                 testID={`tab.${t.key}`}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
-                onPress={() => router.replace(t.href as never)}
+                onPress={() => {
+                  if (!on) tapHaptic();
+                  router.replace(t.href as never);
+                }}
                 onLayout={(e) => {
                   const { x, y } = e.nativeEvent.layout;
                   if (tabX[t.key] !== x || tabY !== y) setTabPos((cur) => ({ x: { ...cur.x, [t.key]: x }, y }));
                 }}
                 style={{ zIndex: 1, width: TAB_W, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', gap: 2 }}
               >
-                <Icon name={t.icon} size={24} color={on && !p.modern ? p.accent : color} width={on ? 2.1 : 1.8} />
+                <TabPop on={on}>
+                  <Icon name={t.icon} size={24} color={on && !p.modern ? p.accent : color} width={on ? 2.1 : 1.8} />
+                </TabPop>
                 <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: on ? '700' : '500', color }}>
                   {t.label}
                 </Text>
@@ -164,4 +170,18 @@ function TabHighlight({ x, y, width, color }: { x: number | undefined; y: number
   }, [x]);
   if (x === undefined || !pos.current) return null;
   return <Animated.View pointerEvents="none" style={{ position: 'absolute', zIndex: 0, left: 0, top: y, width, height: 54, borderRadius: 27, backgroundColor: color, transform: [{ translateX: pos.current }] }} />;
+}
+
+/** The icon of the tab just chosen dips and springs back, so the choice is felt as well as seen. */
+function TabPop({ on, children }: { on: boolean; children: ReactNode }) {
+  const s = useRef(new Animated.Value(1)).current;
+  const was = useRef(on);
+  useEffect(() => {
+    if (on && !was.current) {
+      s.setValue(0.72);
+      Animated.spring(s, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 14 }).start();
+    }
+    was.current = on;
+  }, [on, s]);
+  return <Animated.View style={{ transform: [{ scale: s }] }}>{children}</Animated.View>;
 }

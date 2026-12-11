@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, Vie
 import { Text } from '../components/text';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { LockBackdrop } from '../components/lock-backdrop';
-import { DoorSteel, HAS_LOCK_FX, SeamLight } from '../components/lock-fx';
+import { DoorAura, DoorSteel, HAS_LOCK_FX, SeamLight } from '../components/lock-fx';
 import { DoorEdge, DoorFittings, DoorHardware, DoorShine, OPEN, OPEN_MS, SafeInside } from '../components/lock-door';
 import { BrandMark, Icon } from '../components/ui';
 import { useAppState } from './app-state';
@@ -11,6 +11,8 @@ import { usePersisted } from './persisted';
 import { isTestMode } from './test-mode';
 import { mix, useTheme } from './theme';
 import { onHold } from './lock-hold';
+import { deniedHaptic } from './haptic';
+import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { playUnlockHaptics, playUnlockSound, prepareUnlockSound } from './unlock-sound';
 
 export { withoutLock } from './lock-hold';
@@ -179,6 +181,60 @@ export function LockView({
   // light leaks round the door as the bolts pull back, and is gone once the door has turned away
   const seam = open?.interpolate({ inputRange: [0, OPEN.turnC, OPEN.swing, OPEN.swing + 0.1, OPEN.swing + 0.24, 1], outputRange: [0, 0, 0.7, 1, 0, 0] });
   const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+
+  // The locked door is not a still picture. The parts arrive one after another, the button sends out slow rings,
+  // a dashed ring turns round it, and a wrong fingerprint shakes the words.
+  const native = Platform.OS !== 'web';
+  const intro = useRef(new Animated.Value(0)).current;
+  const pulse = useRef(new Animated.Value(0)).current;
+  const orbit = useRef(new Animated.Value(0)).current;
+  const shake = useRef(new Animated.Value(0)).current;
+  const press = useRef(new Animated.Value(1)).current;
+  const idle = !open;
+  useEffect(() => {
+    if (!idle) return;
+    let loops: Animated.CompositeAnimation[] = [];
+    let alive = true;
+    const run = (reduce: boolean) => {
+      if (!alive) return;
+      if (reduce) return intro.setValue(1);
+      intro.setValue(0);
+      Animated.timing(intro, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: native }).start();
+      loops = [
+        Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 2800, easing: Easing.out(Easing.quad), useNativeDriver: native })),
+        Animated.loop(Animated.timing(orbit, { toValue: 1, duration: 18000, easing: Easing.linear, useNativeDriver: native })),
+      ];
+      loops.forEach((l) => l.start());
+    };
+    AccessibilityInfo.isReduceMotionEnabled().then(run, () => run(false));
+    return () => {
+      alive = false;
+      loops.forEach((l) => l.stop());
+    };
+  }, [idle, intro, pulse, orbit, native]);
+  useEffect(() => {
+    if (!failed) return;
+    deniedHaptic();
+    shake.setValue(0);
+    Animated.timing(shake, { toValue: 1, duration: 420, easing: Easing.linear, useNativeDriver: native }).start();
+  }, [failed, shake, native]);
+  const back = Easing.out(Easing.back(1.6));
+  const markIn = intro.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0.55, 1, 1], easing: back });
+  const markFade = intro.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] });
+  const wordsIn = intro.interpolate({ inputRange: [0, 0.25, 0.7, 1], outputRange: [18, 18, 0, 0], easing: Easing.out(Easing.cubic) });
+  const wordsFade = intro.interpolate({ inputRange: [0, 0.25, 0.7, 1], outputRange: [0, 0, 1, 1] });
+  const btnIn = intro.interpolate({ inputRange: [0, 0.45, 1], outputRange: [44, 44, 0], easing: back });
+  const btnFade = intro.interpolate({ inputRange: [0, 0.45, 0.85, 1], outputRange: [0, 0, 1, 1] });
+  const shakeX = shake.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 0.9, 1], outputRange: [0, -12, 10, -7, 5, -2, 0] });
+  const ring = (from: number) => ({
+    scale: pulse.interpolate({ inputRange: [0, from, 1], outputRange: [1, 1, 1.85] }),
+    opacity: pulse.interpolate({ inputRange: [0, from, from + 0.05, 1], outputRange: [0, 0, 0.5, 0] }),
+  });
+  const rings = [ring(0), ring(0.35)];
+  const orbitTurn = orbit.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  // the web build draws this page ahead of time, at some other hour: it fills the line in once it runs
+  const [greeting, setGreeting] = useState(() => (native ? greet(new Date().getHours()) : ' '));
+  useEffect(() => setGreeting(greet(new Date().getHours())), []);
   return (
     <Animated.View
       testID="lock.screen"
@@ -193,27 +249,53 @@ export function LockView({
         ...(open ? { opacity: doorOpacity, transform: [{ perspective: 1400 }, { translateX: jolt! }, { translateY: drop! }, { rotateY: swing! }] } : {}),
       }}
     >
-      <LockBackdrop ink={ink} fill={wall} spin={spin} />
-      {p.modern && HAS_LOCK_FX ? <DoorSteel width={width} height={height} ink={ink} idle={!open} /> : null}
-      <View style={{ alignItems: 'center', gap: 14, marginTop: -height * 0.1 }}>
-        <Animated.View style={markGrow ? { opacity: markOpacity, transform: [{ scale: markGrow }] } : undefined}>
+      <LockBackdrop ink={ink} fill={wall} spin={spin} idle={idle} />
+      {p.modern && HAS_LOCK_FX ? <DoorSteel width={width} height={height} ink={ink} idle={idle} /> : null}
+      {p.modern && HAS_LOCK_FX && idle ? <DoorAura width={width} height={height} cx={width / 2} cy={height * 0.45 - 63} r={92} ink={ink} idle={idle} /> : null}
+      <Animated.View style={{ alignItems: 'center', gap: 14, marginTop: -height * 0.1, transform: [{ translateX: shakeX }] }}>
+        <Animated.View style={markGrow ? { opacity: markOpacity, transform: [{ scale: markGrow }] } : { opacity: markFade, transform: [{ scale: markIn }] }}>
           <BrandMark size={92} />
         </Animated.View>
-        <Animated.View style={{ alignItems: 'center', gap: 14, ...(wordsOpacity ? { opacity: wordsOpacity } : {}) }}>
+        <Animated.View style={{ alignItems: 'center', gap: 10, ...(wordsOpacity ? { opacity: wordsOpacity } : { opacity: wordsFade, transform: [{ translateY: wordsIn }] }) }}>
+          <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase', color: sub }}>{greeting}</Text>
           <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: ink }}>Tijori is locked</Text>
           <Text style={{ fontSize: 15, lineHeight: 21, color: failed ? (p.modern ? p.heroBar : p.neg) : sub, textAlign: 'center', maxWidth: 260 }}>
             {failed ? 'That did not match. Try again.' : 'Use your fingerprint, face or phone PIN.'}
           </Text>
         </Animated.View>
-      </View>
+      </Animated.View>
       {canUnlock ? (
-        <Animated.View style={{ position: 'absolute', bottom: 72, ...(wordsOpacity ? { opacity: wordsOpacity } : {}) }}>
-          <Pressable testID="lock.unlock" onPress={onUnlock} accessibilityLabel="Unlock with fingerprint" style={{ alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 92, height: 92, borderRadius: 46, borderWidth: 1.5, borderColor: ink, borderStyle: 'solid', opacity: 0.9, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: btn, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="fingerprint" size={38} color={onBtn} width={1.8} />
+        <Animated.View style={{ position: 'absolute', bottom: 72, ...(wordsOpacity ? { opacity: wordsOpacity } : { opacity: btnFade, transform: [{ translateY: btnIn }] }) }}>
+          <Pressable
+            testID="lock.unlock"
+            onPress={onUnlock}
+            onPressIn={() => Animated.spring(press, { toValue: 0.92, useNativeDriver: native, speed: 40, bounciness: 0 }).start()}
+            onPressOut={() => Animated.spring(press, { toValue: 1, useNativeDriver: native, speed: 16, bounciness: 12 }).start()}
+            accessibilityLabel="Unlock with fingerprint"
+            style={{ alignItems: 'center', gap: 14 }}
+          >
+            <Animated.View style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center', transform: [{ scale: press }] }}>
+              {idle
+                ? rings.map((r, k) => (
+                    <Animated.View
+                      key={k}
+                      pointerEvents="none"
+                      style={{ position: 'absolute', width: 92, height: 92, borderRadius: 46, borderWidth: 1.5, borderColor: failed ? (p.modern ? p.heroBar : p.neg) : ink, opacity: r.opacity, transform: [{ scale: r.scale }] }}
+                    />
+                  ))
+                : null}
+              <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 112, height: 112, transform: [{ rotate: orbitTurn }] }}>
+                <Svg width={112} height={112}>
+                  <SvgCircle cx={56} cy={56} r={54} fill="none" stroke={ink} strokeOpacity={0.45} strokeWidth={1.5} strokeDasharray="2 7" strokeLinecap="round" />
+                  <SvgCircle cx={56} cy={2} r={2.5} fill={btn} />
+                </Svg>
+              </Animated.View>
+              <View style={{ width: 92, height: 92, borderRadius: 46, borderWidth: 1.5, borderColor: ink, opacity: 0.9, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: btn, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="fingerprint" size={38} color={onBtn} width={1.8} />
+                </View>
               </View>
-            </View>
+            </Animated.View>
             <Text style={{ fontSize: 15, fontWeight: '700', color: ink }}>Touch to unlock</Text>
           </Pressable>
         </Animated.View>
@@ -230,4 +312,13 @@ export function LockView({
       {open ? <DoorEdge open={open} /> : null}
     </Animated.View>
   );
+}
+
+/** The small line above the title, by the hour on the phone's clock. */
+export function greet(hour: number): string {
+  if (hour < 5) return 'Up late';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  if (hour < 22) return 'Good evening';
+  return 'Good night';
 }
