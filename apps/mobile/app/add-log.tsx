@@ -45,6 +45,9 @@ export default function AddLog() {
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const keep = keepChoice ?? account?.kind !== 'card';
   const cats = categories.filter((c) => c.kind === kind);
+  // A shop paid before brings its category along, until a category is picked by hand.
+  const known = kind === 'expense' ? recentShops(store.entries(), 200).find((sh) => sh.merchant.toLowerCase() === merchant.trim().toLowerCase())?.categoryId : undefined;
+  const pickedId = categoryId ?? (known && cats.some((c) => c.id === known) ? known : undefined) ?? cats[0]?.id;
   // Behind the account's last balance update? Then the bank balance the user typed likely includes it.
   const past = !!account && isDate(date) && !!anchorAfter(store.entries(), account.id, `${date}T12:00`);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
@@ -91,7 +94,7 @@ export default function AddLog() {
       money: { ...parsed, minor: kind === 'expense' ? -minor : minor },
       occurredAt: today ? nowLocal() : `${date}T12:00`,
       source: 'manual',
-      ...((categoryId ?? cats[0]?.id) ? { categoryId: (categoryId ?? cats[0]?.id)! } : {}),
+      ...(pickedId ? { categoryId: pickedId! } : {}),
       ...(merchant.trim() ? { merchant: merchant.trim() } : {}),
     };
     if (today) addEntry(entry);
@@ -250,7 +253,7 @@ export default function AddLog() {
       <GroupLabel>Category</GroupLabel>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {cats.map((c) => {
-          const on = (categoryId ?? cats[0]?.id) === c.id;
+          const on = pickedId === c.id;
           const look = categoryLook(c.id);
           const t = tone(p, look.tone);
           return (

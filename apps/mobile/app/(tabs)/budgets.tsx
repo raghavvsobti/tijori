@@ -1,5 +1,5 @@
 import { RollingText } from '../../components/fx';
-import { budgetIdeas } from '../../lib/trends';
+import { budgetIdeas, budgetPace } from '../../lib/trends';
 import { HeroCard, heroInk } from '../../components/hero';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -153,6 +153,7 @@ export default function Budgets() {
                 const over = r.status === 'over';
                 const color = over ? p.neg : r.status === 'warn' ? tone(p, 'orange').fg : tone(p, look.tone).fg;
                 const name = categories.find((c) => c.id === r.categoryId)?.name ?? r.categoryId;
+                const pace = budgetPace(r.spent, r.limit, now.getDate(), now.getDate() + left);
                 return (
                   <View
                     key={r.categoryId}
@@ -186,6 +187,11 @@ export default function Budgets() {
                       }}
                     >
                       <Bar pct={r.pct} color={color} />
+                      {pace.crossDay ? (
+                        <Text testID={`budgets.pace.${name}`} style={{ marginTop: 6, fontSize: 12, fontWeight: '600', color: tone(p, 'orange').fg }}>
+                          At this pace it runs out on {pace.crossDay} {monthName(now).slice(0, 3)}. Month end: about {fmt(pace.endMinor)}.
+                        </Text>
+                      ) : null}
                     </View>
                   </View>
                 );

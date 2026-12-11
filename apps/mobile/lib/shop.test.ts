@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from '@tijori/core';
-import { matchShops, recentShops, shopStats } from './shop';
+import { bigBill, matchShops, recentShops, shopStats } from './shop';
 
 const e = (id: string, day: string, minor: number, merchant: string | undefined, extra: Partial<Entry> = {}): Entry =>
   ({ id, kind: 'expense', categoryId: 'groceries', merchant, money: { minor: -minor, currency: 'AED' }, occurredAt: `${day}T10:00:00`, accountId: 'bank', ...extra }) as unknown as Entry;
@@ -50,5 +50,19 @@ describe('recentShops', () => {
     expect(matchShops(shops, '')).toHaveLength(3);
     expect(matchShops(shops, 'car').map((s) => s.merchant)).toEqual(['Carrefour', 'Careem']);
     expect(matchShops(shops, 'enoc')).toEqual([]);
+  });
+});
+
+describe('bigBill', () => {
+  const past = [e('a', '2026-12-01', 10000, 'Carrefour'), e('b', '2026-12-02', 14000, 'CARREFOUR'), e('c', '2026-12-02', 500, 'ENOC')];
+  it('flags a bill at least twice the usual', () => {
+    expect(bigBill(past, 'carrefour', -30000, 'AED')).toEqual({ usualMinor: 12000, times: 2.5 });
+  });
+  it('stays quiet otherwise', () => {
+    expect(bigBill(past, 'carrefour', -20000, 'AED')).toBeNull();
+    expect(bigBill(past, 'ENOC', -90000, 'AED')).toBeNull();
+    expect(bigBill(past, 'carrefour', 30000, 'AED')).toBeNull();
+    expect(bigBill(past, 'carrefour', -30000, 'INR')).toBeNull();
+    expect(bigBill(past, undefined, -30000, 'AED')).toBeNull();
   });
 });

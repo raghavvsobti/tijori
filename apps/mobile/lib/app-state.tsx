@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { bigBill } from './shop';
 import {
   formatMoney,
   BANK_PROFILES,
@@ -40,6 +41,8 @@ export interface InjectResult {
   outcome: ReturnType<typeof processMessage>;
   /** The new detected transaction, when the outcome is 'candidate'. */
   candidate?: Candidate;
+  /** Set when this spend is at least twice the usual bill at the same shop. */
+  big?: { usualMinor: number; times: number };
   /** Something else worth an alert, such as a deposit added from a bank message. `link` is where a tap goes. */
   notice?: { title: string; text: string; link?: string };
 }
@@ -327,7 +330,8 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       const result = runThroughPipeline(sender, body, at);
       const candidate = result.outcome === 'candidate' ? storage.store.candidates().find((c) => !before.has(c.id)) : undefined;
       bump();
-      return candidate ? { ...result, candidate } : result;
+      const big = candidate ? bigBill(storage.store.entries(), candidate.merchant, candidate.money.minor, candidate.money.currency) : null;
+      return candidate ? { ...result, candidate, ...(big ? { big } : {}) } : result;
     },
     [trackingOn, bump, runThroughPipeline, storage],
   );

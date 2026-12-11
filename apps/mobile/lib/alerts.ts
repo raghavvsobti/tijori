@@ -2,11 +2,12 @@ import { formatMoney, type Money } from '@tijori/core';
 import type { Candidate } from '@tijori/capture';
 
 /** Alert wording for a detected transaction: "AED 95.00 at ENOC 1042" or "₹501.00 from Pushkar". */
-export function alertFor(c: Pick<Candidate, 'money' | 'merchant'>): { title: string; text: string } {
+export function alertFor(c: Pick<Candidate, 'money' | 'merchant'>, big?: { usualMinor: number; times: number }): { title: string; text: string } {
   const abs: Money = { ...c.money, minor: Math.abs(c.money.minor) };
   const amount = formatMoney(abs);
   const incoming = c.money.minor > 0;
   const title = c.merchant ? `${amount} ${incoming ? 'from' : 'at'} ${c.merchant}` : `${amount} ${incoming ? 'received' : 'spent'}`;
+  if (big) return { title, text: `${big.times} times your usual ${formatMoney({ minor: big.usualMinor, currency: c.money.currency })} here. Tap to check it.` };
   return { title, text: 'Tap to pick a category' };
 }
 

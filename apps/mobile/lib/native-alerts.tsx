@@ -21,7 +21,7 @@ export function alertIfAway(result: InjectResult, body = ''): void {
   const choices = notifyChoices();
   if (result.notice) return shouldAlert('fdSip', choices, nowLocal()) ? notify(result.notice.title, result.notice.text, null, result.notice.link ?? null) : undefined;
   if (!result.candidate || !shouldAlert('detected', choices, nowLocal())) return;
-  const { title, text } = alertFor(result.candidate);
+  const { title, text } = alertFor(result.candidate, result.big);
   const sound = alertSound(result.candidate, body);
   notify(title, text, sound === 'debit' ? (choices.debitSound ? 'debit' : null) : choices.creditSound ? sound : null);
 }

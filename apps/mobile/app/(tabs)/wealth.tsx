@@ -154,9 +154,11 @@ export default function NetWorth() {
         <>
           <GroupLabel>Breakup</GroupLabel>
           <Card style={{ padding: 16, gap: 14 }}>
-            <View style={{ alignItems: 'center' }}>
-              <Donut testID="wealth.donut" parts={positive} format={fmt} size={168} stroke={22} selected={pick} onSelect={setPick} />
-            </View>
+            {positive.length > 1 ? (
+              <View style={{ alignItems: 'center' }}>
+                <Donut testID="wealth.donut" parts={positive} format={fmt} size={168} stroke={22} selected={pick} onSelect={setPick} />
+              </View>
+            ) : null}
             {b.assets.map((x) => (
               <LegendRow
                 key={x.key}

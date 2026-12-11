@@ -116,3 +116,15 @@ export function spentInRows(rows: readonly Entry[]): { minor: number; currency: 
   }
   return currency && minor > 0 ? { minor, currency } : null;
 }
+
+/**
+ * Where a budget is heading. At the pace so far, `crossDay` is the day of the month the limit runs out, or null when
+ * the month ends inside the limit. `endMinor` is what the month would cost at this pace.
+ */
+export function budgetPace(spentMinor: number, limitMinor: number, dayOfMonth: number, daysInMonth: number): { endMinor: number; crossDay: number | null } {
+  if (spentMinor <= 0 || dayOfMonth <= 0) return { endMinor: 0, crossDay: null };
+  const perDay = spentMinor / dayOfMonth;
+  const endMinor = Math.round(perDay * daysInMonth);
+  if (spentMinor >= limitMinor || endMinor <= limitMinor) return { endMinor, crossDay: null };
+  return { endMinor, crossDay: Math.min(daysInMonth, Math.max(dayOfMonth + 1, Math.ceil(limitMinor / perDay))) };
+}

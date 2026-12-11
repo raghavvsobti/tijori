@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from '@tijori/core';
-import { budgetIdeas, changeLabel, monthCompare, roundUpNice, spentInRows } from './trends';
+import { budgetIdeas, budgetPace, changeLabel, monthCompare, roundUpNice, spentInRows } from './trends';
 
 const e = (day: string, minor: number, categoryId: string | null = 'groceries', kind = 'expense', currency = 'AED'): Entry =>
   ({ id: `${day}${minor}${categoryId}`, kind, categoryId: categoryId ?? undefined, money: { minor: -minor, currency }, occurredAt: `${day}T10:00:00`, accountId: 'a' }) as unknown as Entry;
@@ -66,5 +66,17 @@ describe('spentInRows', () => {
     expect(spentInRows([e('2026-12-03', 100), e('2026-12-03', 250), e('2026-12-03', 900, 'x', 'transfer')])).toEqual({ minor: 350, currency: 'AED' });
     expect(spentInRows([e('2026-12-03', 100), e('2026-12-03', 250, 'x', 'expense', 'INR')])).toBeNull();
     expect(spentInRows([])).toBeNull();
+  });
+});
+
+describe('budgetPace', () => {
+  it('names the day a budget runs out at this pace', () => {
+    expect(budgetPace(30000, 60000, 10, 31)).toEqual({ endMinor: 93000, crossDay: 20 });
+    expect(budgetPace(59000, 60000, 10, 31).crossDay).toBe(11);
+  });
+  it('is quiet when the month ends inside the limit, or it is already over', () => {
+    expect(budgetPace(10000, 60000, 10, 31)).toEqual({ endMinor: 31000, crossDay: null });
+    expect(budgetPace(70000, 60000, 10, 31).crossDay).toBeNull();
+    expect(budgetPace(0, 60000, 10, 31)).toEqual({ endMinor: 0, crossDay: null });
   });
 });

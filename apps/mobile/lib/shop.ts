@@ -44,6 +44,26 @@ export function shopStats(entries: readonly Entry[], entry: Entry): ShopStats | 
   return { monthCount, monthMinor, allCount, usualMinor, times: ratio >= 1.5 || ratio <= 0.5 ? Math.round(ratio * 10) / 10 : null };
 }
 
+/**
+ * The usual bill at a shop, when a new bill there is at least twice as big. Needs two earlier bills, so one odd visit
+ * does not set the bar. Null otherwise.
+ */
+export function bigBill(entries: readonly Entry[], merchant: string | undefined, minor: number, currency: string): { usualMinor: number; times: number } | null {
+  const k = key(merchant);
+  if (!k || minor >= 0) return null;
+  let n = 0;
+  let sum = 0;
+  for (const e of entries) {
+    if (!isSpending(e) || key(e.merchant) !== k || e.money.currency !== currency) continue;
+    n++;
+    sum += -e.money.minor;
+  }
+  if (n < 2) return null;
+  const usualMinor = Math.round(sum / n);
+  const times = usualMinor > 0 ? -minor / usualMinor : 0;
+  return times >= 2 ? { usualMinor, times: Math.round(times * 10) / 10 } : null;
+}
+
 export interface RecentShop {
   merchant: string;
   categoryId?: string;
