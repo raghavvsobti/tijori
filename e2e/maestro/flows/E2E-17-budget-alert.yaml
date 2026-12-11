@@ -6,6 +6,7 @@ tags: [insights]
     file: ../subflows/reset.yaml
     env:
       SEED: dining-707
+- tapOn: { id: "tab.more" }
 - tapOn: { id: "tab.insights" }
 - tapOn: { id: "insights.budgets" }
 - assertVisible: { id: "budgets.row.Dining.status", text: "Over by 107.40" }

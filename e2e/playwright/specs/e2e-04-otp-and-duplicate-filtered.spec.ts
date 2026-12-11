@@ -11,6 +11,8 @@ test('E2E-04 · OTP and duplicate are filtered', async ({ page }) => {
 
   await expect(byId(page, 'home.pending.count')).toHaveText('1');
 
+  await byId(page, 'tab.more').click();
+
   await byId(page, 'tab.settings').click();
   await byId(page, 'settings.activity-log').click();
   await expect(page.getByText('OTP skipped')).toBeVisible();

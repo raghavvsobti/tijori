@@ -6,6 +6,7 @@ tags: [profiles]
     file: ../subflows/reset.yaml
     env:
       SEED: two-profiles
+- tapOn: { id: "tab.more" }
 - tapOn: { id: "tab.settings" }
 - tapOn: { id: "settings.profile" }
 - tapOn: { id: "switcher.profile.mom" }

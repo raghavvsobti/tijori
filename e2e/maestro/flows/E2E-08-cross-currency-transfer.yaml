@@ -16,5 +16,6 @@ tags: [entry]
 - inputText: "22.85"
 - assertVisible: { id: "add.field.They receive", text: ".*Rs 45,700.*" }
 - tapOn: { id: "add.save" }
+- tapOn: { id: "tab.more" }
 - tapOn: { id: "tab.insights" }
 - assertVisible: { id: "insights.spent", text: "AED 0.00" }

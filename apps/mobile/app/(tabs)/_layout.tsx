@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, PanResponder, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { Animated, Easing, Modal, PanResponder, Pressable, View, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/text';
 import { isSideways, swipeGuard, swipeTarget } from '../../lib/swipe';
 import { Slot, useRouter, usePathname } from 'expo-router';
@@ -8,27 +8,30 @@ import { Icon } from '../../components/ui';
 import { NetWorthSnapshot } from './wealth';
 import { BillMatcher } from '../../lib/bill-matcher';
 import { useAppState } from '../../lib/app-state';
-import { usePersisted } from '../../lib/persisted';
+import { readJson, usePersisted, writeJson } from '../../lib/persisted';
+import { DOCK_PAGES, countVisit, dockPages, togglePin, type TabUse } from '../../lib/dock';
 import { useTheme, type IconName } from '../../lib/theme';
 import { tapHaptic } from '../../lib/haptic';
 
 type TabKey = 'home' | 'activity' | 'flow' | 'budgets' | 'invest' | 'wealth' | 'byaaz' | 'insights' | 'docs' | 'settings';
 
-const TABS: { key: TabKey; label: string; href: string; icon: IconName }[] = [
+const TABS: { key: TabKey; label: string; href: string; icon: IconName; hint?: string }[] = [
   { key: 'home', label: 'Home', href: '/', icon: 'home' },
-  { key: 'activity', label: 'Activity', href: '/activity', icon: 'activity' },
-  { key: 'flow', label: 'Cash flow', href: '/flow', icon: 'transfer' },
-  { key: 'budgets', label: 'Budgets', href: '/budgets', icon: 'budget' },
-  { key: 'invest', label: 'Invest', href: '/invest', icon: 'income' },
-  { key: 'wealth', label: 'Net worth', href: '/wealth', icon: 'wealth' },
-  { key: 'byaaz', label: 'Byaaz', href: '/byaaz', icon: 'givetake' },
-  { key: 'insights', label: 'Insights', href: '/insights', icon: 'insights' },
-  { key: 'docs', label: 'Docs', href: '/docs', icon: 'doc' },
-  { key: 'settings', label: 'Settings', href: '/settings', icon: 'settings' },
+  { key: 'activity', label: 'Activity', href: '/activity', icon: 'activity', hint: 'Every entry, newest first' },
+  { key: 'flow', label: 'Cash flow', href: '/flow', icon: 'transfer', hint: 'Money in and out, month by month' },
+  { key: 'budgets', label: 'Budgets', href: '/budgets', icon: 'budget', hint: 'Limits for each kind of spending' },
+  { key: 'invest', label: 'Invest', href: '/invest', icon: 'income', hint: 'SIPs, deposits, gold and shares' },
+  { key: 'wealth', label: 'Net worth', href: '/wealth', icon: 'wealth', hint: 'Everything you own and owe' },
+  { key: 'byaaz', label: 'Byaaz', href: '/byaaz', icon: 'givetake', hint: 'Money lent at interest' },
+  { key: 'insights', label: 'Insights', href: '/insights', icon: 'insights', hint: 'Where the money went' },
+  { key: 'docs', label: 'Docs', href: '/docs', icon: 'doc', hint: 'Papers, policies and IDs' },
+  { key: 'settings', label: 'Settings', href: '/settings', icon: 'settings', hint: 'Theme, lock, backup and more' },
 ];
 
-/** A floating pill tab bar that hovers over the content. The active tab sits in its own rounded
- *  highlight. Ten tabs don't fit a phone, so the pill scrolls sideways; the next tab peeks in.
+const PAGES = TABS.filter((t) => t.key !== 'home').map((t) => t.key);
+
+/** A floating pill dock that hovers over the content. It holds five things and never scrolls: Home, three pages
+ *  (pinned ones first, then the most opened) and More, which opens a sheet with every other page.
  *  Hand-rolled (not expo-router's Tabs) to keep the tab.<key> testIDs the e2e suite expects. */
 export default function TabsLayout() {
   const router = useRouter();
@@ -43,20 +46,22 @@ export default function TabsLayout() {
     if (simple) router.replace('/simple');
   }, [simple, router]);
   const { width } = useWindowDimensions();
-  const bar = useRef<ScrollViewInstance>(null);
-  // The pill is the screen less 16pt each side. 4.6 tabs fit in it: the fifth shows half, which says "scroll".
+  const [pins, setPins] = usePersisted<string[]>(settings, 'dockPins', []);
+  // Use is read once, when the app opens: the dock must not reshuffle under the thumb in the middle of a visit.
+  const [use] = useState<TabUse>(() => readJson<TabUse>(settings, 'tabUse', {}));
+  useEffect(() => {
+    if (active !== 'home') writeJson(settings, 'tabUse', countVisit(readJson<TabUse>(settings, 'tabUse', {}), active));
+  }, [active, settings]);
+  const docked = useMemo(() => dockPages(PAGES, pins, use), [pins, use]);
+  const dock = useMemo(() => TABS.filter((t) => t.key === 'home' || docked.includes(t.key)), [docked]);
+  const [more, setMore] = useState(false);
+  const elsewhere = !dock.some((t) => t.key === active);
   const PILL_W = Math.min(width - 32, 520);
-  const TAB_W = Math.max(68, Math.min(96, Math.floor((PILL_W - 12) / 4.6)));
-  const fits = TAB_W * TABS.length <= PILL_W - 12;
+  const TAB_W = Math.floor((PILL_W - 12) / (dock.length + 1));
   // Where each tab sits in the dock, so the highlight knows where to slide.
-  const [tabPos, setTabPos] = useState<{ x: Partial<Record<TabKey, number>>; y: number }>({ x: {}, y: 6 });
+  const [tabPos, setTabPos] = useState<{ x: Partial<Record<TabKey | 'more', number>>; y: number }>({ x: {}, y: 6 });
   const tabX = tabPos.x;
   const tabY = tabPos.y;
-  useEffect(() => {
-    // keep the active tab in view when it is reached from a link rather than the bar
-    const i = TABS.findIndex((t) => t.key === active);
-    bar.current?.scrollTo({ x: Math.max(0, i * TAB_W - (PILL_W - TAB_W) / 2), animated: true });
-  }, [active, PILL_W, TAB_W]);
 
   // Swipe left or right anywhere on a tab to move to the next or previous one. Horizontal
   // scrollers inside a tab (Home's currency cards) claim their own drags first, so they keep working.
@@ -124,18 +129,23 @@ export default function TabsLayout() {
           elevation: 12,
         }}
       >
-        <ScrollView ref={bar} horizontal showsHorizontalScrollIndicator={false} scrollEnabled={!fits} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: fits ? 'space-around' : 'flex-start', paddingHorizontal: 6 }}>
-          <TabHighlight x={tabX[active]} y={tabY} width={TAB_W} color={p.modern ? p.text : p.fill} />
-          {TABS.map((t) => {
-            const on = t.key === active;
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6 }}>
+          <TabHighlight x={tabX[elsewhere || more ? 'more' : active]} y={tabY} width={TAB_W} color={p.modern ? p.text : p.fill} />
+          {[...dock, { key: 'more' as const, label: elsewhere ? (TABS.find((t) => t.key === active)?.label ?? 'More') : 'More', href: '', icon: 'more' as IconName }].map((t) => {
+            const on = t.key === 'more' ? elsewhere || more : t.key === active && !more;
             const color = on ? (p.modern ? p.bg : p.text) : p.sub;
             return (
               <Pressable
                 key={t.key}
                 testID={`tab.${t.key}`}
                 accessibilityRole="tab"
+                accessibilityLabel={t.key === 'more' ? 'More pages' : t.label}
                 accessibilityState={{ selected: on }}
                 onPress={() => {
+                  if (t.key === 'more') {
+                    tapHaptic();
+                    return setMore(true);
+                  }
                   if (!on) tapHaptic();
                   router.replace(t.href as never);
                 }}
@@ -154,9 +164,129 @@ export default function TabsLayout() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       </View>
+      <MoreSheet
+        open={more}
+        onClose={() => setMore(false)}
+        pages={TABS.filter((t) => t.key !== 'home')}
+        docked={docked}
+        pins={pins}
+        active={active}
+        onPin={(key) => setPins(togglePin(pins, key))}
+        onGo={(href) => {
+          setMore(false);
+          router.replace(href as never);
+        }}
+        bottom={Math.max(insets.bottom, 10)}
+      />
     </View>
+  );
+}
+
+/**
+ * Every page that is not in the dock, as a sheet over the app. Tap a page to open it. Tap its pin to keep it in the dock.
+ * The pages already in the dock sit in a row at the bottom, so a pin can be taken off again.
+ */
+function MoreSheet({
+  open,
+  onClose,
+  pages,
+  docked,
+  pins,
+  active,
+  onPin,
+  onGo,
+  bottom,
+}: {
+  open: boolean;
+  onClose: () => void;
+  pages: typeof TABS;
+  docked: string[];
+  pins: string[];
+  active: TabKey;
+  onPin: (key: string) => void;
+  onGo: (href: string) => void;
+  bottom: number;
+}) {
+  const { p } = useTheme();
+  const rise = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!open) return;
+    rise.setValue(0);
+    Animated.spring(rise, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 6 }).start();
+  }, [open, rise]);
+  const others = pages.filter((t) => !docked.includes(t.key));
+  const inDock = pages.filter((t) => docked.includes(t.key));
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable testID="more.close" accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: p.scrim, justifyContent: 'flex-end' }}>
+        <Animated.View style={{ transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [80, 0] }) }] }}>
+          <Pressable testID="more.sheet" onPress={() => undefined} style={{ margin: 12, marginBottom: bottom + 6, padding: 16, borderRadius: 28, backgroundColor: p.card, borderWidth: 0.5, borderColor: p.line, gap: 14 }}>
+            <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: p.line }} />
+            <Text style={{ fontSize: 20, fontWeight: '800', letterSpacing: -0.3, color: p.text }}>More pages</Text>
+            <View style={{ gap: 8 }}>
+              {others.map((t, i) => (
+                <Animated.View key={t.key} style={{ opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [14 + i * 8, 0] }) }] }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 18, backgroundColor: t.key === active ? p.fill : 'transparent' }}>
+                    <Pressable testID={`tab.${t.key}`} accessibilityRole="button" accessibilityLabel={t.label} onPress={() => onGo(t.href)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8 }}>
+                      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: p.fill, alignItems: 'center', justifyContent: 'center' }}>
+                        <Icon name={t.icon} size={22} color={p.modern ? p.text : p.accent} width={1.9} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700', color: p.text }}>
+                          {t.label}
+                        </Text>
+                        {t.hint ? (
+                          <Text numberOfLines={1} style={{ fontSize: 13, color: p.sub }}>
+                            {t.hint}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                    <Pressable
+                      testID={`more.pin.${t.key}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Keep ${t.label} in the dock`}
+                      onPress={() => onPin(t.key)}
+                      hitSlop={6}
+                      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <Icon name="pin" size={20} color={p.sub} width={1.8} />
+                    </Pressable>
+                  </View>
+                </Animated.View>
+              ))}
+            </View>
+            <View style={{ height: 0.5, backgroundColor: p.line }} />
+            <View style={{ gap: 8 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: p.sub }}>In the dock</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {inDock.map((t) => {
+                  const pinned = pins.includes(t.key);
+                  return (
+                    <Pressable
+                      key={t.key}
+                      testID={`more.dock.${t.key}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={pinned ? `Unpin ${t.label}` : `Pin ${t.label}`}
+                      onPress={() => onPin(t.key)}
+                      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: 20, backgroundColor: pinned ? p.text : p.fill }}
+                    >
+                      <Icon name={pinned ? 'pin' : t.icon} size={16} color={pinned ? p.bg : p.sub} width={1.9} />
+                      <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: pinned ? p.bg : p.text, flexShrink: 1 }}>
+                        {t.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>Tap a pin to keep a page in the dock. The dock holds {DOCK_PAGES}. Slots you leave free go to the pages you open most.</Text>
+            </View>
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
   );
 }
 

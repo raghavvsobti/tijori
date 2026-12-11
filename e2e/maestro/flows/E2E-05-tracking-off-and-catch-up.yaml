@@ -6,6 +6,7 @@ tags: [capture]
     file: ../subflows/reset.yaml
     env:
       SEED: baseline
+- tapOn: { id: "tab.more" }
 - tapOn: { id: "tab.settings" }
 - tapOn: { id: "settings.tracking" }
 - runFlow:

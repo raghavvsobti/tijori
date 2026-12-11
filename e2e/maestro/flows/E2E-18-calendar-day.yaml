@@ -6,6 +6,7 @@ tags: [insights]
     file: ../subflows/reset.yaml
     env:
       SEED: november
+- tapOn: { id: "tab.more" }
 - tapOn: { id: "tab.insights" }
 - tapOn: { id: "insights.calendar" }
 - tapOn: { id: "calendar.day.14" }

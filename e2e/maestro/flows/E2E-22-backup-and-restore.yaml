@@ -6,6 +6,7 @@ tags: [data]
     file: ../subflows/reset.yaml
     env:
       SEED: november
+- tapOn: { id: "tab.more" }
 - tapOn: { id: "tab.settings" }
 - tapOn: { id: "settings.backup" }
 - tapOn: { id: "backup.export.Everything" }
