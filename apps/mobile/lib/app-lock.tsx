@@ -92,7 +92,7 @@ export function AppLock({ children }: { children: ReactNode }) {
   }, [open]);
 
   // What is inside the safe: a warm light as the door cracks open, and the app easing forward into place.
-  const settle = open.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: [0.9, 0.9, 1], easing: Easing.out(Easing.cubic) });
+  const settle = open.interpolate({ inputRange: [0, OPEN.swing + 0.08, 0.96, 1], outputRange: [0.86, 0.86, 1.012, 1], easing: Easing.out(Easing.cubic) });
   const win = useWindowDimensions();
 
   // Test builds on the web have no fingerprint: a 'tijori-test-lock' event shows the lock so the opening can be watched.
@@ -164,15 +164,20 @@ export function LockView({
   const { width } = useWindowDimensions();
   // The rings behind turn with the dial. Then a small jolt as the lever drops, and the door swings away on its left hinges.
   const spin = open?.interpolate({ inputRange: [0, OPEN.zoom, OPEN.turnA, OPEN.turnB, 1], outputRange: ['0deg', '0deg', '-60deg', '-20deg', '-20deg'], easing: Easing.inOut(Easing.quad) });
-  const swing = open?.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: ['0deg', '0deg', '-100deg'], easing: Easing.bezier(0.55, 0, 0.35, 1) });
-  const jolt = open?.interpolate({ inputRange: [0, OPEN.lever - 0.03, OPEN.lever, OPEN.lever + 0.03, OPEN.lever + 0.06, 1], outputRange: [0, 0, 4, -2, 0, 0] });
+  // The door first comes off its seal and stands a hand's width open, then swings wide, a touch too far, and settles.
+  const swing = open?.interpolate({
+    inputRange: [0, OPEN.swing, OPEN.swing + 0.04, OPEN.swing + 0.08, OPEN.swing + 0.15, OPEN.swing + 0.23, OPEN.swing + 0.31, OPEN.swing + 0.37, 1],
+    outputRange: ['0deg', '0deg', '-6deg', '-7.5deg', '-24deg', '-56deg', '-86deg', '-103deg', '-100deg'],
+  });
+  const jolt = open?.interpolate({ inputRange: [0, OPEN.lever - 0.02, OPEN.lever, OPEN.lever + 0.02, OPEN.lever + 0.04, OPEN.lever + 0.06, 1], outputRange: [0, 0, 7, -4, 2, 0, 0] });
+  const drop = open?.interpolate({ inputRange: [0, OPEN.lever - 0.02, OPEN.lever, OPEN.lever + 0.03, OPEN.lever + 0.06, 1], outputRange: [0, 0, 5, -2, 0, 0] });
   const doorOpacity = open?.interpolate({ inputRange: [0, 0.92, 1], outputRange: [1, 1, 0] });
   const wordsOpacity = open?.interpolate({ inputRange: [0, OPEN.zoom * 0.7, 1], outputRange: [1, 0, 0] });
   const markOpacity = open?.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [1, 0, 0] });
   const markGrow = open?.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [1, 2.4, 2.4], easing: Easing.out(Easing.cubic) });
   const shade = open?.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: [0, 0, 0.38] });
   // light leaks round the door as the bolts pull back, and is gone once the door has turned away
-  const seam = open?.interpolate({ inputRange: [0, OPEN.turnB + 0.04, OPEN.swing, OPEN.swing + 0.16, 1], outputRange: [0, 0, 1, 0, 0] });
+  const seam = open?.interpolate({ inputRange: [0, OPEN.turnC, OPEN.swing, OPEN.swing + 0.1, OPEN.swing + 0.24, 1], outputRange: [0, 0, 0.7, 1, 0, 0] });
   const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
   return (
     <Animated.View
@@ -185,7 +190,7 @@ export function LockView({
         padding: 32,
         overflow: 'hidden',
         transformOrigin: 'left center',
-        ...(open ? { opacity: doorOpacity, transform: [{ perspective: 1400 }, { translateX: jolt! }, { rotateY: swing! }] } : {}),
+        ...(open ? { opacity: doorOpacity, transform: [{ perspective: 1400 }, { translateX: jolt! }, { translateY: drop! }, { rotateY: swing! }] } : {}),
       }}
     >
       <LockBackdrop ink={ink} fill={wall} spin={spin} />

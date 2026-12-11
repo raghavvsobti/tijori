@@ -1,10 +1,10 @@
 import { Animated, Easing, View } from 'react-native';
 import { Text } from './text';
-import { HAS_LOCK_FX, VaultBurst } from './lock-fx';
+import { HAS_LOCK_FX, LeverImpact, VaultBurst } from './lock-fx';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 /** Where each part of the door opening happens, as shares of the whole effect (0 to 1). */
-export const OPEN = { zoom: 0.11, turnA: 0.27, turnB: 0.41, lever: 0.56, swing: 0.57 } as const;
+export const OPEN = { zoom: 0.11, turnA: 0.27, turnB: 0.41, turnC: 0.47, lever: 0.56, swing: 0.57 } as const;
 /** How long the whole opening takes. The unlock sound is cut to the same length. */
 export const OPEN_MS = 1600;
 
@@ -90,6 +90,36 @@ function Wheel({ size }: { size: number }) {
   );
 }
 
+/** One locking rod: round brass bar, lit along the top, with a square head at its far end. */
+function Rod({ length, thick, flip, upright }: { length: number; thick: number; /** Head on the right. */ flip?: boolean; /** Runs down, head at the bottom. */ upright?: boolean }) {
+  const w = upright ? thick : length;
+  const h = upright ? length : thick;
+  const head = thick + 8;
+  return (
+    <Svg
+      width={w + (upright ? 8 : 0)}
+      height={h + (upright ? 0 : 8)}
+      viewBox={`${upright ? -4 : 0} ${upright ? 0 : -4} ${w + (upright ? 8 : 0)} ${h + (upright ? 0 : 8)}`}
+      style={{ position: 'absolute', left: upright ? -4 : 0, top: upright ? 0 : -4 }}
+    >
+      <Defs>
+        <LinearGradient id={upright ? 'lockRodV' : 'lockRodH'} x1="0" y1="0" x2={upright ? '1' : '0'} y2={upright ? '0' : '1'}>
+          <Stop offset="0" stopColor="#7A560E" />
+          <Stop offset="0.3" stopColor="#FFF0B8" />
+          <Stop offset="0.55" stopColor="#D9A93A" />
+          <Stop offset="1" stopColor="#5A3F08" />
+        </LinearGradient>
+      </Defs>
+      <Rect x={0} y={0} width={w} height={h} rx={thick / 2 - 2} fill={`url(#${upright ? 'lockRodV' : 'lockRodH'})`} stroke="#4A3206" strokeWidth={0.8} />
+      {upright ? (
+        <Rect x={-4} y={h - head} width={head} height={head} rx={3} fill="#C99A2E" stroke="#4A3206" strokeWidth={1} />
+      ) : (
+        <Rect x={flip ? w - head : 0} y={-4} width={head} height={head} rx={3} fill="#C99A2E" stroke="#4A3206" strokeWidth={1} />
+      )}
+    </Svg>
+  );
+}
+
 /** A soft dark pool under a part, so it stands off the door. */
 function Shadow({ size }: { size: number }) {
   return (
@@ -120,7 +150,12 @@ export function DoorHardware({ open, width, height, ink }: { open: Animated.Valu
   const { cx, dial, dialY, wheel, wheelY } = doorLayout(width, height);
   const show = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0, 1, 1] });
   const grow = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0.4, 1, 1], easing: Easing.out(Easing.back(1.4)) });
-  const turn = open.interpolate({ inputRange: [0, OPEN.zoom, OPEN.turnA, OPEN.turnB, 1], outputRange: ['0deg', '0deg', '215deg', '70deg', '70deg'], easing: Easing.inOut(Easing.quad) });
+  const turn = open.interpolate({ inputRange: [0, OPEN.zoom, OPEN.turnA, OPEN.turnB, OPEN.turnC, 1], outputRange: ['0deg', '0deg', '215deg', '70deg', '128deg', '128deg'], easing: Easing.inOut(Easing.quad) });
+  // the rods that hold the door shut slide back towards the wheel as it spins
+  const draw = open.interpolate({ inputRange: [0, OPEN.turnB + 0.02, OPEN.lever, 1], outputRange: [0, 0, 1, 1], easing: Easing.inOut(Easing.cubic) });
+  const rod = 16;
+  const reach = { left: cx - wheel / 2 + 14 - 34, right: width - 58 - (cx + wheel / 2 - 14), down: height - 46 - (wheelY + wheel / 2 - 14) };
+  const stops = [OPEN.turnA, OPEN.turnB, OPEN.turnC];
   const spin = open.interpolate({ inputRange: [0, OPEN.turnB, OPEN.lever, 1], outputRange: ['0deg', '0deg', '-432deg', '-432deg'], easing: Easing.inOut(Easing.cubic) });
   const at = (x: number, y: number, size: number) => ({ position: 'absolute', left: x - size / 2, top: y - size / 2, width: size, height: size }) as const;
   return (
@@ -147,12 +182,69 @@ export function DoorHardware({ open, width, height, ink }: { open: Animated.Valu
           borderTopColor: ink,
         }}
       />
+      {/* three lamps: one lights as each number of the combination lands, then all go green */}
+      <View
+        style={{
+          position: 'absolute',
+          left: cx - 36,
+          top: dialY - dial / 2 - 44,
+          width: 72,
+          height: 18,
+          borderRadius: 9,
+          backgroundColor: '#0B120E',
+          borderWidth: 1,
+          borderColor: '#6B4A0C',
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-evenly',
+        }}
+      >
+        {stops.map((t, i) => (
+          <View key={i} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3A2C10' }}>
+            <Animated.View
+              style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#F2B63A', opacity: open.interpolate({ inputRange: [0, t - 0.015, t, OPEN.turnC + 0.02, OPEN.turnC + 0.04, 1], outputRange: [0, 0, 1, 1, 0, 0] }) }}
+            />
+            <Animated.View
+              style={{
+                position: 'absolute',
+                left: -3,
+                top: -3,
+                width: 16,
+                height: 16,
+                borderRadius: 8,
+                backgroundColor: '#5BE38A',
+                opacity: open.interpolate({ inputRange: [0, OPEN.turnC + 0.02, OPEN.turnC + 0.04, 1], outputRange: [0, 0, 0.35, 0.35] }),
+              }}
+            />
+            <Animated.View
+              style={{ position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#5BE38A', opacity: open.interpolate({ inputRange: [0, OPEN.turnC + 0.02, OPEN.turnC + 0.04, 1], outputRange: [0, 0, 1, 1] }) }}
+            />
+          </View>
+        ))}
+      </View>
+      {/* locking rods: left to the hinge side, right to the bolts, down to the sill */}
+      {reach.left > 20 ? (
+        <Animated.View style={{ position: 'absolute', left: 34, top: wheelY - rod / 2, width: reach.left, height: rod, transform: [{ translateX: draw.interpolate({ inputRange: [0, 1], outputRange: [0, 30] }) }] }}>
+          <Rod length={reach.left} thick={rod} />
+        </Animated.View>
+      ) : null}
+      {reach.right > 20 ? (
+        <Animated.View style={{ position: 'absolute', left: cx + wheel / 2 - 14, top: wheelY - rod / 2, width: reach.right, height: rod, transform: [{ translateX: draw.interpolate({ inputRange: [0, 1], outputRange: [0, -30] }) }] }}>
+          <Rod length={reach.right} thick={rod} flip />
+        </Animated.View>
+      ) : null}
+      {reach.down > 20 ? (
+        <Animated.View style={{ position: 'absolute', left: cx - rod / 2, top: wheelY + wheel / 2 - 14, width: rod, height: reach.down, transform: [{ translateY: draw.interpolate({ inputRange: [0, 1], outputRange: [0, -30] }) }] }}>
+          <Rod length={reach.down} thick={rod} upright />
+        </Animated.View>
+      ) : null}
       <Animated.View style={{ ...at(cx, dialY, dial), transform: [{ rotate: turn }] }}>
         <Dial size={dial} />
       </Animated.View>
       <Animated.View style={{ ...at(cx, wheelY, wheel), transform: [{ rotate: spin }] }}>
         <Wheel size={wheel} />
       </Animated.View>
+      {HAS_LOCK_FX ? <LeverImpact width={width} height={height} cx={cx} cy={wheelY} r={wheel / 2} ms={520} delay={OPEN_MS * OPEN.lever} /> : null}
     </Animated.View>
   );
 }

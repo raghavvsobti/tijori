@@ -159,3 +159,51 @@ export function VaultBurst({ width, height, ms, delay }: { width: number; height
     </Canvas>
   );
 }
+
+const DUST = Array.from({ length: 26 }, (_, i) => ({ x: rnd(i, 11), fall: 0.05 + rnd(i, 12) * 0.16, size: 1 + rnd(i, 13) * 2.4, wait: rnd(i, 14) * 0.25, side: rnd(i, 15) * 14 - 7 }));
+
+function Dust({ i, t, width, height }: { i: number; t: SharedValue<number>; width: number; height: number }) {
+  const d = DUST[i]!;
+  const pos = useDerivedValue(() => {
+    const u = Math.max(0, Math.min(1, (t.value - d.wait) / (1 - d.wait)));
+    return [{ translateX: d.x * width + d.side * u }, { translateY: 26 + u * u * height * d.fall }];
+  });
+  const fade = useDerivedValue(() => {
+    const u = Math.max(0, Math.min(1, (t.value - d.wait) / (1 - d.wait)));
+    return u <= 0 ? 0 : (1 - u) * 0.7;
+  });
+  return (
+    <Group transform={pos} opacity={fade}>
+      <Circle cx={0} cy={0} r={d.size} color="#F3E6C4" />
+    </Group>
+  );
+}
+
+/**
+ * The lever dropping home: a ring of brass light jumps out from the wheel, the door flashes for an instant, and dust
+ * shaken off the top of the frame drifts down. Runs once for `ms`, starting `delay` ms after it mounts.
+ */
+export function LeverImpact({ width, height, cx, cy, r, ms, delay }: { width: number; height: number; cx: number; cy: number; r: number; ms: number; delay: number }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = 0;
+    t.value = withDelay(delay, withTiming(1, { duration: ms, easing: Easing.out(Easing.quad), reduceMotion: RM }));
+    return () => cancelAnimation(t);
+  }, [t, ms, delay]);
+  const ringR = useDerivedValue(() => r * (0.9 + t.value * 1.5));
+  const ringW = useDerivedValue(() => 10 * (1 - t.value) + 1);
+  const ringFade = useDerivedValue(() => (t.value <= 0 ? 0 : (1 - t.value) * 0.9));
+  const flash = useDerivedValue(() => (t.value <= 0 ? 0 : Math.max(0, 1 - t.value * 4) * 0.16));
+  if (width <= 0 || height <= 0) return null;
+  return (
+    <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
+      <Rect x={0} y={0} width={width} height={height} color="#FFF6D6" opacity={flash} />
+      <Circle cx={cx} cy={cy} r={ringR} style="stroke" strokeWidth={ringW} color="#FFE9A8" opacity={ringFade}>
+        <BlurMask blur={5} style="normal" />
+      </Circle>
+      {DUST.map((_, i) => (
+        <Dust key={i} i={i} t={t} width={width} height={height} />
+      ))}
+    </Canvas>
+  );
+}

@@ -12,3 +12,7 @@ export function SeamLight(_: { width: number; height: number }) {
 export function VaultBurst(_: { width: number; height: number; ms: number; delay: number }) {
   return null;
 }
+
+export function LeverImpact(_: { width: number; height: number; cx: number; cy: number; r: number; ms: number; delay: number }) {
+  return null;
+}
