@@ -117,7 +117,21 @@ export default function ReportScreen() {
   const withDetails = accounts.filter((a) => a.kind === 'bank' && hasDetail(details[a.id]));
 
   return (
-    <SheetScreen testID="report.screen" title="Report" left={<NavLink label="Close" onPress={close} />}>
+    <SheetScreen
+      testID="report.screen"
+      title="Report"
+      left={<NavLink label="Close" onPress={close} />}
+      footer={
+        <>
+          {error ? (
+            <Text testID="report.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>
+              {error}
+            </Text>
+          ) : null}
+          <PrimaryButton testID="report.make" label="Make report" onPress={make} />
+        </>
+      }
+    >
       <View testID="report.preset" style={{ gap: 8 }}>
         {PRESETS.map((o) => {
           const on = f.preset === o.key;
@@ -204,12 +218,6 @@ export default function ReportScreen() {
         <SettingRow testID="report.hide" label="Hide account numbers" hint="Shows only the last 4 digits of numbers and IBANs" switchValue={f.hideNumbers} onSwitch={(hideNumbers) => set({ hideNumbers })} last />
       </Card>
 
-      {error ? (
-        <Text testID="report.error" style={{ marginHorizontal: 4, fontSize: 13, color: p.neg }}>
-          {error}
-        </Text>
-      ) : null}
-      <PrimaryButton testID="report.make" label="Make report" onPress={make} />
       <Text style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>Keep reports private. They hold your balances and holdings. Broker keys never go in.</Text>
 
       <GroupLabel>Copy account details</GroupLabel>

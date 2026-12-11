@@ -1,16 +1,17 @@
 import { RollingText } from '../../components/fx';
+import { budgetIdeas } from '../../lib/trends';
 import { HeroCard, heroInk } from '../../components/hero';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from '../../components/text';
 import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
-import { Bar, Card, CircleButton, Empty, IconTile, PrimaryButton, Row, Screen, Segmented } from '../../components/ui';
+import { Bar, Card, CircleButton, Empty, GroupLabel, IconTile, PrimaryButton, Row, Screen, Segmented } from '../../components/ui';
 import { Donut, LegendRow } from '../../components/charts';
 import { useAppState } from '../../lib/app-state';
 import { BUDGETS_KEY, usePersisted, type Budget } from '../../lib/persisted';
 import { budgetRows, budgetTotal, daysLeftInMonth } from '../../lib/plans';
-import { monthName } from '../../lib/present';
+import { localDate, monthName } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
 
 /** Budgets tab. A budget is a monthly amount for one category and currency. It never moves money:
@@ -23,10 +24,12 @@ export default function Budgets() {
   void version;
   const currencies = [...new Set(accounts.map((a) => a.currency))];
   const [cur, setCur] = useState<CurrencyCode>(currencies[0] ?? 'AED');
-  const [budgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
+  const [budgets, setBudgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
   const rows = budgetRows(budgets, store.entries(), cur);
   const total = budgetTotal(rows);
   const now = new Date();
+  const ideas = budgetIdeas(store.entries(), budgets, cur, localDate(now));
+  const takeIdea = (categoryId: string, limitMinor: number) => setBudgets([...budgets.filter((b) => !(b.categoryId === categoryId && b.currency === cur)), { categoryId, currency: cur, limitMinor }]);
   const left = daysLeftInMonth(now);
   const fmt = (minor: number) => formatMoney(money(minor, cur));
   const bare = (minor: number) => fmt(minor).replace(cur, '').trim();
@@ -192,6 +195,37 @@ export default function Budgets() {
           <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Budgets don’t move money. Each expense comes off its budget and off the account you paid from.</Text>
         </>
       )}
+      {ideas.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <GroupLabel>Suggested from your spending</GroupLabel>
+          <Card testID="budgets.ideas">
+            {ideas.map((it, i) => {
+              const look = categoryLook(it.categoryId);
+              return (
+                <View key={it.categoryId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: i === ideas.length - 1 ? 0 : 0.5, borderBottomColor: p.sep }}>
+                  <IconTile name={look.icon} tint={look.tone} size={36} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '600', color: p.text }}>{nameOf(it.categoryId)}</Text>
+                    <Text numberOfLines={1} style={{ fontSize: 13, color: p.sub }}>
+                      About {fmt(it.usualMinor)} a month
+                    </Text>
+                  </View>
+                  <Pressable
+                    testID={`budgets.idea.${it.categoryId}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Set a ${fmt(it.limitMinor)} budget for ${nameOf(it.categoryId)}`}
+                    onPress={() => takeIdea(it.categoryId, it.limitMinor)}
+                    style={{ paddingHorizontal: 12, height: 34, borderRadius: 17, backgroundColor: p.fill, justifyContent: 'center' }}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: p.link }}>Set {bare(it.limitMinor)}</Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </Card>
+          <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>One tap sets the budget. Tap it later to change the amount.</Text>
+        </View>
+      ) : null}
     </Screen>
   );
 }

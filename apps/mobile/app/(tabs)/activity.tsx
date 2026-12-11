@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { spentInRows } from '../../lib/trends';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../../components/text';
 import { useRouter } from 'expo-router';
@@ -127,7 +128,17 @@ export default function Activity() {
       ) : (
         groupByDay(entries, now).map((g) => (
           <View key={g.day} style={{ gap: 6 }}>
-            <GroupLabel>{g.day}</GroupLabel>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+              <GroupLabel>{g.day}</GroupLabel>
+              {(() => {
+                const sum = spentInRows(g.rows);
+                return sum && g.rows.length > 1 ? (
+                  <Text testID={`activity.day-total.${g.day}`} style={{ marginRight: 4, fontSize: 13, fontWeight: '600', color: p.sub }}>
+                    Spent {formatMoney(money(sum.minor, sum.currency))}
+                  </Text>
+                ) : null;
+              })()}
+            </View>
             <Card>
               {g.rows.map((e, i) => {
                 const label = entryTitle(e, categories);

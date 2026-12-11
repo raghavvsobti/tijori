@@ -138,7 +138,21 @@ export function useKeyboardRoom() {
   };
 }
 
-export function SheetScreen({ title, left, right, children, testID }: { title: string; left?: ReactNode; right?: ReactNode; children: ReactNode; testID?: string }) {
+export function SheetScreen({
+  title,
+  left,
+  right,
+  children,
+  testID,
+  footer,
+}: {
+  title: string;
+  left?: ReactNode;
+  right?: ReactNode;
+  children: ReactNode;
+  testID?: string;
+  /** Stays at the bottom while the page scrolls: the one main action. */ footer?: ReactNode;
+}) {
   const { p, design } = useTheme();
   const insets = useSafeAreaInsets();
   const kb = useKeyboardRoom();
@@ -154,9 +168,10 @@ export function SheetScreen({ title, left, right, children, testID }: { title: s
         {p.modern && HAS_FX ? <GrainTitle text={title} size={17} weight="700" color={p.text} accent={p.accent} hug /> : <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>}
         <View style={{ flex: 1, alignItems: 'flex-end' }}>{right}</View>
       </View>
-      <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 + kb.room, gap: 12 }} {...kb.scrollProps}>
+      <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: (footer ? 16 : insets.bottom + 32) + kb.room, gap: 12 }} {...kb.scrollProps}>
         {children}
       </ScrollView>
+      {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 12, gap: 8, backgroundColor: p.bg, borderTopWidth: 0.5, borderTopColor: p.sep }}>{footer}</View> : null}
     </View>
   );
 }
