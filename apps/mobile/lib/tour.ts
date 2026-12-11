@@ -206,6 +206,16 @@ export const GUIDE: GuideSection[] = [
         open: 'Open calendar',
       },
       {
+        id: 'score',
+        title: 'Tijori Score',
+        icon: 'target',
+        tone: 'green',
+        about: 'One number out of 100 for how your money is going, with the reason for each part.',
+        steps: ['Tap the score card on Home.', 'Four parts make it: saving, budgets, steady days and cushion.', 'Each part shows one thing to do next.', 'Milestones tick off as you reach them.'],
+        href: '/score',
+        open: 'Open Tijori Score',
+      },
+      {
         id: 'calendar',
         title: 'Spending calendar',
         icon: 'calendar',
