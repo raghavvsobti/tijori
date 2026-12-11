@@ -47,7 +47,8 @@ export default function AddLog() {
   const cats = categories.filter((c) => c.kind === kind);
   // A shop paid before brings its category along, until a category is picked by hand.
   const known = kind === 'expense' ? recentShops(store.entries(), 200).find((sh) => sh.merchant.toLowerCase() === merchant.trim().toLowerCase())?.categoryId : undefined;
-  const pickedId = categoryId ?? (known && cats.some((c) => c.id === known) ? known : undefined) ?? cats[0]?.id;
+  // No silent first-in-the-list pick: a wrong category is worse than one more tap.
+  const pickedId = categoryId ?? (known && cats.some((c) => c.id === known) ? known : undefined);
   // Behind the account's last balance update? Then the bank balance the user typed likely includes it.
   const past = !!account && isDate(date) && !!anchorAfter(store.entries(), account.id, `${date}T12:00`);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
@@ -84,6 +85,10 @@ export default function AddLog() {
     const minor = Math.abs(parsed.minor);
     if (!isDate(date) || date > nowLocal().slice(0, 10)) {
       setError('Pick a date, today or earlier');
+      return;
+    }
+    if (!pickedId && cats.length > 0) {
+      setError('Pick a category');
       return;
     }
     const today = date === nowLocal().slice(0, 10);
@@ -259,7 +264,10 @@ export default function AddLog() {
           return (
             <Pressable
               key={c.id}
-              onPress={() => setCategoryId(c.id)}
+              onPress={() => {
+                setCategoryId(c.id);
+                setError('');
+              }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 10, borderRadius: 18, borderWidth: 2, borderColor: on ? p.accent : p.card, backgroundColor: p.card }}
             >
               <Icon name={look.icon} size={15} color={t.fg} />
