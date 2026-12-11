@@ -11,7 +11,10 @@ import {
   transferCategory,
   AUTO_PAIR_MINUTES,
   pairRefund,
+  minutesApart,
   parseBankSms,
+  cardPayment,
+  cardLabel,
   senderMatches,
   suggestCategory,
   type Account,
@@ -74,6 +77,8 @@ export type LogEvent =
   | { type: 'pot-interest'; entryId: string }
   /** A debit on one own account and the same credit on another, minutes apart: one transfer, not a spend and an income. */
   | { type: 'own-transfer'; transferId: string }
+  /** A credit card bill paid from a bank account: a transfer to the card, never a spend. */
+  | { type: 'card-payment'; transferId: string }
   | { type: 'balance-check'; accountId: string; check: BalanceCheck }
   /** A bank SMS and a UPI app notification for one payment: the later one is not counted again. */
   | { type: 'echo'; messageId: string; matchedMessageId: string };
@@ -132,7 +137,15 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   if (parsed.type === 'otp' || parsed.type === 'promo') return skip(ctx, raw, parsed.type);
   if (parsed.type === 'ignored' || parsed.type === 'unknown') return skip(ctx, raw, 'unreadable');
 
-  const account = bankAccounts.find((a) => !parsed.last4 || a.last4 === parsed.last4) ?? bankAccounts[0]!;
+  // A card bill payment names the card's digits, not the account's: the money leaves the bank account, not the card.
+  const paysCard = parsed.type === 'transaction' && !parsed.isRefund ? cardPayment(raw.body) : null;
+  const account =
+    paysCard && parsed.type === 'transaction' && parsed.direction === 'debit'
+      ? (bankAccounts.find((a) => a.kind !== 'card' && a.kind !== 'pot' && a.last4 && raw.body.includes(a.last4) && a.last4 !== paysCard.cardLast4) ??
+        bankAccounts.find((a) => a.kind === 'bank') ??
+        bankAccounts.find((a) => a.kind !== 'card') ??
+        bankAccounts[0]!)
+      : (bankAccounts.find((a) => !parsed.last4 || a.last4 === parsed.last4) ?? bankAccounts[0]!);
 
   if (parsed.type === 'balanceOnly') {
     runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
@@ -185,6 +198,12 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
     store.saveEntry({ ...t.from, source: 'sms', rawMessageId: raw.id, merchant: parsed.merchant ?? (toPot ? 'To savings pot' : 'From savings pot') });
     store.saveEntry({ ...t.to, source: 'sms', rawMessageId: raw.id, merchant: toPot ? 'Top up' : 'Withdrawal' });
     store.log({ type: 'pot-transfer', transferId: t.id });
+    if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
+    return 'saved';
+  }
+
+  if (paysCard) {
+    payCard(ctx, raw, account, signed, paysCard.cardLast4);
     if (parsed.availableBalance) runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
     return 'saved';
   }
@@ -305,6 +324,71 @@ function ownTransfer(ctx: CaptureContext, raw: RawMessage, account: Account, sig
   );
   store.log({ type: 'own-transfer', transferId });
   return true;
+}
+
+/**
+ * A credit card bill paid from a bank account, or the card's own "payment received" message. Both sides are the user's,
+ * so it is a transfer: out of the bank, into the card when Tijori tracks that card. If the other side already arrived
+ * (as a transfer leg or a waiting payment), the two are joined and nothing is counted twice.
+ */
+function payCard(ctx: CaptureContext, raw: RawMessage, account: Account, signed: Money, cardLast4: string | undefined): void {
+  const { store } = ctx;
+  const categoryId = transferCategory(store.categories())?.id;
+  const accounts = store.accounts();
+  const card = account.kind === 'card' ? account : accounts.find((a) => a.kind === 'card' && a.currency === account.currency && !!cardLast4 && a.last4 === cardLast4);
+  const out = signed.minor < 0;
+  const other = out ? card : undefined;
+  // The other side may already be here: a waiting payment or a lone leg with the opposite amount.
+  const legs = [
+    ...store
+      .entries()
+      .filter((e) => e.source === 'sms' && e.accountId !== account.id && (e.kind === 'expense' || e.kind === 'income' || (e.kind === 'transfer' && !e.transferId)))
+      .map((e) => ({ accountId: e.accountId, money: e.money, occurredAt: e.occurredAt, entry: e as Entry | undefined, candidate: undefined as Candidate | undefined })),
+    ...store
+      .candidates()
+      .filter((c) => c.accountId !== account.id)
+      .map((c) => ({ accountId: c.accountId, money: c.money, occurredAt: c.occurredAt, entry: undefined as Entry | undefined, candidate: c as Candidate | undefined })),
+  ];
+  const twin = findPartner({ accountId: account.id, money: signed, occurredAt: raw.receivedAt }, legs, AUTO_PAIR_MINUTES);
+  // The card side when this leg is already joined to it: a card payment leg on the card with the same amount, just now.
+  if (!out && !twin) {
+    const done = store.entries().find((e) => e.accountId === account.id && e.transferId && e.money.minor === signed.minor && e.money.currency === signed.currency && minutesApart(e.occurredAt, raw.receivedAt) <= AUTO_PAIR_MINUTES);
+    if (done) {
+      store.log({ type: 'echo', messageId: raw.id, matchedMessageId: done.rawMessageId ?? done.id });
+      return;
+    }
+  }
+  // The card's "payment received" came first and stands alone on the card: this is its other half.
+  const entries = store.entries();
+  const alone =
+    out && other && !twin
+      ? entries.find(
+          (e) =>
+            e.accountId === other.id &&
+            e.kind === 'transfer' &&
+            e.transferId &&
+            e.money.minor === -signed.minor &&
+            e.money.currency === signed.currency &&
+            minutesApart(e.occurredAt, raw.receivedAt) <= AUTO_PAIR_MINUTES &&
+            entries.filter((x) => x.transferId === e.transferId).length === 1,
+        )
+      : undefined;
+  const transferId = alone?.transferId ?? ctx.newId('trf');
+  const leg = (e: Entry): Entry => ({ ...e, kind: 'transfer', transferId, ...(categoryId ? { categoryId } : {}) });
+  const label = cardLabel(cardLast4 ?? card?.last4);
+  if (twin?.entry) {
+    store.deleteEntry(twin.entry.id);
+    store.saveEntry(leg(twin.entry));
+  } else if (twin?.candidate) {
+    const c = twin.candidate;
+    store.removeCandidate(c.id);
+    store.saveEntry(leg({ id: ctx.newId('ent'), accountId: c.accountId, kind: 'transfer', money: c.money, occurredAt: c.occurredAt, source: 'sms', rawMessageId: c.rawMessageId, merchant: out ? `From ${account.institution}` : label }));
+  } else if (other && !alone) {
+    // The card is tracked but its message has not come: put the payment on the card now, so its balance is right.
+    store.saveEntry(leg({ id: ctx.newId('ent'), accountId: other.id, kind: 'transfer', money: { ...signed, minor: -signed.minor }, occurredAt: raw.receivedAt, source: 'sms', rawMessageId: raw.id, merchant: `From ${account.institution}` }));
+  }
+  store.saveEntry(leg({ id: ctx.newId('ent'), accountId: account.id, kind: 'transfer', money: signed, occurredAt: raw.receivedAt, source: 'sms', rawMessageId: raw.id, merchant: out ? `${label} payment` : 'Card payment received' }));
+  store.log({ type: 'card-payment', transferId });
 }
 
 function skip(ctx: CaptureContext, raw: RawMessage, reason: Extract<LogEvent, { type: 'skipped' }>['reason']): Outcome {

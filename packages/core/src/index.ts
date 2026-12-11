@@ -11,6 +11,7 @@ export * from './sms/parse';
 export * from './sms/generic';
 export * from './sms/upi';
 export * from './sms/dedupe';
+export * from './sms/card-payment';
 export * from './rules/rules';
 export * from './insights/insights';
 export * from './wealth/fd';
