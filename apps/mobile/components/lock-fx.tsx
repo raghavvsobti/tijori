@@ -22,3 +22,11 @@ export function LeverImpact(_: { width: number; height: number; cx: number; cy: 
 export function DoorAura(_: { width: number; height: number; cx: number; cy: number; r: number; ink: string; idle: boolean; look: LockLook }) {
   return null;
 }
+
+export function DoorRipples(_: { width: number; height: number; tap: { x: number; y: number; n: number } | null; color: string }) {
+  return null;
+}
+
+export function AcceptWave(_: { width: number; height: number; cx: number; cy: number; ms: number; look: LockLook }) {
+  return null;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lockLook } from './lock-look';
+import { lockClock, lockLook } from './lock-look';
 import { frostFern, icicles, snowflake } from './weather';
 
 describe('lockLook', () => {
@@ -35,5 +35,14 @@ describe('snow and ice shapes', () => {
     expect(d.startsWith('M0 0H300V2')).toBe(true);
     expect(d.endsWith('L0 2Z')).toBe(true);
     expect(d).not.toContain('NaN');
+  });
+});
+
+describe('lockClock', () => {
+  it('reads the time on a 12 hour dial', () => {
+    expect(lockClock(new Date(2026, 11, 11, 21, 7))).toEqual({ time: '9:07', half: 'PM', date: 'Friday, 11 December' });
+    expect(lockClock(new Date(2026, 0, 1, 0, 30))).toEqual({ time: '12:30', half: 'AM', date: 'Thursday, 1 January' });
+    expect(lockClock(new Date(2026, 5, 2, 12, 0)).time).toBe('12:00');
+    expect(lockClock(new Date(2026, 5, 2, 12, 0)).half).toBe('PM');
   });
 });

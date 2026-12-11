@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, Vie
 import { Text } from '../components/text';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { LockBackdrop } from '../components/lock-backdrop';
-import { DoorAura, DoorSteel, HAS_LOCK_FX, SeamLight } from '../components/lock-fx';
+import { AcceptWave, DoorAura, DoorRipples, DoorSteel, HAS_LOCK_FX, SeamLight } from '../components/lock-fx';
 import { DoorEdge, DoorFittings, DoorHardware, DoorShine, OPEN, OPEN_MS, SafeInside } from '../components/lock-door';
 import { BrandMark, Icon } from '../components/ui';
 import { useAppState } from './app-state';
@@ -11,8 +11,9 @@ import { usePersisted } from './persisted';
 import { isTestMode } from './test-mode';
 import { mix, useTheme } from './theme';
 import { onHold } from './lock-hold';
-import { deniedHaptic } from './haptic';
-import { lockLook } from './lock-look';
+import { deniedHaptic, tapHaptic } from './haptic';
+import { lockClock, lockLook } from './lock-look';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { playUnlockHaptics, playUnlockSound, prepareUnlockSound } from './unlock-sound';
 
@@ -47,6 +48,7 @@ export function AppLock({ children }: { children: ReactNode }) {
   const [locked, setLocked] = useState(true);
   const [failed, setFailed] = useState(false);
   const asking = useRef(false);
+  const [scanning, setScanning] = useState(false);
   const [opening, setOpening] = useState(false);
   const open = useRef(new Animated.Value(0)).current;
   const active = enabled && onboarded && supported === true;
@@ -62,8 +64,11 @@ export function AppLock({ children }: { children: ReactNode }) {
     if (asking.current) return;
     asking.current = true;
     setFailed(false);
+    setScanning(true);
     try {
-      if (await unlock()) {
+      const ok = await unlock();
+      setScanning(false);
+      if (ok) {
         // The app is unlocked now. The door stays on screen a moment longer, only to swing open.
         setOpening(true);
         setLocked(false);
@@ -72,6 +77,7 @@ export function AppLock({ children }: { children: ReactNode }) {
         playOpen(open, () => setOpening(false));
       } else setFailed(true);
     } finally {
+      setScanning(false);
       // the PIN screen hands back 'active' a moment after it closes
       setTimeout(() => {
         asking.current = false;
@@ -127,7 +133,9 @@ export function AppLock({ children }: { children: ReactNode }) {
     <View style={{ flex: 1 }}>
       <Animated.View style={{ flex: 1, ...(opening ? { transform: [{ scale: settle }] } : {}) }}>{children}</Animated.View>
       {opening ? <SafeInside open={open} width={win.width} height={win.height} /> : null}
-      {showing || opening || demo || (enabled && onboarded && supported === null) ? <LockView failed={failed} canUnlock={supported === true || demo} onUnlock={demo ? openDemo : () => void ask()} open={opening ? open : undefined} /> : null}
+      {showing || opening || demo || (enabled && onboarded && supported === null) ? (
+        <LockView failed={failed} scanning={scanning} canUnlock={supported === true || demo} onUnlock={demo ? openDemo : () => void ask()} open={opening ? open : undefined} />
+      ) : null}
     </View>
   );
 }
@@ -145,11 +153,14 @@ export function playOpen(open: Animated.Value, done: () => void): void {
 /** The lock screen itself. The themed designs lock behind the hero colour, Basic keeps its plain page. */
 export function LockView({
   failed,
+  scanning,
   canUnlock,
   onUnlock,
   open,
 }: {
   failed: boolean;
+  /** True while the phone's own fingerprint sheet is up. It covers the lower half, so the mark shows the wait. */
+  scanning?: boolean;
   canUnlock: boolean;
   onUnlock: () => void;
   /** 0 to 1 while the door opens: the dial turns, then the whole screen swings away on its left hinges. */
@@ -158,6 +169,7 @@ export function LockView({
   const { p, design } = useTheme();
   const look = lockLook(p.modern ? design : 'basic');
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const wall = p.modern ? p.hero[0] : p.bg;
   const ink = p.modern ? p.onHero : p.text;
   // Graphite and New Year have the accent as their wall, so the button turns to ink there.
@@ -192,6 +204,9 @@ export function LockView({
   const orbit = useRef(new Animated.Value(0)).current;
   const shake = useRef(new Animated.Value(0)).current;
   const press = useRef(new Animated.Value(1)).current;
+  const glint = useRef(new Animated.Value(0)).current;
+  const scan = useRef(new Animated.Value(0)).current;
+  const [tap, setTap] = useState<{ x: number; y: number; n: number } | null>(null);
   const idle = !open;
   useEffect(() => {
     if (!idle) return;
@@ -205,6 +220,15 @@ export function LockView({
       loops = [
         Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 2800, easing: Easing.out(Easing.quad), useNativeDriver: native })),
         Animated.loop(Animated.timing(orbit, { toValue: 1, duration: 18000, easing: Easing.linear, useNativeDriver: native })),
+        // a line of light crosses the mark, then rests
+        Animated.loop(
+          Animated.sequence([
+            Animated.delay(2600),
+            Animated.timing(glint, { toValue: 1, duration: 850, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+            Animated.timing(glint, { toValue: 0, duration: 0, useNativeDriver: native }),
+            Animated.delay(1800),
+          ]),
+        ),
       ];
       loops.forEach((l) => l.start());
     };
@@ -213,7 +237,23 @@ export function LockView({
       alive = false;
       loops.forEach((l) => l.stop());
     };
-  }, [idle, intro, pulse, orbit, native]);
+  }, [idle, intro, pulse, orbit, glint, native]);
+  // while the phone checks the finger, an arc runs round the mark
+  useEffect(() => {
+    if (!scanning || !idle) return;
+    scan.setValue(0);
+    const loop = Animated.loop(Animated.timing(scan, { toValue: 1, duration: 1100, easing: Easing.linear, useNativeDriver: native }));
+    loop.start();
+    return () => loop.stop();
+  }, [scanning, idle, scan, native]);
+  // the clock on the door
+  const [clock, setClock] = useState<ReturnType<typeof lockClock> | null>(() => (native ? lockClock(new Date()) : null));
+  useEffect(() => {
+    if (!idle) return;
+    setClock(lockClock(new Date()));
+    const id = setInterval(() => setClock(lockClock(new Date())), 10000);
+    return () => clearInterval(id);
+  }, [idle]);
   useEffect(() => {
     if (!failed) return;
     deniedHaptic();
@@ -234,6 +274,11 @@ export function LockView({
   });
   const rings = [ring(0), ring(0.35)];
   const orbitTurn = orbit.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const scanTurn = scan.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const glintX = glint.interpolate({ inputRange: [0, 1], outputRange: [-70, 130] });
+  const clockIn = intro.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-16, 0, 0], easing: Easing.out(Easing.cubic) });
+  const redFlash = shake.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 0.2, 0] });
+  const markCy = height * 0.45 - 63;
   // the web build draws this page ahead of time, at some other hour: it fills the line in once it runs
   const [greeting, setGreeting] = useState(() => (native ? greet(new Date().getHours()) : ' '));
   useEffect(() => setGreeting(greet(new Date().getHours())), []);
@@ -241,6 +286,12 @@ export function LockView({
     <Animated.View
       testID="lock.screen"
       pointerEvents={open ? 'none' : 'auto'}
+      onTouchStart={(e) => {
+        if (!idle) return;
+        tapHaptic();
+        const { pageX, pageY } = e.nativeEvent;
+        setTap((t) => ({ x: pageX, y: pageY, n: (t?.n ?? 0) + 1 }));
+      }}
       style={{
         ...fill,
         alignItems: 'center',
@@ -253,15 +304,44 @@ export function LockView({
     >
       <LockBackdrop ink={ink} fill={wall} spin={spin} idle={idle} />
       {p.modern && HAS_LOCK_FX ? <DoorSteel width={width} height={height} ink={ink} idle={idle} /> : null}
-      {p.modern && HAS_LOCK_FX && idle ? <DoorAura width={width} height={height} cx={width / 2} cy={height * 0.45 - 63} r={92} ink={ink} idle={idle} look={look} /> : null}
+      {p.modern && HAS_LOCK_FX && idle ? <DoorAura width={width} height={height} cx={width / 2} cy={markCy} r={92} ink={ink} idle={idle} look={look} /> : null}
+      {p.modern && HAS_LOCK_FX && idle ? <DoorRipples width={width} height={height} tap={tap} color={look.seam} /> : null}
+      {p.modern && HAS_LOCK_FX && open ? <AcceptWave width={width} height={height} cx={width / 2} cy={markCy} ms={OPEN_MS * OPEN.turnA} look={look} /> : null}
+      {clock ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: insets.top + 54, left: 0, right: 0, alignItems: 'center', ...(wordsOpacity ? { opacity: wordsOpacity } : { opacity: markFade, transform: [{ translateY: clockIn }] }) }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+            <Text testID="lock.clock" style={{ fontSize: 58, lineHeight: 62, fontWeight: '200', letterSpacing: -1.5, color: ink, fontVariant: ['tabular-nums'] }}>
+              {clock.time}
+            </Text>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: sub, marginBottom: 11 }}>{clock.half}</Text>
+          </View>
+          <Text style={{ fontSize: 14, fontWeight: '600', letterSpacing: 0.3, color: sub }}>{clock.date}</Text>
+        </Animated.View>
+      ) : null}
       <Animated.View style={{ alignItems: 'center', gap: 14, marginTop: -height * 0.1, transform: [{ translateX: shakeX }] }}>
         <Animated.View style={markGrow ? { opacity: markOpacity, transform: [{ scale: markGrow }] } : { opacity: markFade, transform: [{ scale: markIn }] }}>
-          <BrandMark size={92} />
+          <View style={{ width: 92, height: 92, borderRadius: 22, overflow: 'hidden' }}>
+            <BrandMark size={92} />
+            {idle ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -20, width: 26, height: 132, backgroundColor: '#FFFFFF', opacity: 0.22, transform: [{ translateX: glintX }, { rotate: '20deg' }] }} /> : null}
+          </View>
+          {scanning && idle ? (
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -19, top: -19, width: 130, height: 130, transform: [{ rotate: scanTurn }] }}>
+              <Svg width={130} height={130}>
+                <SvgCircle cx={65} cy={65} r={62} fill="none" stroke={ink} strokeOpacity={0.18} strokeWidth={2} />
+                <SvgCircle cx={65} cy={65} r={62} fill="none" stroke={look.seam} strokeWidth={3} strokeLinecap="round" strokeDasharray="96 294" />
+              </Svg>
+            </Animated.View>
+          ) : null}
         </Animated.View>
         <Animated.View style={{ alignItems: 'center', gap: 10, ...(wordsOpacity ? { opacity: wordsOpacity } : { opacity: wordsFade, transform: [{ translateY: wordsIn }] }) }}>
           <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase', color: sub }}>{greeting}</Text>
           <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: ink }}>Tijori is locked</Text>
-          <Text style={{ fontSize: 15, lineHeight: 21, color: failed ? (p.modern ? p.heroBar : p.neg) : sub, textAlign: 'center', maxWidth: 260 }}>{failed ? 'That did not match. Try again.' : look.line}</Text>
+          <Text style={{ fontSize: 15, lineHeight: 21, color: failed ? (p.modern ? p.heroBar : p.neg) : sub, textAlign: 'center', maxWidth: 260 }}>
+            {failed ? 'That did not match. Try again.' : scanning ? 'Waiting for your fingerprint' : look.line}
+          </Text>
         </Animated.View>
       </Animated.View>
       {canUnlock ? (
@@ -300,6 +380,7 @@ export function LockView({
           </Pressable>
         </Animated.View>
       ) : null}
+      <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: p.neg, opacity: redFlash }} />
       {p.modern ? <DoorFittings open={open} width={width} height={height} /> : null}
       {open ? <DoorHardware open={open} width={width} height={height} ink={ink} /> : null}
       {open ? <DoorShine open={open} width={width} height={height} /> : null}

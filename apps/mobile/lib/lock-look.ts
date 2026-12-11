@@ -74,3 +74,12 @@ const LOOKS: Record<string, LockLook> = {
 export function lockLook(design: string): LockLook {
   return LOOKS[design] ?? GOLD;
 }
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** The clock on the locked door: "9:07", "PM" and "Friday, 11 December", from the phone's own time. */
+export function lockClock(d: Date): { time: string; half: 'AM' | 'PM'; date: string } {
+  const h = d.getHours();
+  return { time: `${h % 12 === 0 ? 12 : h % 12}:${String(d.getMinutes()).padStart(2, '0')}`, half: h < 12 ? 'AM' : 'PM', date: `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}` };
+}

@@ -375,3 +375,94 @@ export function DoorAura({ width, height, cx, cy, r, ink, idle, look }: { width:
     </Canvas>
   );
 }
+
+function Ripple({ t, x, y, color }: { t: SharedValue<number>; x: SharedValue<number>; y: SharedValue<number>; color: string }) {
+  const at = useDerivedValue(() => [{ translateX: x.value }, { translateY: y.value }]);
+  const r1 = useDerivedValue(() => 18 + t.value * 170);
+  const r2 = useDerivedValue(() => 8 + Math.max(0, t.value - 0.18) * 150);
+  const w1 = useDerivedValue(() => 1.5 + 7 * (1 - t.value));
+  const fade = useDerivedValue(() => (t.value <= 0 || t.value >= 1 ? 0 : (1 - t.value) * 0.55));
+  const glow = useDerivedValue(() => (t.value <= 0 || t.value >= 1 ? 0 : Math.max(0, 1 - t.value * 2.2) * 0.3));
+  return (
+    <Group transform={at}>
+      <Circle cx={0} cy={0} r={70} color={color} opacity={glow}>
+        <BlurMask blur={26} style="normal" />
+      </Circle>
+      <Circle cx={0} cy={0} r={r1} style="stroke" strokeWidth={w1} color={color} opacity={fade}>
+        <BlurMask blur={3} style="normal" />
+      </Circle>
+      <Circle cx={0} cy={0} r={r2} style="stroke" strokeWidth={1.5} color={color} opacity={fade} />
+    </Group>
+  );
+}
+
+/**
+ * The door answers a finger: wherever it is touched, a ring of light spreads over the steel, like a stone in still water.
+ * Three touches can ring at once. `tap.n` counts up so the same spot can be touched twice.
+ */
+export function DoorRipples({ width, height, tap, color }: { width: number; height: number; tap: { x: number; y: number; n: number } | null; color: string }) {
+  const t0 = useSharedValue(0);
+  const t1 = useSharedValue(0);
+  const t2 = useSharedValue(0);
+  const x0 = useSharedValue(0);
+  const x1 = useSharedValue(0);
+  const x2 = useSharedValue(0);
+  const y0 = useSharedValue(0);
+  const y1 = useSharedValue(0);
+  const y2 = useSharedValue(0);
+  useEffect(() => {
+    if (!tap) return;
+    const slot = tap.n % 3;
+    const t = slot === 0 ? t0 : slot === 1 ? t1 : t2;
+    const x = slot === 0 ? x0 : slot === 1 ? x1 : x2;
+    const y = slot === 0 ? y0 : slot === 1 ? y1 : y2;
+    x.value = tap.x;
+    y.value = tap.y;
+    t.value = 0;
+    t.value = withTiming(1, { duration: 950, easing: Easing.out(Easing.cubic), reduceMotion: RM });
+  }, [tap, t0, t1, t2, x0, x1, x2, y0, y1, y2]);
+  if (width <= 0 || height <= 0) return null;
+  return (
+    <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
+      <Group blendMode="plus">
+        <Ripple t={t0} x={x0} y={y0} color={color} />
+        <Ripple t={t1} x={x1} y={y1} color={color} />
+        <Ripple t={t2} x={x2} y={y2} color={color} />
+      </Group>
+    </Canvas>
+  );
+}
+
+/**
+ * The print is accepted: the mark flares, and two waves of light run out from it across the whole door before the dial
+ * starts to turn. Runs once for `ms` from the moment it mounts.
+ */
+export function AcceptWave({ width, height, cx, cy, ms, look }: { width: number; height: number; cx: number; cy: number; ms: number; look: LockLook }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = 0;
+    t.value = withTiming(1, { duration: ms, easing: Easing.out(Easing.quad), reduceMotion: RM });
+    return () => cancelAnimation(t);
+  }, [t, ms]);
+  const reach = Math.hypot(width, height);
+  const r1 = useDerivedValue(() => 60 + t.value * reach);
+  const r2 = useDerivedValue(() => 40 + Math.max(0, t.value - 0.22) * reach * 0.9);
+  const w1 = useDerivedValue(() => 4 + 26 * t.value);
+  const fade = useDerivedValue(() => (t.value >= 1 ? 0 : (1 - t.value) * 0.8));
+  const flare = useDerivedValue(() => (t.value >= 1 ? 0 : Math.max(0, 1 - t.value * 2.4)));
+  const flareR = useDerivedValue(() => 90 + t.value * 220);
+  if (width <= 0 || height <= 0) return null;
+  return (
+    <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
+      <Group blendMode="plus">
+        <Circle cx={cx} cy={cy} r={flareR} opacity={flare}>
+          <RadialGradient c={vec(cx, cy)} r={310} colors={[`rgba(${look.halo},0.75)`, `rgba(${look.halo},0.22)`, `rgba(${look.halo},0)`]} positions={[0, 0.45, 1]} />
+        </Circle>
+        <Circle cx={cx} cy={cy} r={r1} style="stroke" strokeWidth={w1} color={look.seam} opacity={fade}>
+          <BlurMask blur={12} style="normal" />
+        </Circle>
+        <Circle cx={cx} cy={cy} r={r2} style="stroke" strokeWidth={2} color={look.seam} opacity={fade} />
+      </Group>
+    </Canvas>
+  );
+}
