@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { router } from 'expo-router';
 import { Dimensions, Image, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text, TextInput } from './text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,7 +53,9 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
       {wintry ? <WeatherBackdrop width={width} height={height} top={title ? headerEnd : insets.top} mode={weather} band={!!title} /> : null}
       {title ? (
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.modern ? 'transparent' : p.bg }}>
-          <BrandMark size={36} />
+          <Pressable onPress={() => router.navigate('/')} accessibilityRole="button" accessibilityLabel="Home" hitSlop={8}>
+            <BrandMark size={36} />
+          </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
             {eyebrow ? (
               <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.sub, textTransform: 'uppercase', letterSpacing: 0.3 }}>
