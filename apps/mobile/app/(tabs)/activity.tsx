@@ -35,7 +35,7 @@ export default function Activity() {
   const src = chips.some((c) => c.key === source) ? source : 'all';
   const entries = store
     .entries()
-    .filter((e) => e.kind !== 'opening' && keep(e.money.currency) && passes(src, e.accountId, accounts) && matches(e.merchant, categoryName(categories, e.categoryId), e.kind))
+    .filter((e) => keep(e.money.currency) && passes(src, e.accountId, accounts) && matches(e.merchant, categoryName(categories, e.categoryId), e.kind))
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
   const pending = trackingOn ? candidates.filter((c) => keep(c.money.currency) && passes(src, c.accountId, accounts) && matches(c.merchant)) : [];
   const after = useMemo(() => balancesAfter(store.entries()), [store, version]);

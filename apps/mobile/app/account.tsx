@@ -56,9 +56,9 @@ export default function AccountScreen() {
   const paidYear = isPot ? interestPaid(entries, a.id, `${today.slice(0, 4)}-01-01`, today) : 0;
   const parentAcc = isPot && ps.parentId ? accounts.find((x) => x.id === ps.parentId) : undefined;
   const recent = entries
-    .filter((e) => e.accountId === a.id && e.kind !== 'opening')
+    .filter((e) => e.accountId === a.id)
     .sort((x, y) => y.occurredAt.localeCompare(x.occurredAt))
-    .slice(0, 5);
+    .slice(0, 8);
 
   const copy = (key: string, text: string) => {
     void Clipboard.setStringAsync(text);
@@ -181,6 +181,7 @@ export default function AccountScreen() {
       {a.smsSenders.length ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>SMS from {a.smsSenders.join(', ')}</Text> : null}
 
       <GroupLabel>Latest entries</GroupLabel>
+      {recent.length ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Tap one to change or delete it. Balance updates and the opening balance are here too.</Text> : null}
       {recent.length ? (
         <Card>
           {recent.map((e, i) => (
@@ -191,6 +192,8 @@ export default function AccountScreen() {
               value={formatMoney(e.money, { signed: true })}
               valueColor={e.money.minor < 0 ? p.text : p.pos}
               {...balanceLine(after.get(e.id), a.kind === 'card')}
+              chevron
+              onPress={() => router.push({ pathname: '/entry', params: { id: e.id } })}
               last={i === recent.length - 1}
             />
           ))}

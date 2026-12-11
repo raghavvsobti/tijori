@@ -140,9 +140,14 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, loans, entries }
           <Text testID={`cards.owed.${a.id}`} style={{ fontSize: 28, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>
             {fmt(owedMinor)}
           </Text>
-          <Text testID={`cards.update.${a.id}`} style={{ fontSize: 15, color: p.link, marginTop: 2 }} onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })}>
-            Update amount owed
-          </Text>
+          <View style={{ flexDirection: 'row', gap: 18, marginTop: 2 }}>
+            <Text testID={`cards.update.${a.id}`} style={{ fontSize: 15, color: p.link }} onPress={() => router.push({ pathname: '/bank', params: { id: a.id } })}>
+              Update amount owed
+            </Text>
+            <Text testID={`cards.entries.${a.id}`} style={{ fontSize: 15, color: p.link }} onPress={() => router.push({ pathname: '/account', params: { id: a.id } })}>
+              See entries
+            </Text>
+          </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
