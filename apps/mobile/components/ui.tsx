@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS, tone, useTheme, type IconName, type Tone } from '../lib/theme';
 import { EmptyArt, GlowBar, GrainTitle, HAS_FX, PageBackdrop } from './fx';
+import { HAS_WEATHER, WeatherBackdrop, WeatherFront } from './weather';
+import { useWeather } from '../lib/weather';
 import { Enter, Fill, PressScale, SegmentThumb } from './motion';
 
 /** Building blocks that reproduce the approved design: grouped 16pt-radius cards on a gray
@@ -36,13 +38,18 @@ export function BrandMark({ size = 34 }: { size?: number }) {
 /** A tab screen: a fixed header (Tijori mark, title, round action buttons) over scrolling content.
  *  Content runs under the floating tab bar, so the bottom padding clears it. */
 export function Screen({ title, eyebrow, actions, children, testID, bottomInset = 100, footer }: { title?: string; eyebrow?: string; actions?: ReactNode; children: ReactNode; testID?: string; bottomInset?: number; footer?: ReactNode }) {
-  const { p } = useTheme();
+  const { p, design } = useTheme();
   const insets = useSafeAreaInsets();
   const kb = useKeyboardRoom();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // The Christmas theme has weather behind every page: a ridge with a sleigh in a band under the header.
+  const wintry = HAS_WEATHER && design === 'christmas';
+  const weather = useWeather(wintry);
+  const headerEnd = insets.top + 8 + (eyebrow ? 52 : 36) + 10;
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       {p.modern && HAS_FX ? <PageBackdrop width={width} accent={p.accent} ink={p.text} /> : null}
+      {wintry ? <WeatherBackdrop width={width} height={height} top={title ? headerEnd : insets.top} mode={weather} band={!!title} /> : null}
       {title ? (
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.modern ? 'transparent' : p.bg }}>
           <BrandMark size={36} />
@@ -63,9 +70,11 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
           {actions ? <View style={{ flexDirection: 'row', gap: 8 }}>{actions}</View> : null}
         </View>
       ) : null}
+      {wintry && title ? <View style={{ height: 60 }} /> : null}
       <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset + insets.bottom + kb.room, gap: 12 }} {...kb.scrollProps}>
         {children}
       </ScrollView>
+      {wintry ? <WeatherFront width={width} height={height} mode={weather} /> : null}
       {footer}
     </View>
   );
@@ -112,13 +121,16 @@ export function useKeyboardRoom() {
 }
 
 export function SheetScreen({ title, left, right, children, testID }: { title: string; left?: ReactNode; right?: ReactNode; children: ReactNode; testID?: string }) {
-  const { p } = useTheme();
+  const { p, design } = useTheme();
   const insets = useSafeAreaInsets();
   const kb = useKeyboardRoom();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const wintry = HAS_WEATHER && design === 'christmas';
+  const weather = useWeather(wintry);
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       {p.modern && HAS_FX ? <PageBackdrop width={width} accent={p.accent} ink={p.text} height={300} /> : null}
+      {wintry ? <WeatherBackdrop width={width} height={height} top={insets.top + 50} mode={weather} band={false} /> : null}
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, height: insets.top + 50, flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1, alignItems: 'flex-start' }}>{left}</View>
         {p.modern && HAS_FX ? <GrainTitle text={title} size={17} weight="700" color={p.text} accent={p.accent} hug /> : <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>}

@@ -6,6 +6,7 @@ import { HeroSurface, heroInk } from '../../components/hero';
 import { RollingText } from '../../components/fx';
 import { Bars, Donut, LegendRow } from '../../components/charts';
 import { FestiveBanner } from '../../components/festive';
+import { HAS_WEATHER } from '../../components/weather';
 import { sceneFor } from '../../lib/festive-art';
 import { monthByCategory, weekSpend } from '../../lib/home-charts';
 import { formatMoney, money } from '@tijori/core';
@@ -67,7 +68,8 @@ export default function Home() {
   const cardWidth = Math.min(width, 520) - 32;
   const warn = tone(p, 'orange');
   const ink = heroInk(p);
-  const scene = sceneFor(design);
+  // Christmas has its weather behind every page, so it needs no card of its own.
+  const scene = HAS_WEATHER && design === 'christmas' ? undefined : sceneFor(design);
   const chartCode = currencies[Math.min(index, currencies.length - 1)];
   const week = weekSpend(entries, chartCode ?? '', todayKey);
   const cats = monthByCategory(entries, chartCode ?? '', todayKey);
