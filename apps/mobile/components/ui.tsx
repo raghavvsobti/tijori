@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { Animated, Dimensions, Image, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text, TextInput } from './text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { EmptyArt, GlowBar, GrainTitle, HAS_FX, PageBackdrop } from './fx';
 import { HAS_WEATHER, WeatherBackdrop, WeatherFront } from './weather';
 import { useWeather } from '../lib/weather';
 import { Enter, Fill, PressScale, SegmentThumb } from './motion';
+import { requestMarkets } from '../lib/market-open';
 
 /** Building blocks that reproduce the approved design: grouped 16pt-radius cards on a gray
  *  background, 34pt large titles, 32pt tinted icon tiles, 15/13 row text. */
@@ -40,6 +41,7 @@ export function BrandMark({ size = 34 }: { size?: number }) {
  *  Content runs under the floating tab bar, so the bottom padding clears it. */
 export function Screen({ title, eyebrow, actions, children, testID, bottomInset = 100, footer }: { title?: string; eyebrow?: string; actions?: ReactNode; children: ReactNode; testID?: string; bottomInset?: number; footer?: ReactNode }) {
   const { p, design } = useTheme();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const kb = useKeyboardRoom();
   const { width, height } = useWindowDimensions();
@@ -57,7 +59,7 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
       {wintry ? <WeatherBackdrop width={width} height={height} top={title ? headerEnd : insets.top} mode={weather} band={!!title} /> : null}
       {title ? (
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.modern ? 'transparent' : p.bg }}>
-          <Pressable onPress={() => router.navigate('/')} accessibilityRole="button" accessibilityLabel="Home" hitSlop={8}>
+          <Pressable onPress={() => (pathname === '/' ? requestMarkets() : router.navigate('/'))} accessibilityRole="button" accessibilityLabel={pathname === '/' ? 'Markets' : 'Home'} hitSlop={8}>
             <Animated.View style={{ transform: [{ scale: markScale }] }}>
               <BrandMark size={36} />
             </Animated.View>
