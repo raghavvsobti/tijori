@@ -4,7 +4,7 @@ import { useIsFocused } from 'expo-router';
 import { BlurMask, Canvas, Circle, Group, LinearGradient, Path, RadialGradient, Rect, Skia, rect, rrect, vec, type SkPath } from '@shopify/react-native-skia';
 import { Easing, ReduceMotion, cancelAnimation, useDerivedValue, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { circle, star } from '../lib/festive-art';
-import { FROST, LEGS, PINE, SLEIGH, SLEIGH_FOOT, ridgeY, rnd, type Part, type Weather } from '../lib/weather';
+import { FROST, LEGS, PINE, SLEIGH, SLEIGH_FOOT, TREE, TREE_LIGHTS, TREE_TOP, lightString, ridgeY, rnd, type Bulb, type Part, type Weather } from '../lib/weather';
 
 /** The Christmas theme's weather, drawn with Skia on the phone. The web build and tests use weather.tsx, which draws nothing. */
 export const HAS_WEATHER = true;
@@ -106,6 +106,71 @@ function Leg({ clock, leg }: { clock: SharedValue<number>; leg: (typeof LEGS)[nu
   );
 }
 
+/** One set of lights: each a soft halo with a bright bulb in it. The two sets take turns, twice a second, fading into each other. */
+function Bulbs({ clock, set, lead, bright }: { clock: SharedValue<number>; set: Bulb[]; lead?: boolean; /** Night: the halos show. By day only the bulbs do. */ bright: boolean }) {
+  const made = useMemo(() => {
+    const colors = [...new Set(set.map((b) => b.color))];
+    return colors.map((color) => ({
+      color,
+      bulb: svg(
+        set
+          .filter((b) => b.color === color)
+          .map((b) => circle(b.x, b.y, b.r))
+          .join(''),
+      ),
+      halo: svg(
+        set
+          .filter((b) => b.color === color)
+          .map((b) => circle(b.x, b.y, b.r * 2.6))
+          .join(''),
+      ),
+    }));
+  }, [set]);
+  const glow = useDerivedValue(() => {
+    const wave = Math.sin(clock.value * TAU * 45) * (lead ? 1 : -1);
+    return 0.3 + 0.7 * Math.min(1, Math.max(0, wave * 1.6 + 0.5));
+  });
+  return (
+    <Group opacity={glow}>
+      {made.map((m) => (
+        <Group key={m.color}>
+          {bright && m.halo ? (
+            <Path path={m.halo} color={m.color} opacity={0.4}>
+              <BlurMask blur={4} style="normal" />
+            </Path>
+          ) : null}
+          {m.bulb ? <Path path={m.bulb} color={m.color} /> : null}
+        </Group>
+      ))}
+    </Group>
+  );
+}
+
+/** The decorated tree: lights blinking in turn, a star on top that breathes, a warm pool of light round it at night. */
+function Tree({ clock, x, y, scale, bright }: { clock: SharedValue<number>; x: number; y: number; scale: number; bright: boolean }) {
+  const top = useMemo(() => svg(star(TREE_TOP.x, TREE_TOP.y, 8, 0.45)), []);
+  const pulse = useDerivedValue(() => 0.55 + 0.45 * Math.sin(clock.value * TAU * 30));
+  return (
+    <Group transform={[{ translateX: x }, { translateY: y }, { scale }]}>
+      {bright ? (
+        <Circle cx={0} cy={-36} r={62}>
+          <RadialGradient c={vec(0, -36)} r={62} colors={['rgba(255,214,120,0.28)', 'rgba(255,214,120,0)']} />
+        </Circle>
+      ) : null}
+      <Parts parts={TREE} />
+      <Bulbs clock={clock} set={TREE_LIGHTS[0]} lead bright={bright} />
+      <Bulbs clock={clock} set={TREE_LIGHTS[1]} bright={bright} />
+      <Group opacity={pulse}>
+        <Circle cx={TREE_TOP.x} cy={TREE_TOP.y} r={15} color="rgba(255,226,140,0.55)">
+          <BlurMask blur={7} style="normal" />
+        </Circle>
+      </Group>
+      {top ? <Path path={top} color="#FFD45C" /> : null}
+      {top ? <Path path={top} style="stroke" strokeWidth={0.8} color="#B8862B" /> : null}
+    </Group>
+  );
+}
+
 const RIDE_SECONDS = 15;
 const SLEIGH_SCALE = 0.62;
 
@@ -161,7 +226,9 @@ function crest(width: number, base: number, f: (x: number) => number): SkPath | 
 export function WeatherBackdrop({ width, height, top, mode, band = true }: { width: number; height: number; top: number; mode: Weather; /** False on sheets: sky and weather only, no ridge or sleigh. */ band?: boolean }) {
   const focused = useIsFocused();
   const clock = useClock(focused);
-  const base = top + 40;
+  const base = top + 50;
+  const string = useMemo(() => lightString(width, top + 1), [width, top]);
+  const treeX = width - 62;
   const snowing = mode === 'snow';
   const ink = snowing ? '#E4EEF0' : '#F4FBFF';
   const art = useMemo(() => {
@@ -190,7 +257,7 @@ export function WeatherBackdrop({ width, height, top, mode, band = true }: { wid
   const twinkle2 = useDerivedValue(() => 0.5 + 0.5 * Math.sin(clock.value * TAU * 24 + 2));
   const turn = useDerivedValue(() => [{ rotate: clock.value * TAU }]);
   if (width <= 0 || height <= 0) return null;
-  const sun = vec(width - 58, top + 14);
+  const sun = vec(width * 0.54, top + 22);
   return (
     <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
       {snowing ? (
@@ -203,7 +270,7 @@ export function WeatherBackdrop({ width, height, top, mode, band = true }: { wid
           </Rect>
           {art.stars ? <Path path={art.stars} color="#FFFFFF" opacity={twinkle} /> : null}
           {band && art.moon ? (
-            <Group transform={[{ translateX: width - 74 }, { translateY: top - 8 }, { scale: 0.8 }]}>
+            <Group transform={[{ translateX: width * 0.5 }, { translateY: top + 2 }, { scale: 0.7 }]}>
               <Path path={art.moon} color="rgba(255,244,214,0.5)">
                 <BlurMask blur={8} style="normal" />
               </Path>
@@ -251,7 +318,8 @@ export function WeatherBackdrop({ width, height, top, mode, band = true }: { wid
           ) : null}
           {art.crest ? <Path path={art.crest} style="stroke" strokeWidth={2} color="rgba(255,255,255,0.9)" /> : null}
           <Pine x={22} y={base + ridgeY(22, width) + 2} scale={0.7} />
-          <Pine x={width - 20} y={base + ridgeY(width - 20, width) + 2} scale={0.8} />
+          <Pine x={width - 14} y={base + ridgeY(width - 14, width) + 2} scale={0.55} />
+          <Tree clock={clock} x={treeX} y={base + ridgeY(treeX, width) + 3} scale={0.8} bright={snowing} />
           {!snowing && art.glints ? (
             <>
               <Path path={art.glints} color="#FFFFFF" opacity={twinkle} />
@@ -261,6 +329,9 @@ export function WeatherBackdrop({ width, height, top, mode, band = true }: { wid
             </>
           ) : null}
           <Sleigh clock={clock} width={width} base={base} />
+          <Path path={svg(string.wire)!} style="stroke" strokeWidth={1} color={snowing ? 'rgba(20,30,26,0.9)' : 'rgba(30,50,44,0.7)'} />
+          <Bulbs clock={clock} set={string.sets[0]} lead bright={snowing} />
+          <Bulbs clock={clock} set={string.sets[1]} bright={snowing} />
         </>
       ) : null}
 

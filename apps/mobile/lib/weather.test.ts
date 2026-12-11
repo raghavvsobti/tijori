@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEGS, SLEIGH, ridgeY, weatherAt } from './weather';
+import { LEGS, SLEIGH, TREE, TREE_LIGHTS, lightString, ridgeY, weatherAt } from './weather';
 
 describe('christmas weather', () => {
   it('snows all night and takes turns in the day', () => {
@@ -16,5 +16,14 @@ describe('christmas weather', () => {
     for (let x = 0; x <= 400; x += 20) expect(Math.abs(ridgeY(x, 400))).toBeLessThanOrEqual(21);
     expect(SLEIGH.every((s) => s.d.startsWith('M') && (s.fill || s.stroke))).toBe(true);
     expect(LEGS).toHaveLength(6);
+  });
+
+  it('hangs a string of lights across the page in two even sets, and dresses the tree', () => {
+    const s = lightString(390, 100);
+    expect(s.wire.startsWith('M0 100Q46 118 92 100')).toBe(true);
+    expect(Math.abs(s.sets[0].length - s.sets[1].length)).toBeLessThanOrEqual(1);
+    expect([...s.sets[0], ...s.sets[1]].every((b) => b.x > 0 && b.x < 390 && b.y >= 100 && b.y <= 125)).toBe(true);
+    expect(TREE.every((p) => p.fill || p.stroke)).toBe(true);
+    expect(TREE_LIGHTS[0]).toHaveLength(TREE_LIGHTS[1].length);
   });
 });

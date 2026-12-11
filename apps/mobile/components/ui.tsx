@@ -70,7 +70,7 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
           {actions ? <View style={{ flexDirection: 'row', gap: 8 }}>{actions}</View> : null}
         </View>
       ) : null}
-      {wintry && title ? <View style={{ height: 60 }} /> : null}
+      {wintry && title ? <View style={{ height: 72 }} /> : null}
       <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset + insets.bottom + kb.room, gap: 12 }} {...kb.scrollProps}>
         {children}
       </ScrollView>

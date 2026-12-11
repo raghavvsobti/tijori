@@ -114,3 +114,62 @@ export function ridgeY(x: number, w: number): number {
   const u = x / Math.max(1, w);
   return 14 * Math.sin(u * 6.6 + 0.4) + 7 * Math.sin(u * 13.5 + 1.7);
 }
+
+/** The decorated tree, drawn round (0, 0) at its foot, about 84 tall: three tiers, snow on the boughs, garlands and gifts. Lights and star are drawn apart so they can blink. */
+export const TREE: Part[] = [
+  { d: 'M-4.5 -2h9v9h-9z', fill: '#5A3A1E' },
+  { d: 'M0 -34L33 0Q16 6 0 2Q-16 6 -33 0Z', fill: '#1B6340' },
+  { d: 'M0 -56L25 -24Q12 -19 0 -22Q-12 -19 -25 -24Z', fill: '#227549' },
+  { d: 'M0 -76L17 -47Q8 -43 0 -45Q-8 -43 -17 -47Z', fill: '#2A8A58' },
+  { d: 'M0 -76L7 -64Q0 -67 -7 -64ZM-17 -47Q-8 -49 -3 -46Q-10 -43 -17 -47ZM25 -24Q15 -27 9 -23Q18 -20 25 -24ZM-33 0Q-22 -4 -14 0Q-24 4 -33 0ZM33 0Q24 -3 18 0Q26 4 33 0Z', fill: '#F1F8F4' },
+  { d: 'M-11 -55Q0 -48 12 -54', stroke: '#E7BE55', width: 1.5 },
+  { d: 'M-18 -33Q0 -23 19 -32', stroke: '#E7BE55', width: 1.5 },
+  { d: 'M-26 -10Q0 2 27 -9', stroke: '#E7BE55', width: 1.5 },
+  { d: 'M-48 -8h14v12h-14z', fill: '#C2332C' },
+  { d: 'M-41 -8v12M-48 -2h14M-41 -8q-5 -6 -7 -1M-41 -8q5 -6 7 -1', stroke: '#F6E3A1', width: 1.4 },
+  { d: 'M36 -5h11v9h-11z', fill: '#2F8050' },
+  { d: 'M41.5 -5v9M36 -1h11', stroke: '#E7BE55', width: 1.3 },
+  { d: 'M-33 -3h9v7h-9z', fill: '#E7BE55' },
+  { d: 'M-28.5 -3v7', stroke: '#C2332C', width: 1.3 },
+];
+
+export interface Bulb {
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+}
+
+/** The tree's lights, in two sets that glow in turn. */
+export const TREE_LIGHTS: [Bulb[], Bulb[]] = [
+  [
+    { x: -7, y: -52, r: 2.5, color: '#FF5A4D' },
+    { x: 11, y: -29, r: 2.8, color: '#FFD45C' },
+    { x: -17, y: -8, r: 3, color: '#5BB6FF' },
+    { x: 15, y: -5, r: 2.8, color: '#FF5A4D' },
+    { x: 1, y: -64, r: 2.1, color: '#FFD45C' },
+  ],
+  [
+    { x: 6, y: -51, r: 2.4, color: '#5BE38A' },
+    { x: -11, y: -30, r: 2.8, color: '#FF5A4D' },
+    { x: 1, y: -3, r: 3, color: '#FFD45C' },
+    { x: 23, y: -11, r: 2.5, color: '#5BB6FF' },
+    { x: -1, y: -38, r: 2.4, color: '#FFFFFF' },
+  ],
+];
+export const TREE_TOP = { x: 0, y: -80 };
+
+const STRING_COLORS = ['#FF5A4D', '#FFD45C', '#5BE38A', '#5BB6FF'];
+
+/** A wire of fairy lights hung across a page `w` wide at height `y`: the wire, and its bulbs in two sets that glow in turn. */
+export function lightString(w: number, y: number, span = 92, sag = 9): { wire: string; sets: [Bulb[], Bulb[]] } {
+  const loops = Math.ceil(w / span);
+  let wire = `M0 ${y}`;
+  for (let k = 0; k < loops; k++) wire += `Q${k * span + span / 2} ${y + sag * 2} ${(k + 1) * span} ${y}`;
+  const sets: [Bulb[], Bulb[]] = [[], []];
+  for (let x = 12, i = 0; x < w; x += 23, i++) {
+    const t = (x % span) / span;
+    sets[i % 2]!.push({ x, y: y + sag * 4 * t * (1 - t) + 3.5, r: 3, color: STRING_COLORS[i % STRING_COLORS.length]! });
+  }
+  return { wire, sets };
+}
