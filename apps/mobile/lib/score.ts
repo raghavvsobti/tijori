@@ -141,11 +141,39 @@ export function milestones({ entries, budgets, currency, balanceMinor, today }: 
     { id: 'fifty', title: '50 entries', line: 'A real picture needs real data.', done: sorted.length >= 50 },
     { id: 'budget', title: 'First budget', line: 'Set a monthly limit for one category.', done: rows.length >= 1 },
     { id: 'inside', title: 'Every budget inside', line: 'No budget over its limit this month.', done: rows.length >= 1 && rows.every((r) => r.status !== 'over') },
-    { id: 'week', title: '7 day streak', line: 'A week with no day over your daily amount.', done: (strip?.streak ?? 0) >= 7 },
+    { id: 'week', title: '7 day streak', line: 'A week with no day far above your normal day.', done: (strip?.streak ?? 0) >= 7 },
     { id: 'fortnight', title: '14 day streak', line: 'Two weeks with no day over.', done: (strip?.streak ?? 0) >= 14 },
     { id: 'quiet', title: '5 no-spend days', line: 'Five days with nothing spent, inside two weeks.', done: !!strip && strip.quiet >= 5 },
     { id: 'three', title: '3 month cushion', line: 'Balance covers three months of spending.', done: months >= 3 },
     { id: 'six', title: '6 month cushion', line: 'Balance covers six months of spending.', done: months >= 6 },
   ];
   return [...list.filter((m) => m.done), ...list.filter((m) => !m.done)];
+}
+
+export const SCORE_LOG_KEY = 'scoreLog';
+/** One score a day per currency: `{ AED: { '2026-12-12': 82 } }`. */
+export type ScoreLog = Record<string, Record<string, number>>;
+
+/** Notes today's score and drops days older than 60. Returns the same object when nothing changed. */
+export function logScore(log: ScoreLog, currency: string, today: IsoDate, value: number | null): ScoreLog {
+  if (value === null || log[currency]?.[today] === value) return log;
+  const cutoff = addDays(today, -60);
+  const days = Object.fromEntries(Object.entries(log[currency] ?? {}).filter(([d]) => d >= cutoff));
+  return { ...log, [currency]: { ...days, [today]: value } };
+}
+
+/** Today's score against the newest one from at least a week back. Null without such a day. */
+export function weekChange(log: ScoreLog, currency: string, today: IsoDate, value: number | null): number | null {
+  if (value === null) return null;
+  const upTo = addDays(today, -7);
+  const day = Object.keys(log[currency] ?? {})
+    .filter((d) => d <= upTo)
+    .sort()
+    .pop();
+  return day ? value - log[currency]![day]! : null;
+}
+
+export function changeText(delta: number | null): string {
+  if (delta === null) return '';
+  return delta === 0 ? 'Same as last week' : `${delta > 0 ? 'Up' : 'Down'} ${Math.abs(delta)} from last week`;
 }

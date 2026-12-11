@@ -51,7 +51,7 @@ export function dayStrip(entries: readonly Entry[], currency: CurrencyCode, toda
 
 /** The line under the strip. */
 export function streakLine(s: Strip): string {
-  if (s.streak >= s.days.length) return `All ${s.days.length} days inside your daily amount.`;
+  if (s.streak >= s.days.length) return `All ${s.days.length} days near your normal day.`;
   if (s.streak === 0) return 'Today went over. A quiet day tomorrow starts a new run.';
-  return `${s.streak} day${s.streak === 1 ? '' : 's'} in a row inside your daily amount.`;
+  return `${s.streak} day${s.streak === 1 ? '' : 's'} in a row near your normal day.`;
 }

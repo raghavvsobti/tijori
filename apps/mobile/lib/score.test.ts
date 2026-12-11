@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from '@tijori/core';
-import { gradeOf, milestones, tijoriScore } from './score';
+import { changeText, gradeOf, logScore, milestones, tijoriScore, weekChange } from './score';
 
 const e = (day: string, minor: number, kind = 'expense', categoryId = 'groceries', currency = 'AED'): Entry =>
   ({ id: `${day}${minor}${kind}`, kind, categoryId, money: { minor: kind === 'income' ? minor : -minor, currency }, occurredAt: `${day}T10:00:00`, accountId: 'a' }) as unknown as Entry;
@@ -50,5 +50,23 @@ describe('milestones', () => {
   });
   it('starts empty', () => {
     expect(milestones({ entries: [], budgets: [], currency: 'AED', balanceMinor: 0, today }).every((m) => !m.done)).toBe(true);
+  });
+});
+
+describe('score log', () => {
+  it('notes one score a day and forgets old days', () => {
+    const log = logScore({ AED: { '2026-09-01': 40, '2026-12-01': 70 } }, 'AED', today, 82);
+    expect(log).toEqual({ AED: { '2026-12-01': 70, '2026-12-11': 82 } });
+    expect(logScore(log, 'AED', today, 82)).toBe(log);
+    expect(logScore(log, 'AED', today, null)).toBe(log);
+    expect(logScore(log, 'INR', today, 5).INR).toEqual({ '2026-12-11': 5 });
+  });
+  it('compares with a week back', () => {
+    const log = { AED: { '2026-12-01': 70, '2026-12-04': 75, '2026-12-09': 90 } };
+    expect(weekChange(log, 'AED', today, 82)).toBe(7);
+    expect(weekChange(log, 'INR', today, 82)).toBeNull();
+    expect(weekChange({ AED: { '2026-12-09': 90 } }, 'AED', today, 82)).toBeNull();
+    expect(weekChange(log, 'AED', today, null)).toBeNull();
+    expect([7, -3, 0, null].map(changeText)).toEqual(['Up 7 from last week', 'Down 3 from last week', 'Same as last week', '']);
   });
 });

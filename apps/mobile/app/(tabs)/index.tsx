@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScoreRing } from '../../components/score-ring';
-import { tijoriScore } from '../../lib/score';
+import { SCORE_LOG_KEY, logScore, tijoriScore, weekChange, type ScoreLog } from '../../lib/score';
 import { DayStrip } from '../../components/day-strip';
 import { dayStrip } from '../../lib/streak';
 import { HomeTips } from '../../components/home-tips';
@@ -69,8 +69,16 @@ export default function Home() {
   const safeCode = currencies[index] ?? currencies[0];
   const safeBudget = safeCode ? budgetTotal(budgetRows(budgets, entries, safeCode, now)) : null;
   const safe = safeCode && safeBudget?.limit ? safeToSpend(safeBudget.limit, safeBudget.spent, spentOn(entries, safeCode, todayKey), billsDueThisMonth(bills, safeCode, todayKey), todayKey) : null;
-  const strip = safeCode ? dayStrip(entries, safeCode, todayKey, safeBudget?.limit ? Math.round(safeBudget.limit / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) : null) : null;
+  const strip = safeCode ? dayStrip(entries, safeCode, todayKey, null) : null;
   const score = safeCode ? tijoriScore({ entries, budgets, currency: safeCode, balanceMinor: netWorthByCurrency[safeCode] ?? 0, today: todayKey }) : null;
+  const [scoreLog, setScoreLog] = usePersisted<ScoreLog>(settings, SCORE_LOG_KEY, {});
+  const scoreNow = score?.value ?? null;
+  useEffect(() => {
+    if (!safeCode) return;
+    const next = logScore(scoreLog, safeCode, todayKey, scoreNow);
+    if (next !== scoreLog) setScoreLog(next);
+  }, [safeCode, todayKey, scoreNow, scoreLog, setScoreLog]);
+  const scoreMove = safeCode ? weekChange(scoreLog, safeCode, todayKey, scoreNow) : null;
   // the weakest part that has something to do next
   const scoreTip = score?.parts.filter((x) => x.points !== null && x.tip).sort((x, y) => (x.points ?? 0) - (y.points ?? 0))[0]?.tip;
   const lasts = safeCode ? runway(netWorthByCurrency[safeCode] ?? 0, entries, safeCode, todayKey) : null;
@@ -211,7 +219,14 @@ export default function Home() {
           <ScoreRing value={score.value} hidden={hidden} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Tijori Score · {safeCode}</Text>
-            <Text style={{ fontSize: 20, fontWeight: '800', letterSpacing: -0.3, color: p.text }}>{score.grade}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Text style={{ fontSize: 20, fontWeight: '800', letterSpacing: -0.3, color: p.text }}>{score.grade}</Text>
+              {scoreMove ? (
+                <Text testID="home.score.move" style={{ fontSize: 13, fontWeight: '700', color: scoreMove > 0 ? p.pos : p.neg }}>
+                  {scoreMove > 0 ? `+${scoreMove}` : scoreMove} this week
+                </Text>
+              ) : null}
+            </View>
             <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 17, color: p.sub }}>
               {scoreTip ?? 'Every part is at full marks.'}
             </Text>

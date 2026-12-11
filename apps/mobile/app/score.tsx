@@ -7,7 +7,7 @@ import { Bar, Card, GroupLabel, Icon, NavLink, Segmented, SheetScreen } from '..
 import { useAppState } from '../lib/app-state';
 import { BUDGETS_KEY, usePersisted, type Budget } from '../lib/persisted';
 import { localDate } from '../lib/present';
-import { milestones, tijoriScore, type PartId } from '../lib/score';
+import { SCORE_LOG_KEY, changeText, milestones, tijoriScore, weekChange, type PartId, type ScoreLog } from '../lib/score';
 import { useTheme } from '../lib/theme';
 import type { CurrencyCode } from '@tijori/core';
 
@@ -30,6 +30,8 @@ export default function ScoreScreen() {
   const input = { entries: store.entries(), budgets, currency: cur, balanceMinor: netWorthByCurrency[cur] ?? 0, today: localDate(new Date()) };
   const score = tijoriScore(input);
   const wins = milestones(input);
+  const [log] = usePersisted<ScoreLog>(settings, SCORE_LOG_KEY, {});
+  const move = weekChange(log, cur, input.today, score.value);
   const done = wins.filter((m) => m.done).length;
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 
@@ -42,6 +44,11 @@ export default function ScoreScreen() {
         <Text testID="score.grade" style={{ fontSize: 22, fontWeight: '800', letterSpacing: -0.3, color: scoreColor(p, score.value) === p.chev ? p.text : scoreColor(p, score.value) }}>
           {score.grade}
         </Text>
+        {move !== null ? (
+          <Text testID="score.move" style={{ fontSize: 14, fontWeight: '700', color: move > 0 ? p.pos : move < 0 ? p.neg : p.sub }}>
+            {changeText(move)}
+          </Text>
+        ) : null}
         <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, textAlign: 'center' }}>
           {score.value === null ? 'Save a few entries and your score shows here.' : `Out of 100, for ${cur}. Worked out on this phone from your own entries. Nothing is sent anywhere.`}
         </Text>

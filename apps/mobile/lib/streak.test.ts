@@ -18,7 +18,7 @@ describe('dayStrip', () => {
     expect(s.days[10]!.mark).toBe('under');
     expect(s.streak).toBe(1);
     expect(s.quiet).toBe(11);
-    expect(streakLine(s)).toBe('1 day in a row inside your daily amount.');
+    expect(streakLine(s)).toBe('1 day in a row near your normal day.');
   });
   it('leaves transfers out', () => {
     expect(dayStrip([spend('2026-12-11', 3000, 'transfer')], 'AED', '2026-12-11', 5000)).toBeNull();
@@ -33,6 +33,6 @@ describe('dayStrip', () => {
   it('says so when every day held', () => {
     const s = dayStrip([spend('2026-12-05', 100)], 'AED', '2026-12-11', 5000)!;
     expect(s.streak).toBe(14);
-    expect(streakLine(s)).toBe('All 14 days inside your daily amount.');
+    expect(streakLine(s)).toBe('All 14 days near your normal day.');
   });
 });
