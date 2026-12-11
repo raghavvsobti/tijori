@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, View } from 'react-native';
+import { matchShops, recentShops } from '../lib/shop';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { NewCategory, PlusIcon } from '../components/new-category';
@@ -69,6 +70,7 @@ export default function AddLog() {
     }
   };
 
+  const shops = matchShops(recentShops(store.entries(), 12), merchant).slice(0, 6);
   const save = () => {
     if (!account) return;
     const parsed = tryParseAmount(amountText, account.currency);
@@ -186,6 +188,28 @@ export default function AddLog() {
           />
         </View>
       </Card>
+
+      {kind === 'expense' && shops.length > 0 ? (
+        <ScrollView testID="add-log.shops" horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} style={{ marginHorizontal: -16, marginTop: -4 }}>
+          {shops.map((sh) => (
+            <Pressable
+              key={sh.merchant}
+              testID={`add-log.shop.${sh.merchant}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Fill in ${sh.merchant}`}
+              onPress={() => {
+                setMerchant(sh.merchant);
+                if (sh.categoryId && categories.some((c) => c.id === sh.categoryId)) setCategoryId(sh.categoryId);
+                if (!params.account && accounts.some((a) => a.id === sh.accountId)) setAccountId(sh.accountId);
+              }}
+              style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: p.card, borderWidth: 1, borderColor: p.line, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <Icon name="refresh" size={13} color={p.sub} />
+              <Text style={{ fontSize: 14, fontWeight: '600', color: p.text }}>{sh.merchant}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
 
       <Card>
         <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>

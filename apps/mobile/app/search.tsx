@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatMoney, type CurrencyCode, balancesAfter } from '@tijori/core';
 import { Card, Empty, GroupLabel, Icon, NavLink, Row, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
@@ -29,7 +29,8 @@ export default function Search() {
   const insets = useSafeAreaInsets();
   const { store, categories, accounts, version } = useAppState();
   void version;
-  const [query, setQuery] = useState('');
+  const { q: startWith } = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(startWith ?? '');
   const [scope, setScope] = useState<Scope>('all');
   const [currency, setCurrency] = useState<CurrencyCode | null>(null);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/activity'));

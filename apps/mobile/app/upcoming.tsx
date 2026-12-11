@@ -62,24 +62,26 @@ export default function Upcoming() {
           setPage(0);
         }}
       />
-      <Card testID="upcoming.summary" style={{ padding: 16, gap: 2 }}>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>{all ? 'Everything ahead' : 'Next 30 days'} · going out</Text>
-        {outCur.length ? (
-          outCur.map(([c, minor]) => (
-            <Text key={c} style={{ fontSize: 26, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>
-              {formatMoney(money(minor, c))}
-            </Text>
-          ))
-        ) : (
-          <Text style={{ fontSize: 26, fontWeight: '700', color: p.text }}>Nothing</Text>
-        )}
-        <Text style={{ fontSize: 13, color: p.sub }}>
-          {totals.count} item{totals.count === 1 ? '' : 's'}
-          {Object.entries(totals.in)
-            .map(([c, m]) => ` · ${formatMoney(money(m, c as CurrencyCode))} coming in`)
-            .join('')}
-        </Text>
-      </Card>
+      {totals.count === 0 ? null : (
+        <Card testID="upcoming.summary" style={{ padding: 16, gap: 2 }}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>{all ? 'Everything ahead' : 'Next 30 days'} · going out</Text>
+          {outCur.length ? (
+            outCur.map(([c, minor]) => (
+              <Text key={c} style={{ fontSize: 26, fontWeight: '700', letterSpacing: -0.4, color: p.text }}>
+                {formatMoney(money(minor, c))}
+              </Text>
+            ))
+          ) : (
+            <Text style={{ fontSize: 26, fontWeight: '700', color: p.text }}>Nothing</Text>
+          )}
+          <Text style={{ fontSize: 13, color: p.sub }}>
+            {totals.count} item{totals.count === 1 ? '' : 's'}
+            {Object.entries(totals.in)
+              .map(([c, m]) => ` · ${formatMoney(money(m, c as CurrencyCode))} coming in`)
+              .join('')}
+          </Text>
+        </Card>
+      )}
 
       {days.length === 0 ? (
         <Card>

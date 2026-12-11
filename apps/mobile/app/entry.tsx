@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { shopStats } from '../lib/shop';
 import { Image, Pressable, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -41,6 +42,7 @@ export default function EntryDetail() {
   const [lines, setLines] = useState<Line[]>([]);
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/activity'));
+  const shop = entry ? shopStats(store.entries(), entry) : null;
   const back = <NavLink testID="entry.back" label="Activity" onPress={close} />;
 
   if (!entry || !edit) {
@@ -141,6 +143,24 @@ export default function EntryDetail() {
             </View>
             <Icon name="chevron" size={14} color={p.chev} width={2.4} />
           </Pressable>
+        </Card>
+      ) : null}
+
+      {shop ? (
+        <Card testID="entry.shop" style={{ padding: 14, gap: 4 }} onPress={() => router.push({ pathname: '/search', params: { q: entry.merchant ?? '' } })}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: p.text }}>{shop.monthCount > 1 ? `${shop.monthCount} times here this month` : `${shop.allCount} times here so far`}</Text>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: p.link }}>See all</Text>
+          </View>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>
+            {shop.monthCount > 1 ? `${formatMoney(money(shop.monthMinor, entry.money.currency))} this month. ` : ''}
+            Usual bill {formatMoney(money(shop.usualMinor, entry.money.currency))}.
+          </Text>
+          {shop.times !== null ? (
+            <Text testID="entry.shop.times" style={{ fontSize: 13, fontWeight: '600', color: shop.times > 1 ? p.neg : p.pos }}>
+              {shop.times > 1 ? `This one is ${shop.times} times your usual bill here.` : 'This one is well under your usual bill here.'}
+            </Text>
+          ) : null}
         </Card>
       ) : null}
 
