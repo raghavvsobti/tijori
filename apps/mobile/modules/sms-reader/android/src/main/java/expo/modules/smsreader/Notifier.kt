@@ -100,6 +100,11 @@ object Notifier {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("creditSound", on).apply()
   }
 
+  /** On: a locked phone shows "New alert" in place of the amount and the shop. */
+  fun setPrivateAlerts(context: Context, on: Boolean) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("privateAlerts", on).apply()
+  }
+
   fun setDebitSound(context: Context, on: Boolean) {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("debitSound", on).apply()
   }
@@ -138,6 +143,15 @@ object Notifier {
     val b = NotificationCompat.Builder(context, channel)
     // Before Android 8 there are no channels: the sound rides on the alert itself.
     if (channel != CHANNEL && Build.VERSION.SDK_INT < 26) b.setSound(soundUri(context, channel))
+    if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("privateAlerts", false)) {
+      val covered = NotificationCompat.Builder(context, channel)
+        .setSmallIcon(R.drawable.ic_tijori_notification)
+        .setColor(0xFF2C4337.toInt())
+        .setContentTitle("Tijori")
+        .setContentText("New alert. Unlock to see it.")
+        .build()
+      b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(covered)
+    }
     val n = b
       .setSmallIcon(R.drawable.ic_tijori_notification)
       .setColor(0xFF2C4337.toInt())

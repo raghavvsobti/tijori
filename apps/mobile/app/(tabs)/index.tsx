@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react';
+import { DayStrip } from '../../components/day-strip';
+import { dayStrip } from '../../lib/streak';
 import { HomeTips } from '../../components/home-tips';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/text';
@@ -65,6 +67,7 @@ export default function Home() {
   const safeCode = currencies[index] ?? currencies[0];
   const safeBudget = safeCode ? budgetTotal(budgetRows(budgets, entries, safeCode, now)) : null;
   const safe = safeCode && safeBudget?.limit ? safeToSpend(safeBudget.limit, safeBudget.spent, spentOn(entries, safeCode, todayKey), billsDueThisMonth(bills, safeCode, todayKey), todayKey) : null;
+  const strip = safeCode ? dayStrip(entries, safeCode, todayKey, safe?.perDayMinor ?? null) : null;
   const lasts = safeCode ? runway(netWorthByCurrency[safeCode] ?? 0, entries, safeCode, todayKey) : null;
   const cardWidth = Math.min(width, 520) - 32;
   const warn = tone(p, 'orange');
@@ -219,11 +222,14 @@ export default function Home() {
           ) : null}
           {lasts ? (
             <Text testID="home.runway" style={{ fontSize: 13, fontWeight: '600', color: lasts.days < 30 ? p.neg : p.text }}>
-              At your last 30 days’ pace, your balance lasts {lasts.days} days, till {shortDate(lasts.until)}.
+              At your last 30 days’ pace, your balance lasts {lasts.days} days, till {shortDate(lasts.until)}
+              {lasts.until.slice(0, 4) === todayKey.slice(0, 4) ? '' : ` ${lasts.until.slice(0, 4)}`}.
             </Text>
           ) : null}
         </Card>
       ) : null}
+
+      {strip && safeCode ? <DayStrip strip={strip} currency={safeCode} hidden={hidden} onDay={(key) => router.push({ pathname: '/calendar', params: { date: key } })} /> : null}
 
       {byaaz.length ? (
         <Card testID="home.byaaz">

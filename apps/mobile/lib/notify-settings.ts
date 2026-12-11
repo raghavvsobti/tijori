@@ -9,6 +9,8 @@ export interface NotifySettings {
   creditSound: boolean;
   /** Money going out plays a soft two-note chime. */
   debitSound: boolean;
+  /** A locked phone shows no amounts or shop names. */
+  privateAlerts: boolean;
   budget: boolean;
   bills: boolean;
   /** How many days before a bill or premium is due. */
@@ -30,6 +32,7 @@ export const DEFAULT_NOTIFY: NotifySettings = {
   detected: true,
   creditSound: true,
   debitSound: true,
+  privateAlerts: false,
   budget: true,
   bills: true,
   billsDaysBefore: 3,

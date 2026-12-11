@@ -7,7 +7,7 @@ import { alertFor, alertSound, watchedSenders } from './alerts';
 import { nowLocal } from './clock';
 import { NOTIFY_SETTINGS_KEY, msToQuietChange, shouldAlert, withDefaults, type NotifySettings } from './notify-settings';
 import { readJson, usePersisted } from './persisted';
-import { canNotify, notify, requestNotifyPermission, setCreditSound, setDebitSound, setWatch } from '../modules/sms-reader';
+import { canNotify, notify, requestNotifyPermission, setCreditSound, setDebitSound, setPrivateAlerts, setWatch } from '../modules/sms-reader';
 
 // Set by NativeAlertWatch, so alertIfAway can read the user's alert choices without a hook.
 let alertSettings: Settings | null = null;
@@ -65,5 +65,8 @@ export function NativeAlertWatch() {
   useEffect(() => {
     if (Platform.OS === 'android') setDebitSound(choices.debitSound);
   }, [choices.debitSound]);
+  useEffect(() => {
+    if (Platform.OS === 'android') setPrivateAlerts(choices.privateAlerts);
+  }, [choices.privateAlerts]);
   return null;
 }

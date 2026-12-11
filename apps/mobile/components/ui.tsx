@@ -58,7 +58,7 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
       {p.modern && HAS_FX ? <PageBackdrop width={width} accent={p.accent} ink={p.text} /> : null}
       {wintry ? <WeatherBackdrop width={width} height={height} top={title ? headerEnd : insets.top} mode={weather} band={!!title} /> : null}
       {title ? (
-        <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.modern ? 'transparent' : p.bg }}>
+        <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, minHeight: insets.top + 8 + 44 + 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.modern ? 'transparent' : p.bg }}>
           <Pressable onPress={() => (pathname === '/' ? requestMarkets() : router.navigate('/'))} accessibilityRole="button" accessibilityLabel={pathname === '/' ? 'Markets' : 'Home'} hitSlop={8}>
             <Animated.View style={{ transform: [{ scale: markScale }] }}>
               <BrandMark size={36} />

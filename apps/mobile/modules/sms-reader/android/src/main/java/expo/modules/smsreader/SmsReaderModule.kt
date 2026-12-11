@@ -83,6 +83,7 @@ class SmsReaderModule : Module() {
     }
 
     Function("setWidgets") { json: String -> HomeWidgets.save(reactContext(), json) }
+    Function("setPrivateAlerts") { on: Boolean -> Notifier.setPrivateAlerts(reactContext(), on) }
     Function("setDebitSound") { on: Boolean -> Notifier.setDebitSound(reactContext(), on) }
 
     // Which senders are the user's banks and UPI apps, and whether tracking is on: what the

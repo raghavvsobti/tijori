@@ -26,6 +26,7 @@ interface SmsReaderNativeModule {
   notify(title: string, text: string, sound?: string | null, link?: string | null): void;
   setCreditSound(on: boolean): void;
   setDebitSound?(on: boolean): void;
+  setPrivateAlerts?(on: boolean): void;
   setWidgets?(json: string): void;
   setSecure?(on: boolean): void;
   scheduleReminder(id: string, atMillis: number, title: string, text: string, link: string | null): void;
@@ -152,6 +153,11 @@ export function setCreditSound(on: boolean): void {
 }
 
 /** Turns the sound for money going out on or off. */
+/** On: a locked phone shows "New alert" in place of the amount and the shop. */
+export function setPrivateAlerts(on: boolean): void {
+  native?.setPrivateAlerts?.(on);
+}
+
 export function setDebitSound(on: boolean): void {
   native?.setDebitSound?.(on);
 }

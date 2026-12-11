@@ -36,17 +36,18 @@ export default function Notifications() {
           />
         ) : null}
         {s.detected ? (
-          <SettingRow
-            testID="notifications.debitSound"
-            icon="music"
-            iconTone="orange"
-            label="Sound for money going out"
-            hint="A soft two-note chime for every spend"
-            switchValue={s.debitSound}
-            onSwitch={(v) => set({ debitSound: v })}
-            last
-          />
+          <SettingRow testID="notifications.debitSound" icon="music" iconTone="orange" label="Sound for money going out" hint="A soft two-note chime for every spend" switchValue={s.debitSound} onSwitch={(v) => set({ debitSound: v })} />
         ) : null}
+        <SettingRow
+          testID="notifications.private"
+          icon="eyeOff"
+          iconTone="gray"
+          label="Hide details on a locked phone"
+          hint="The lock screen shows New alert, with no amount or shop"
+          switchValue={s.privateAlerts}
+          onSwitch={(v) => set({ privateAlerts: v })}
+          last
+        />
       </Card>
 
       <GroupLabel>Plans</GroupLabel>
