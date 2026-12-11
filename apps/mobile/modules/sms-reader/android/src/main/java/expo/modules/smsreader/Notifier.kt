@@ -164,5 +164,10 @@ object Notifier {
    *  reading happens in the app's capture pipeline when it opens. */
   fun looksLikePayment(body: String): Boolean = MONEY.containsMatchIn(body) && !OTP.containsMatchIn(body)
 
+  private val PAYS_CARD = Regex("(?i)\\bpayment\\s+(?:of|to|for|towards)\\s+(?:your\\s+)?(?:[a-z]+\\s+){0,2}credit\\s*card\\b|\\bcredit\\s*card\\s+(?:bill\\s+|dues?\\s+)?payment\\b|\\bcard\\s+(?:bill|dues?)\\s+payment\\b|\\btowards\\s+(?:your\\s+)?(?:[a-z]+\\s+){0,2}credit\\s*card\\b")
+
+  /** A credit card bill paid, as core's cardPayment reads it. Such an alert opens Credit cards, not the category sheet. */
+  fun paysCard(body: String): Boolean = PAYS_CARD.containsMatchIn(body)
+
   fun preview(body: String): String = if (body.length <= 120) body else body.take(117) + "…"
 }

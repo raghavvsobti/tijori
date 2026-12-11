@@ -19,6 +19,10 @@ class BackgroundSmsReceiver : BroadcastReceiver() {
     }
     for (m in joinParts(parts)) {
       if (Notifier.isWatched(context, m.sender) && Notifier.looksLikePayment(m.body)) {
+        if (Notifier.paysCard(m.body)) {
+          Notifier.show(context, "Card bill paid", Notifier.preview(m.body), link = "tijori://cards")
+          continue
+        }
         val sound = Notifier.soundFor(m.body)
         Notifier.show(context, Notifier.titleFor(sound, "New transaction"), Notifier.preview(m.body), sound = sound)
       }

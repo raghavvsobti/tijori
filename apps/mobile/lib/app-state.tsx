@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  formatMoney,
   BANK_PROFILES,
   DEFAULT_CATEGORIES,
   DEPOSIT_CATEGORY_ID,
@@ -20,7 +21,7 @@ import {
   type CurrencyCode,
   type Entry,
 } from '@tijori/core';
-import { processMessage, type AppStorage, type CaptureStore, type Candidate, type Settings, type StoreSeed } from '@tijori/capture';
+import { fixCardPayments, processMessage, type AppStorage, type CaptureStore, type Candidate, type Settings, type StoreSeed } from '@tijori/capture';
 import { openStorage } from './store-factory';
 import { newId } from './ids';
 import { balanceAsOf, nowLocal } from './clock';
@@ -39,8 +40,8 @@ export interface InjectResult {
   outcome: ReturnType<typeof processMessage>;
   /** The new detected transaction, when the outcome is 'candidate'. */
   candidate?: Candidate;
-  /** Something else worth an alert, such as a deposit added from a bank message. */
-  notice?: { title: string; text: string };
+  /** Something else worth an alert, such as a deposit added from a bank message. `link` is where a tap goes. */
+  notice?: { title: string; text: string; link?: string };
 }
 
 export interface CustomBank {
@@ -190,6 +191,12 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       upgradeTransferCategories(s);
       if (s.store.categories().length) s.settings.set(TRANSFER_UPGRADE, '1');
     }
+    // Card bills paid before Tijori knew them as transfers: waiting for a category, or counted as spending. Fix them on every launch.
+    try {
+      fixCardPayments({ store: s.store, trackingOn: true, newId });
+    } catch {
+      /* never stop the app opening over this */
+    }
     return s;
   });
   const offlineInbox = useRef<{ sender: string; body: string; at: string }[]>([]);
@@ -268,7 +275,32 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       const raw = { id: newId('raw'), sender, body, receivedAt: at };
       // Built-in bank profiles, a general one for every bank the user added, and messages they taught Tijori.
       const known = new Set(storage.store.candidates().map((c) => c.id));
+      const eventsBefore = storage.store.events().length;
       const outcome = processMessage(raw, { store: storage.store, trackingOn: true, newId, profiles: profilesWithTemplates(accounts, configs), pots: potLinks(accounts, readJson<PotSettings>(storage.settings, POTS_KEY, {})) });
+      // A card bill paid: say so, and a tap opens Credit cards.
+      const paid = storage.store
+        .events()
+        .slice(eventsBefore)
+        .find((e) => e.type === 'card-payment');
+      if (paid && paid.type === 'card-payment') {
+        const legs = storage.store.entries().filter((e) => e.transferId === paid.transferId);
+        const out = legs.find((e) => e.money.minor < 0) ?? legs[0];
+        if (out) {
+          const from = accounts.find((a) => a.id === out.accountId);
+          const card = accounts.find((a) => a.kind === 'card' && legs.some((e) => e.accountId === a.id));
+          const amount = formatMoney({ ...out.money, minor: Math.abs(out.money.minor) });
+          return {
+            outcome,
+            notice: {
+              title: `Card bill paid: ${amount}`,
+              text: card
+                ? `${card.institution}${card.last4 ? ` ••${card.last4}` : ''} paid down${from && from.id !== card.id ? ` from ${from.institution}` : ''}. Not counted as spending.`
+                : 'Saved as a transfer, not spending. Tap to add the card.',
+              link: '/cards',
+            },
+          };
+        }
+      }
       // Keyword rules from Categories ("Auto-assign SMS that mention") pick the suggested category.
       const keywordRules = readJson<CategoryKeywordRule[]>(storage.settings, CATEGORY_RULES_KEY, []);
       if (outcome === 'candidate' && keywordRules.length) {

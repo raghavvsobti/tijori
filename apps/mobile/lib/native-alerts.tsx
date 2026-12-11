@@ -19,7 +19,7 @@ const notifyChoices = (): NotifySettings => withDefaults(alertSettings ? readJso
 export function alertIfAway(result: InjectResult, body = ''): void {
   if (Platform.OS !== 'android') return;
   const choices = notifyChoices();
-  if (result.notice) return shouldAlert('fdSip', choices, nowLocal()) ? notify(result.notice.title, result.notice.text) : undefined;
+  if (result.notice) return shouldAlert('fdSip', choices, nowLocal()) ? notify(result.notice.title, result.notice.text, null, result.notice.link ?? null) : undefined;
   if (!result.candidate || !shouldAlert('detected', choices, nowLocal())) return;
   const { title, text } = alertFor(result.candidate);
   notify(title, text, choices.creditSound ? alertSound(result.candidate, body) : null);

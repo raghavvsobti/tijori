@@ -140,12 +140,7 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   // A card bill payment names the card's digits, not the account's: the money leaves the bank account, not the card.
   const paysCard = parsed.type === 'transaction' && !parsed.isRefund ? cardPayment(raw.body) : null;
   const account =
-    paysCard && parsed.type === 'transaction' && parsed.direction === 'debit'
-      ? (bankAccounts.find((a) => a.kind !== 'card' && a.kind !== 'pot' && a.last4 && raw.body.includes(a.last4) && a.last4 !== paysCard.cardLast4) ??
-        bankAccounts.find((a) => a.kind === 'bank') ??
-        bankAccounts.find((a) => a.kind !== 'card') ??
-        bankAccounts[0]!)
-      : (bankAccounts.find((a) => !parsed.last4 || a.last4 === parsed.last4) ?? bankAccounts[0]!);
+    paysCard && parsed.type === 'transaction' && parsed.direction === 'debit' ? payingAccount(bankAccounts, raw.body, paysCard.cardLast4) : (bankAccounts.find((a) => !parsed.last4 || a.last4 === parsed.last4) ?? bankAccounts[0]!);
 
   if (parsed.type === 'balanceOnly') {
     runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
@@ -389,6 +384,48 @@ function payCard(ctx: CaptureContext, raw: RawMessage, account: Account, signed:
   }
   store.saveEntry(leg({ id: ctx.newId('ent'), accountId: account.id, kind: 'transfer', money: signed, occurredAt: raw.receivedAt, source: 'sms', rawMessageId: raw.id, merchant: out ? `${label} payment` : 'Card payment received' }));
   store.log({ type: 'card-payment', transferId });
+}
+
+/** The bank account a card bill was paid from: one whose own digits the message names, else the bank. Never the card itself. */
+function payingAccount(bankAccounts: readonly Account[], body: string, cardLast4: string | undefined): Account {
+  return (
+    bankAccounts.find((a) => a.kind !== 'card' && a.kind !== 'pot' && a.last4 && body.includes(a.last4) && a.last4 !== cardLast4) ??
+    bankAccounts.find((a) => a.kind === 'bank') ??
+    bankAccounts.find((a) => a.kind !== 'card') ??
+    bankAccounts[0]!
+  );
+}
+
+/**
+ * Card bill payments read before Tijori knew them: still waiting for a category, or saved as a spend or income.
+ * Each becomes the transfer it is, out of the bank and onto the card when the card is tracked. Safe to run again:
+ * a payment already turned into a transfer is left alone. Returns how many it fixed.
+ */
+export function fixCardPayments(ctx: CaptureContext): number {
+  const { store } = ctx;
+  const accounts = store.accounts();
+  const byId = new Map(store.recentMessages().map((m) => [m.id, m]));
+  const wrong = [
+    ...store.candidates().map((c) => ({ id: c.id, rawMessageId: c.rawMessageId, money: c.money, candidate: true })),
+    ...store
+      .entries()
+      .filter((e) => e.rawMessageId && !e.transferId && (e.kind === 'expense' || e.kind === 'income'))
+      .map((e) => ({ id: e.id, rawMessageId: e.rawMessageId!, money: e.money, candidate: false })),
+  ];
+  let fixed = 0;
+  for (const w of wrong) {
+    const raw = byId.get(w.rawMessageId);
+    const pays = raw ? cardPayment(raw.body) : null;
+    if (!raw || !pays) continue;
+    const senders = accounts.filter((a) => a.smsSenders.some((x) => senderMatches(x, raw.sender)));
+    if (!senders.length) continue;
+    if (w.candidate) store.removeCandidate(w.id);
+    else store.deleteEntry(w.id);
+    const account = w.money.minor < 0 ? payingAccount(senders, raw.body, pays.cardLast4) : (senders.find((a) => a.kind === 'card' && a.last4 === pays.cardLast4) ?? senders[0]!);
+    payCard(ctx, raw, account, w.money, pays.cardLast4);
+    fixed++;
+  }
+  return fixed;
 }
 
 function skip(ctx: CaptureContext, raw: RawMessage, reason: Extract<LogEvent, { type: 'skipped' }>['reason']): Outcome {

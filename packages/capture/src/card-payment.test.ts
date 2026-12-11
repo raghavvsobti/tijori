@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CATEGORIES, money, profilesFor, type Account } from '@tijori/core';
 import { aRawMessage, anAccount } from '@tijori/test-kit';
 import { MemoryStore } from './memory-store';
-import { processMessage } from './pipeline';
+import { fixCardPayments, processMessage } from './pipeline';
 
 const enbd = anAccount({ id: 'enbd', currency: 'AED', institution: 'Emirates NBD', kind: 'bank', smsSenders: ['EmiratesNBD'] });
 const card = anAccount({ id: 'card', currency: 'AED', institution: 'ENBD Card', kind: 'card', last4: '2119', smsSenders: ['EmiratesNBD'] });
@@ -57,5 +57,42 @@ describe('credit card bill payments', () => {
     const { store, ctx } = setup([enbd, card]);
     expect(processMessage(msg('Purchase of AED 95.00 at ENOC with card ending 2119.'), ctx)).toBe('candidate');
     expect(store.candidates()[0]).toMatchObject({ accountId: 'card', money: money(-9500, 'AED') });
+  });
+});
+
+describe('fixCardPayments', () => {
+  it('turns a payment read the old way (waiting on the card, or saved as a spend) into the transfer, once', () => {
+    const { store, ctx } = setup([enbd, card]);
+    const raw = msg(BODY, '2026-11-12T10:00');
+    store.saveMessage(raw);
+    store.saveCandidate({ id: 'c1', rawMessageId: raw.id, accountId: 'card', money: money(-201987, 'AED'), merchant: 'payment of your Credit', occurredAt: raw.receivedAt, suggestedCategoryId: undefined });
+    const raw2 = msg(BODY.replace('2,019.87', '1,500.00'), '2026-10-12T10:00');
+    store.saveMessage(raw2);
+    store.saveEntry({ id: 'e1', accountId: 'card', kind: 'expense', money: money(-150000, 'AED'), occurredAt: raw2.receivedAt, source: 'sms', rawMessageId: raw2.id, categoryId: 'shopping' });
+    expect(fixCardPayments(ctx)).toBe(2);
+    expect(store.candidates()).toHaveLength(0);
+    const legs = store.entries();
+    expect(legs.every((e) => e.kind === 'transfer')).toBe(true);
+    expect(
+      legs
+        .filter((e) => e.accountId === 'enbd')
+        .map((e) => e.money.minor)
+        .sort((a, b) => a - b),
+    ).toEqual([-201987, -150000]);
+    expect(
+      legs
+        .filter((e) => e.accountId === 'card')
+        .map((e) => e.money.minor)
+        .sort((a, b) => a - b),
+    ).toEqual([150000, 201987]);
+    expect(fixCardPayments(ctx)).toBe(0);
+    expect(store.entries()).toHaveLength(4);
+  });
+
+  it('leaves ordinary spends alone', () => {
+    const { store, ctx } = setup([enbd, card]);
+    expect(processMessage(msg('Purchase of AED 95.00 at ENOC with card ending 2119.'), ctx)).toBe('candidate');
+    expect(fixCardPayments(ctx)).toBe(0);
+    expect(store.candidates()).toHaveLength(1);
   });
 });

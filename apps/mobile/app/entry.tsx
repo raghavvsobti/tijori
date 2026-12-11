@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { balancesAfter, formatMoney, money, outstanding, entryKindFor } from '@tijori/core';
-import { Card, Empty, GroupLabel, Icon, IconTile, NavLink, SheetScreen, noOutline } from '../components/ui';
+import { balancesAfter, cardPayment, formatMoney, money, outstanding, entryKindFor } from '@tijori/core';
+import { Card, Empty, GroupLabel, Icon, IconTile, NavLink, Row, SheetScreen, noOutline } from '../components/ui';
 import { FormInput, FormRow } from '../components/form';
 import { useAppState } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
@@ -158,6 +158,12 @@ export default function EntryDetail() {
             </View>
           </Card>
         </View>
+      ) : null}
+
+      {sms && cardPayment(sms.body) ? (
+        <Card>
+          <Row testID="entry.cards" icon="card" iconTone="purple" title="Credit card bill" meta="Paid from your bank, not counted as spending. See what the card owes now." chevron onPress={() => router.push('/cards')} last />
+        </Card>
       ) : null}
 
       <GroupLabel>Details</GroupLabel>

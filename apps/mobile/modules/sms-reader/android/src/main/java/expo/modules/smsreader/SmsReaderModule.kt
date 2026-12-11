@@ -69,7 +69,7 @@ class SmsReaderModule : Module() {
 
     Function("cancelReminder") { id: String -> ReminderReceiver.cancel(reactContext(), id) }
 
-    Function("notify") { title: String, text: String, sound: String? -> Notifier.show(reactContext(), title, text, sound = sound) }
+    Function("notify") { title: String, text: String, sound: String?, link: String? -> Notifier.show(reactContext(), title, text, link = link ?: "tijori://prompt", sound = sound) }
 
     Function("setCreditSound") { on: Boolean -> Notifier.setCreditSound(reactContext(), on) }
 

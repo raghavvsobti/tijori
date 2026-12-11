@@ -39,6 +39,18 @@ function Probe({ onReady }: { onReady: (v: Api) => void }) {
 }
 
 describe('app-state', () => {
+  it('a card bill paid is a transfer with an alert that opens Credit cards', () => {
+    const h = setup();
+    h.act((a) => a.reset(SEEDS.baseline!));
+    let outcome!: InjectResult;
+    h.act((a) => {
+      outcome = a.injectSms('ENBD', 'AED 2,019.87 has been deducted from your account 012XXX93XXX01 towards payment of your Credit Card ending 2119.', '2026-12-11T14:42');
+    });
+    expect(outcome.outcome).toBe('saved');
+    expect(outcome.notice).toMatchObject({ title: 'Card bill paid: AED 2,019.87', link: '/cards' });
+    expect(h.get().candidates).toHaveLength(0);
+  });
+
   it('E2E-02: an SMS becomes a pending candidate, then a saved, categorized expense', () => {
     const h = setup();
     h.act((a) => a.reset(SEEDS.baseline!));
