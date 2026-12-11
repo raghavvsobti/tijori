@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, Icon, NavLink, PrimaryButton, Row, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
@@ -48,14 +48,16 @@ const shortDay = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(i
 export default function SpendingCalendar() {
   const router = useRouter();
   const { p } = useTheme();
+  const { date: openDate } = useLocalSearchParams<{ date?: string }>();
   const { store, accounts, categories, settings, version } = useAppState();
   void version;
   const today = todayIso();
   const currencies = [...new Set(accounts.map((a) => a.currency))].sort((a, b) => (a === 'INR' ? -1 : b === 'INR' ? 1 : a.localeCompare(b)));
   const [cur, setCur] = useState<CurrencyCode | null>(null);
   const [scope, setScope] = useState<CalendarScope>('out');
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [open, setOpen] = useState<string | null>(null);
+  // Opened from Home's "Safe to spend today" with a date: start on that day's month, with its sheet already up.
+  const [month, setMonth] = useState(openDate && openDate.length === 10 ? openDate.slice(0, 7) : today.slice(0, 7));
+  const [open, setOpen] = useState<string | null>(openDate && openDate.length === 10 ? openDate : null);
   const [notes, setNotes] = usePersisted<DayNotes>(settings, DAY_NOTES_KEY, {});
   const [stored] = usePersisted<unknown>(settings, CALENDAR_COLORS_KEY, {});
   const colors = cleanColors(stored);

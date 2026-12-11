@@ -196,18 +196,27 @@ export function CircleButton({ icon, onPress, label, testID }: { icon: IconName;
   );
 }
 
-export function Card({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+/** A card of content. Give `onPress` to make the whole card tappable (it dims a touch while held, like a row). */
+export function Card({ children, style, testID, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; onPress?: () => void }) {
   const { p } = useTheme();
-  if (p.modern) {
-    // A hairline instead of a shadow. The inner view clips rows to the rounded corners.
+  const cardStyle = p.modern ? { backgroundColor: p.card, borderWidth: 1, borderColor: p.line, borderRadius: p.radius } : { backgroundColor: p.card, borderRadius: 16 };
+  const shell = { borderRadius: p.modern ? p.radius : 16, overflow: 'hidden' as const };
+  if (onPress) {
     return (
-      <Enter testID={testID} style={[{ borderRadius: p.radius, backgroundColor: p.card, borderWidth: 1, borderColor: p.line, overflow: 'hidden' }, style]}>
+      <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [shell, cardStyle, { opacity: pressed ? 0.7 : 1 }, style]}>
+        {children}
+      </Pressable>
+    );
+  }
+  if (p.modern) {
+    return (
+      <Enter testID={testID} style={[shell, cardStyle, style]}>
         {children}
       </Enter>
     );
   }
   return (
-    <View testID={testID} style={[{ backgroundColor: p.card, borderRadius: 16, overflow: 'hidden' }, style]}>
+    <View testID={testID} style={[shell, cardStyle, style]}>
       {children}
     </View>
   );

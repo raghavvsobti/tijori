@@ -197,7 +197,7 @@ export default function Home() {
       {scene ? <FestiveBanner testID="home.festive" scene={scene} width={cardWidth} active={focused} /> : null}
 
       {safeCode && (safe || lasts) ? (
-        <Card testID="home.safe" style={{ padding: 16, gap: 6 }}>
+        <Card testID="home.safe" style={{ padding: 16, gap: 6 }} {...(safe ? { onPress: () => router.push({ pathname: '/calendar', params: { date: todayKey } }) } : {})}>
           {safe ? (
             <>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
