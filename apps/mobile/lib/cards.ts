@@ -11,6 +11,9 @@ export interface CardSetting {
   dueDay?: number;
   /** Minimum due on the last statement, when the user knows it. */
   minDueMinor?: number;
+  /** The card's colour and pattern on the Cards screen (see card-look.ts). */
+  color?: string;
+  pattern?: string;
 }
 export type CardSettings = Record<string, CardSetting>;
 

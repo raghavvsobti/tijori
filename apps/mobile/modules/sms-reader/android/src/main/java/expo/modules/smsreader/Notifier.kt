@@ -23,6 +23,8 @@ object Notifier {
   /** Money coming in gets its own channels, because on Android a sound belongs to the channel, not the alert. */
   private const val CHANNEL_CREDIT = "credits"
   private const val CHANNEL_CASH = "cashDeposits"
+  /** Money going out: a soft two-note chime. */
+  private const val CHANNEL_DEBIT = "spends"
   private const val PREFS = "tijori_watch"
 
   fun canNotify(context: Context): Boolean =
@@ -54,10 +56,13 @@ object Notifier {
 
   /** The channel to post on. Money received rings like a cash register and a cash deposit sounds like a note counter, unless the person turned that off. */
   private fun channelFor(context: Context, manager: NotificationManager, sound: String?): String {
-    val on = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("creditSound", true)
-    val want = if (!on) CHANNEL else when (sound) {
-      "credit" -> CHANNEL_CREDIT
-      "cash" -> CHANNEL_CASH
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val on = prefs.getBoolean("creditSound", true)
+    val out = prefs.getBoolean("debitSound", true)
+    val want = when (sound) {
+      "credit" -> if (on) CHANNEL_CREDIT else CHANNEL
+      "cash" -> if (on) CHANNEL_CASH else CHANNEL
+      "debit" -> if (out) CHANNEL_DEBIT else CHANNEL
       else -> CHANNEL
     }
     if (Build.VERSION.SDK_INT < 26) return want
@@ -65,7 +70,12 @@ object Notifier {
       manager.createNotificationChannel(NotificationChannel(CHANNEL, "Detected transactions", NotificationManager.IMPORTANCE_HIGH))
     }
     if (want != CHANNEL && manager.getNotificationChannel(want) == null) {
-      val ch = NotificationChannel(want, if (want == CHANNEL_CASH) "Cash deposited" else "Money received", NotificationManager.IMPORTANCE_HIGH)
+      val name = when (want) {
+        CHANNEL_CASH -> "Cash deposited"
+        CHANNEL_DEBIT -> "Money spent"
+        else -> "Money received"
+      }
+      val ch = NotificationChannel(want, name, NotificationManager.IMPORTANCE_HIGH)
       val attrs = android.media.AudioAttributes.Builder()
         .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
         .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -78,22 +88,32 @@ object Notifier {
   }
 
   private fun soundUri(context: Context, channel: String): Uri =
-    Uri.parse("android.resource://${context.packageName}/${if (channel == CHANNEL_CASH) R.raw.tijori_cash_count else R.raw.tijori_kaching}")
+    Uri.parse(
+      "android.resource://${context.packageName}/${when (channel) {
+        CHANNEL_CASH -> R.raw.tijori_cash_count
+        CHANNEL_DEBIT -> R.raw.tijori_spend
+        else -> R.raw.tijori_kaching
+      }}",
+    )
 
   fun setCreditSound(context: Context, on: Boolean) {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("creditSound", on).apply()
   }
 
+  fun setDebitSound(context: Context, on: Boolean) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("debitSound", on).apply()
+  }
+
   private val CREDIT = Regex("(?i)\\b(credited|received|deposited|deposit|refund(ed)?|cashback|salary)\\b")
-  private val DEBIT = Regex("(?i)\\b(debited|spent|purchase|withdrawn|withdrawal)\\b")
+  private val DEBIT = Regex("(?i)\\b(debited|deducted|spent|purchase|withdrawn|withdrawal|paid to|sent to)\\b")
   private val CASH_IN = Regex("(?i)(\\bcash\\s+dep|\\bcash\\s+credit|\\bcdm\\b|deposited\\s+(in|by)\\s+cash|\\bby\\s+cash\\b)")
 
   /**
-   * Cheap guess, for alerts raised while the app is closed: "cash" for a cash deposit, "credit" for other money coming in, null otherwise.
+   * Cheap guess, for alerts raised while the app is closed: "debit" for money going out, "cash" for a cash deposit, "credit" for other money coming in, null otherwise.
    * Same rules as alertSound in the app's lib/alerts.ts.
    */
   fun soundFor(body: String): String? = when {
-    DEBIT.containsMatchIn(body) -> null
+    DEBIT.containsMatchIn(body) -> "debit"
     CASH_IN.containsMatchIn(body) -> "cash"
     CREDIT.containsMatchIn(body) -> "credit"
     else -> null

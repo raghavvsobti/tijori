@@ -4,6 +4,8 @@ import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { balanceOf, formatMoney, money, type Account, type CurrencyCode, type Entry } from '@tijori/core';
 import { FormInput, FormRow, num } from '../components/form';
+import { CardFace } from '../components/card-face';
+import { CARD_COLORS, CARD_PATTERNS, cardLook } from '../lib/card-look';
 import { Bar, Card, Empty, GroupLabel, Icon, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { shortDate } from '../lib/bills';
@@ -57,34 +59,34 @@ export default function Cards() {
               const credit = raw > 0 ? raw : 0;
               const use = utilisation(owed + blockedOn(loans, a.id, todayIso()), (all[a.id] ?? {}).limitMinor);
               const f = (m: number) => formatMoney(money(m, a.currency));
+              const look = cardLook(all[a.id], i);
+              const ink = look.color.ink;
+              const soft = ink === '#FFFFFF' ? 'rgba(255,255,255,0.82)' : `${ink}CC`;
               return (
-                <Pressable
-                  key={a.id}
-                  testID={`cards.tile.${a.id}`}
-                  onPress={() => setSel(i)}
-                  style={{ width: tileW, height: 160, borderRadius: 18, padding: 16, backgroundColor: p.accent, justifyContent: 'space-between', opacity: i === sel ? 1 : 0.7 }}
-                >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>{a.institution}</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>{a.currency}</Text>
-                  </View>
-                  <View>
-                    <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)' }}>{credit ? 'Credit (nothing owed)' : 'Owed'}</Text>
-                    <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 26, fontWeight: '700', color: '#fff', fontVariant: ['tabular-nums'] }}>
-                      {f(owed)}
-                    </Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ fontSize: 15, fontWeight: '600', letterSpacing: 2, color: '#fff' }}>{`•••• ${a.last4 ?? '····'}`}</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>{use ? `Available ${f(use.availableMinor)}` : 'No limit set'}</Text>
-                  </View>
+                <Pressable key={a.id} testID={`cards.tile.${a.id}`} onPress={() => setSel(i)}>
+                  <CardFace color={look.color} pattern={look.pattern} width={tileW} height={170} dim={i !== sel}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={{ fontSize: 15, fontWeight: '700', color: ink }}>{a.institution}</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: soft }}>{a.currency}</Text>
+                    </View>
+                    <View style={{ paddingRight: 80 }}>
+                      <Text style={{ fontSize: 12, color: soft }}>{credit ? 'Credit (nothing owed)' : 'Owed'}</Text>
+                      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 26, fontWeight: '700', color: ink, fontVariant: ['tabular-nums'] }}>
+                        {f(owed)}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={{ fontSize: 15, fontWeight: '600', letterSpacing: 2, color: ink }}>{`•••• ${a.last4 ?? '····'}`}</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: soft }}>{use ? `Available ${f(use.availableMinor)}` : 'No limit set'}</Text>
+                    </View>
+                  </CardFace>
                 </Pressable>
               );
             })}
             <Pressable
               testID="cards.add-tile"
               onPress={() => router.push({ pathname: '/bank', params: { kind: 'card' } })}
-              style={{ width: tileW, height: 160, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              style={{ width: tileW, height: 170, borderRadius: 18, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center', gap: 6 }}
             >
               <Icon name="plus" size={28} color={p.link} />
               <Text style={{ fontSize: 16, fontWeight: '600', color: p.link }}>Add a card</Text>
@@ -98,6 +100,7 @@ export default function Cards() {
           {shown ? (
             <CardBlock
               key={shown.id}
+              index={Math.min(sel, cards.length - 1)}
               account={shown}
               setting={all[shown.id] ?? {}}
               onSave={(st) => setAll({ ...all, [shown.id]: st })}
@@ -114,7 +117,23 @@ export default function Cards() {
   );
 }
 
-function CardBlock({ account: a, setting: s, onSave, owedMinor, loans, entries }: { account: Account; setting: CardSetting; onSave: (s: CardSetting) => void; owedMinor: number; loans: readonly Loan[]; entries: readonly Entry[] }) {
+function CardBlock({
+  account: a,
+  index,
+  setting: s,
+  onSave,
+  owedMinor,
+  loans,
+  entries,
+}: {
+  account: Account;
+  index: number;
+  setting: CardSetting;
+  onSave: (s: CardSetting) => void;
+  owedMinor: number;
+  loans: readonly Loan[];
+  entries: readonly Entry[];
+}) {
   const router = useRouter();
   const { p } = useTheme();
   const { categories } = useAppState();
@@ -123,6 +142,7 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, loans, entries }
   const c: CurrencyCode = a.currency;
   const fmt = (minor: number) => formatMoney(money(minor, c));
   const w = cycleWindow(s.statementDay, today);
+  const look = cardLook(s, index);
   const spend = cycleSpend(entries, a.id, w);
   const list = cycleEntries(entries, a.id, w);
   const blocked = blockedOn(loans, a.id, today);
@@ -199,6 +219,46 @@ function CardBlock({ account: a, setting: s, onSave, owedMinor, loans, entries }
         )}
       </Card>
 
+      <GroupLabel>Card design</GroupLabel>
+      <Card testID={`cards.design.${a.id}`} style={{ padding: 14, gap: 14 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {CARD_COLORS.map((c) => {
+            const on = look.color.id === c.id;
+            return (
+              <Pressable
+                key={c.id}
+                testID={`cards.color.${c.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={c.name}
+                accessibilityState={{ selected: on }}
+                onPress={() => onSave({ ...s, color: c.id })}
+                style={{ width: 40, height: 40, borderRadius: 20, padding: 3, borderWidth: 2, borderColor: on ? p.text : 'transparent' }}
+              >
+                <View style={{ flex: 1, borderRadius: 16, backgroundColor: c.from, overflow: 'hidden' }}>
+                  <View style={{ position: 'absolute', right: 0, bottom: 0, width: '55%', height: '55%', borderTopLeftRadius: 16, backgroundColor: c.to }} />
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {CARD_PATTERNS.map((x) => {
+            const on = look.pattern === x.id;
+            return (
+              <Pressable
+                key={x.id}
+                testID={`cards.pattern.${x.id}`}
+                onPress={() => onSave({ ...s, pattern: x.id })}
+                style={{ height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center', backgroundColor: on ? p.text : p.fill }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '600', color: on ? p.bg : p.text }}>{x.name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={{ fontSize: 13, color: p.sub }}>{look.color.name}. Each card keeps its own colour and pattern.</Text>
+      </Card>
+
       <GroupLabel>This cycle</GroupLabel>
       <Card testID={`cards.cycle.${a.id}`}>
         {list.length === 0 ? (
@@ -242,7 +302,14 @@ function CardForm({ setting: s, currency, onSave, onCancel, testID }: { setting:
     const m = Math.round(num(minDue) * 100);
     const sd = dayOf(statement);
     const dd = dayOf(dueDay);
-    onSave({ ...(l > 0 ? { limitMinor: l } : {}), ...(sd ? { statementDay: sd } : {}), ...(dd ? { dueDay: dd } : {}), ...(m > 0 ? { minDueMinor: m } : {}) });
+    onSave({
+      ...(s.color ? { color: s.color } : {}),
+      ...(s.pattern ? { pattern: s.pattern } : {}),
+      ...(l > 0 ? { limitMinor: l } : {}),
+      ...(sd ? { statementDay: sd } : {}),
+      ...(dd ? { dueDay: dd } : {}),
+      ...(m > 0 ? { minDueMinor: m } : {}),
+    });
   };
   return (
     <View testID={testID} style={{ borderTopWidth: 0.5, borderTopColor: p.sep }}>

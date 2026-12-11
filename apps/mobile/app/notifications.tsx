@@ -33,6 +33,17 @@ export default function Notifications() {
             hint="Ka-ching for a credit, an ATM counting notes for a cash deposit"
             switchValue={s.creditSound}
             onSwitch={(v) => set({ creditSound: v })}
+          />
+        ) : null}
+        {s.detected ? (
+          <SettingRow
+            testID="notifications.debitSound"
+            icon="music"
+            iconTone="orange"
+            label="Sound for money going out"
+            hint="A soft two-note chime for every spend"
+            switchValue={s.debitSound}
+            onSwitch={(v) => set({ debitSound: v })}
             last
           />
         ) : null}

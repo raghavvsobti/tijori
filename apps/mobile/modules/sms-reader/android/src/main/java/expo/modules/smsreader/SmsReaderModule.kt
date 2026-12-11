@@ -72,6 +72,7 @@ class SmsReaderModule : Module() {
     Function("notify") { title: String, text: String, sound: String?, link: String? -> Notifier.show(reactContext(), title, text, link = link ?: "tijori://prompt", sound = sound) }
 
     Function("setCreditSound") { on: Boolean -> Notifier.setCreditSound(reactContext(), on) }
+    Function("setDebitSound") { on: Boolean -> Notifier.setDebitSound(reactContext(), on) }
 
     // Which senders are the user's banks and UPI apps, and whether tracking is on: what the
     // background receivers check before alerting while the app is closed.

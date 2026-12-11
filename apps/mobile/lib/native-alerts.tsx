@@ -7,7 +7,7 @@ import { alertFor, alertSound, watchedSenders } from './alerts';
 import { nowLocal } from './clock';
 import { NOTIFY_SETTINGS_KEY, msToQuietChange, shouldAlert, withDefaults, type NotifySettings } from './notify-settings';
 import { readJson, usePersisted } from './persisted';
-import { canNotify, notify, requestNotifyPermission, setCreditSound, setWatch } from '../modules/sms-reader';
+import { canNotify, notify, requestNotifyPermission, setCreditSound, setDebitSound, setWatch } from '../modules/sms-reader';
 
 // Set by NativeAlertWatch, so alertIfAway can read the user's alert choices without a hook.
 let alertSettings: Settings | null = null;
@@ -22,7 +22,8 @@ export function alertIfAway(result: InjectResult, body = ''): void {
   if (result.notice) return shouldAlert('fdSip', choices, nowLocal()) ? notify(result.notice.title, result.notice.text, null, result.notice.link ?? null) : undefined;
   if (!result.candidate || !shouldAlert('detected', choices, nowLocal())) return;
   const { title, text } = alertFor(result.candidate);
-  notify(title, text, choices.creditSound ? alertSound(result.candidate, body) : null);
+  const sound = alertSound(result.candidate, body);
+  notify(title, text, sound === 'debit' ? (choices.debitSound ? 'debit' : null) : choices.creditSound ? sound : null);
 }
 
 /** Keeps the native side told which senders are the user's and whether tracking is on, so the
@@ -61,5 +62,8 @@ export function NativeAlertWatch() {
   useEffect(() => {
     if (Platform.OS === 'android') setCreditSound(choices.creditSound);
   }, [choices.creditSound]);
+  useEffect(() => {
+    if (Platform.OS === 'android') setDebitSound(choices.debitSound);
+  }, [choices.debitSound]);
   return null;
 }

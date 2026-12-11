@@ -8,13 +8,14 @@ describe('transaction alerts', () => {
     expect(alertFor({ money: { minor: -1_000, currency: 'USD' } }).title).toMatch(/10(\.00)? spent$/);
   });
 
-  it('picks the sound: cash register for credits, note counter for cash deposits, none for spends', () => {
+  it('picks the sound: cash register for credits, note counter for cash deposits, a chime for spends', () => {
     const inr = (minor: number) => ({ money: { minor, currency: 'INR' as const } });
     expect(alertSound(inr(50_100), 'Rs 501 credited to A/c XX12 by UPI')).toBe('credit');
     expect(alertSound(inr(500_000), 'INR 5,000 Cash Deposit at CDM in A/c XX12')).toBe('cash');
     expect(alertSound(inr(500_000), 'Rs 5000 deposited by cash in your account')).toBe('cash');
     expect(alertSound({ ...inr(500_000), merchant: 'CASH DEP ATM 0042' })).toBe('cash');
-    expect(alertSound(inr(-9_500), 'cash deposit')).toBeNull();
+    expect(alertSound(inr(-9_500), 'cash deposit')).toBe('debit');
+    expect(alertSound(inr(0))).toBeNull();
     expect(alertSound(inr(50_100))).toBe('credit');
   });
 

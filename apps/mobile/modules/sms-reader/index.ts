@@ -25,6 +25,7 @@ interface SmsReaderNativeModule {
   requestNotifyPermission(): Promise<{ status: string; granted: boolean }>;
   notify(title: string, text: string, sound?: string | null, link?: string | null): void;
   setCreditSound(on: boolean): void;
+  setDebitSound?(on: boolean): void;
   scheduleReminder(id: string, atMillis: number, title: string, text: string, link: string | null): void;
   cancelReminder(id: string): void;
   setWatch(senders: string[], tracking: boolean): void;
@@ -139,13 +140,18 @@ export async function requestNotifyPermission(): Promise<boolean> {
 /** Posts a transaction alert; tapping it opens the categorize sheet. */
 /** With a sound, the alert goes out on its own channel: 'credit' rings like a cash register, 'cash' sounds like an ATM counting notes. */
 /** `link` is an app path such as "/cards"; a tap opens it. Without one a tap opens the categorize sheet. */
-export function notify(title: string, text: string, sound: 'credit' | 'cash' | null = null, link: string | null = null): void {
+export function notify(title: string, text: string, sound: 'credit' | 'cash' | 'debit' | null = null, link: string | null = null): void {
   native?.notify(title, text, sound, link ? `tijori://${link.replace(/^\//, '')}` : null);
 }
 
 /** Turns the sounds for money received and cash deposits on or off. Alerts still come either way. */
 export function setCreditSound(on: boolean): void {
   native?.setCreditSound(on);
+}
+
+/** Turns the sound for money going out on or off. */
+export function setDebitSound(on: boolean): void {
+  native?.setDebitSound?.(on);
 }
 
 /** Tells the background receivers which senders are the user's and whether tracking is on. */

@@ -12,10 +12,11 @@ export function alertFor(c: Pick<Candidate, 'money' | 'merchant'>): { title: str
 
 const CASH_IN = /\bcash\s+dep|\bcash\s+credit|\bcdm\b|deposited\s+(in|by)\s+cash|\bby\s+cash\b/i;
 
-/** The sound an alert plays: an ATM counting notes for a cash deposit, a cash register for other money coming in, none for spending.
+/** The sound an alert plays: a soft chime for spending, an ATM counting notes for a cash deposit, a cash register for other money coming in.
  *  Notifier.soundFor in the Android module guesses the same from the message alone, for when the app is closed. */
-export function alertSound(c: Pick<Candidate, 'money' | 'merchant'>, body = ''): 'credit' | 'cash' | null {
-  if (c.money.minor <= 0) return null;
+export function alertSound(c: Pick<Candidate, 'money' | 'merchant'>, body = ''): 'credit' | 'cash' | 'debit' | null {
+  if (c.money.minor < 0) return 'debit';
+  if (c.money.minor === 0) return null;
   return CASH_IN.test(body) || CASH_IN.test(c.merchant ?? '') ? 'cash' : 'credit';
 }
 
