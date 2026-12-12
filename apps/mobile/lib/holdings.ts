@@ -147,10 +147,66 @@ export function parseCasSummary(text: string): ImportedHolding[] {
   return [...out.values()];
 }
 
+// CAMS and KFintech "Consolidated Account Summary": folio, ISIN, scheme, cost, units, NAV date, NAV, value, registrar.
+// The folio and ISIN sometimes run together, and long scheme names wrap onto the lines below.
+const CAMS_ROW = new RegExp(String.raw`^(\S*?)\s*(IN[EF][0-9A-Z]{9})\s+(.*?)\s*(${AMOUNT})\s+(${AMOUNT})\s+\d{2}-[A-Za-z]{3}-\d{4}\s+(${AMOUNT})\s+(${AMOUNT})(?:\s+[A-Z]{3,10})?$`);
+const CAMS_STOP = /^(Total\b|Page \d|Folio No|\(INR\)|Load Structure|Entry Load|Exit Load)/i;
+
+/** Scheme name as the summary writes it, without the scheme code in front or the Demat and "formerly" notes. */
+const camsName = (raw: string): string =>
+  tidyScheme(
+    raw
+      .replace(/^[A-Z0-9]{4,12}\s*-\s*/, '')
+      .replace(/\((?:Non[- ]?)?Demat\)/gi, '')
+      .replace(/\(formerly[^)]*\)/gi, '')
+      .replace(/\s+/g, ' '),
+  );
+
+/** Reads the CAMS and KFintech summary. Rows with the same ISIN (one fund in several folios) add up. Empty when the text is another kind. */
+export function parseCamsSummary(text: string): ImportedHolding[] {
+  const lines = text
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((l) => l.replace(/\s+/g, ' ').trim());
+  const out = new Map<string, ImportedHolding>();
+  lines.forEach((line, i) => {
+    const m = CAMS_ROW.exec(line);
+    if (!m) return;
+    const [, , isin, inline, cost, units, nav, value] = m;
+    const u = toNum(units!);
+    const v = toNum(value!);
+    if (!(u > 0) || !(v > 0)) return;
+    const parts = [inline!];
+    for (let k = i + 1; k < Math.min(lines.length, i + 4); k++) {
+      const l = lines[k]!;
+      if (!l || CAMS_ROW.test(l) || CAMS_STOP.test(l) || ONLY_NUMBERS.test(l)) break;
+      parts.push(l);
+    }
+    const name = camsName(parts.join(' ')) || isin!;
+    const inv = toNum(cost!);
+    const prev = out.get(isin!);
+    const etf = isEtf(name);
+    const sym = etf ? etfSymbol(name) : undefined;
+    out.set(isin!, {
+      kind: etf ? 'stock' : 'fund',
+      isin: isin!,
+      ...(sym ? { symbol: sym } : {}),
+      name: prev?.name ?? name,
+      units: Number(((prev?.units ?? 0) + u).toFixed(4)),
+      valueMinor: (prev?.valueMinor ?? 0) + paise(v),
+      priceMinor: paise(toNum(nav!)),
+      ...(inv > 0 || prev?.investedMinor ? { investedMinor: (prev?.investedMinor ?? 0) + paise(inv) } : {}),
+    });
+  });
+  return [...out.values()];
+}
+
 /** Reads holdings out of a Consolidated Account Statement's text (CDSL, NSDL or MF Central).
  *  Every ISIN starts a holding; its numbers give units, price and value. Lines it cannot make
  *  sense of are skipped, and the same ISIN in two demat accounts adds up. */
 export function parseCas(text: string): ImportedHolding[] {
+  const cams = parseCamsSummary(text);
+  if (cams.length) return cams;
   if (/Consolidated Account Summary/i.test(text) || !ISIN.test(text)) {
     ISIN.lastIndex = 0;
     const summary = parseCasSummary(text);

@@ -11,6 +11,8 @@ import { nowLocal } from '../lib/clock';
 import { usePersisted } from '../lib/persisted';
 import { syncPrices } from '../lib/price-sync';
 import { useTheme } from '../lib/theme';
+import { withoutLock } from '../lib/lock-hold';
+import { CAS_SOURCES } from '../lib/cas-sources';
 
 const said = (r: SyncResult | undefined) =>
   !r ? 'Not synced yet' : r.error ? `${r.at.replace('T', ' ')} · ${r.error}` : `${r.at.replace('T', ' ')} · ${r.shares} share${r.shares === 1 ? '' : 's'}, ${r.funds} fund${r.funds === 1 ? '' : 's'}`;
@@ -95,7 +97,8 @@ export default function Connect() {
     <SheetScreen testID="connect.screen" title="Connect investments" left={<NavLink label="Close" onPress={close} />}>
       <GroupLabel>Every broker and mutual fund · free</GroupLabel>
       <Card>
-        <SettingRow testID="connect.cas" icon="doc" iconTone="green" label="Import CAS statement" hint={said(status.cas)} onPress={() => router.push('/cas-import')} last />
+        <SettingRow testID="connect.cas" icon="doc" iconTone="green" label="Import CAS statement" hint={said(status.cas)} onPress={() => router.push('/cas-import')} />
+        <SettingRow testID="connect.cas-get" icon="link" iconTone="blue" label="Get your CAS from CAMS" hint="Free. The PDF comes to your email" onPress={() => void withoutLock(() => Linking.openURL(CAS_SOURCES[0].url))} last />
       </Card>
       <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>
         The PDF from CAMS, KFintech, CDSL, NSDL or MF Central. It lists every share and fund under your PAN. Fastest way: open the PDF from the email and choose Tijori. The password is remembered after the first time.

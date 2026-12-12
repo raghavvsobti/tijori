@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Sip, Stock } from './investments';
-import { applyNavs, etfSymbol, fundKey, isEtf, matchScheme, parseAmfiFull, parseCasSummary, parseMfapi, mergeFunds, mergeStocks, parseAmfi, parseCas, revalueFunds, symbolFromSearch, unitsPriceValue } from './holdings';
+import { applyNavs, etfSymbol, fundKey, isEtf, matchScheme, parseAmfiFull, parseCamsSummary, parseCasSummary, parseMfapi, mergeFunds, mergeStocks, parseAmfi, parseCas, revalueFunds, symbolFromSearch, unitsPriceValue } from './holdings';
 
 const CDSL = `
 CONSOLIDATED ACCOUNT STATEMENT
@@ -268,5 +268,71 @@ describe('same share at two brokers', () => {
       ['groww', 40],
       ['zerodha', 110],
     ]);
+  });
+});
+
+const CAMS_SUMMARY = `Consolidated Account Summary
+As on 12-Dec-2026
+Folio No. ISIN Scheme Name Cost Value Unit Balance NAV Date NAV Market Value Registrar
+(INR) (INR) (INR)
+5108515951/0 INF666M01IE9 125NCG1G - Groww Nifty Non-Cyclical 18,500.000 1,753.395 11-Dec-2026 10.9121 19,133.22 KFINTECH
+Consumer Index Fund - Direct Plan -
+Growth (Non Demat)
+28599840/84 INF179K01XQ0 HMCOGT - HDFC Mid Cap Fund - Direct Plan 92,600.000 442.599 11-Dec-2026 233.351 103,280.92 CAMS
+- Growth Option (Demat)
+29659035/25 INF179K01XQ0 HMCOGT - HDFC Mid Cap Fund - Direct Plan 60,000.000 301.298 11-Dec-2026 233.351 70,308.19 CAMS
+- Growth Option (Non-Demat)
+91055137094/0 INF247L01445 127FMGDG - Motilal Oswal Midcap Fund - 529,000.000 4,675.690 11-Dec-2026 123.0129 575,170.19 KFINTECH
+Direct Plan Growth (Non Demat)
+477341290806/0 INF204K01K15 RMFSCAGG - NIPPON INDIA SMALL CAP 145,500.000 780.638 11-Dec-2026 206.5713 161,257.41 KFINTECH
+FUND - DIRECT GROWTH PLAN GROWTH
+OPTION (Non Demat)
+477341290866/0 INF204KB1X25 RMFRJAGG - NIPPON INDIA NIFTY NEXT 50 50,000.000 1,850.677 11-Dec-2026 27.8148 51,476.21 KFINTECH
+JUNIOR BEES FOF - DIRECT GROWTH PLAN
+(Non Demat)
+488332414954/0 INF204KB1X25 RMFRJAGG - NIPPON INDIA NIFTY NEXT 50 12,000.000 462.783 11-Dec-2026 27.8148 12,872.22 KFINTECH
+JUNIOR BEES FOF - DIRECT GROWTH PLAN
+(Demat)
+14947787 INF879O01027 PPOO1ZG - Parag Parikh Flexi Cap Fund - 142,700.000 1,595.459 11-Dec-2026 97.2656 155,183.28 CAMS
+Direct Plan Growth (formerly Parag Parikh
+Long Term Value Fund) (Demat)
+15209612 INF879O01027 PPOO1ZG - Parag Parikh Flexi Cap Fund - 50,000.000 607.010 11-Dec-2026 97.2656 59,041.19 CAMS
+Direct Plan Growth (formerly Parag Parikh
+Long Term Value Fund) (Non-Demat)
+51068327096/0 INF966L01689 166IBDGG - quant Small Cap Fund - Direct 94,600.000 345.281 11-Dec-2026 309.2762 106,787.20 KFINTECH
+Plan (Non Demat)
+51068327096/0 INF966L01580 166GLDGG - quant Multi Asset Allocation 10,000.000 71.432 11-Dec-2026 173.3590 12,383.38 KFINTECH
+Fund - Direct Plan (Non Demat)
+51074882682/0 INF966L01580 166GLDGG - quant Multi Asset Allocation 101,600.000 656.956 11-Dec-2026 173.3590 113,889.24 KFINTECH
+Fund - Direct Plan (Demat)
+51074882682/0 INF966L01689 166IBDGG - quant Small Cap Fund - Direct 50,000.000 173.498 11-Dec-2026 309.2762 53,658.80 KFINTECH
+Plan (Demat)
+Total 1,356,500.00 1,494,441.43
+Page 1 of 2`;
+
+describe('CAMS and KFintech summary', () => {
+  it('reads every folio, names without codes, and adds up one fund across folios', () => {
+    const r = parseCas(CAMS_SUMMARY);
+    expect(r.map((h) => h.name)).toEqual([
+      'Groww Nifty Non-Cyclical Consumer Index Fund - Direct Plan - Growth',
+      'HDFC Mid Cap Fund - Direct Plan - Growth Option',
+      'Motilal Oswal Midcap Fund - Direct Plan Growth',
+      'NIPPON INDIA SMALL CAP FUND - DIRECT GROWTH PLAN GROWTH OPTION',
+      'NIPPON INDIA NIFTY NEXT 50 JUNIOR BEES FOF - DIRECT GROWTH PLAN',
+      'Parag Parikh Flexi Cap Fund - Direct Plan Growth',
+      'quant Small Cap Fund - Direct Plan',
+      'quant Multi Asset Allocation Fund - Direct Plan',
+    ]);
+    expect(r.every((h) => h.kind === 'fund')).toBe(true);
+    expect(r[1]).toEqual({ kind: 'fund', isin: 'INF179K01XQ0', name: 'HDFC Mid Cap Fund - Direct Plan - Growth Option', units: 743.897, valueMinor: 17_358_911, priceMinor: 23_335, investedMinor: 15_260_000 });
+    expect(r.reduce((s, h) => s + h.valueMinor!, 0)).toBe(149_444_145);
+    expect(r.reduce((s, h) => s + h.investedMinor!, 0)).toBe(135_650_000);
+  });
+  it('reads a row where the folio and ISIN run together, and a name on the row alone', () => {
+    const r = parseCamsSummary('477341290806/0INF204K01K15 RMFSCAGG - NIPPON INDIA SMALL CAP FUND 145,500.000 780.638 11-Dec-2026 206.5713 161,257.41 KFINTECH\nTotal 1.00 2.00');
+    expect(r).toEqual([{ kind: 'fund', isin: 'INF204K01K15', name: 'NIPPON INDIA SMALL CAP FUND', units: 780.638, valueMinor: 16_125_741, priceMinor: 20_657, investedMinor: 14_550_000 }]);
+  });
+  it('leaves other statements to the other readers', () => {
+    expect(parseCamsSummary(SUMMARY)).toEqual([]);
   });
 });

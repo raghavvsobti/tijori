@@ -14,12 +14,7 @@ import { BROKER_KEYS_KEY, importCas, syncNav, type BrokerKeys } from '../lib/inv
 import { usePersisted } from '../lib/persisted';
 import { syncPrices } from '../lib/price-sync';
 import { useTheme } from '../lib/theme';
-
-/** Where to ask for a CAS. Both send one PDF with every fund from CAMS and KFintech, by email, usually within the hour. */
-export const CAS_SOURCES = [
-  { id: 'cams', label: 'Ask CAMS for your CAS', hint: 'camsonline.com · funds from CAMS and KFintech', url: 'https://www.camsonline.com/Investors/Statements/Consolidated-Account-Statement' },
-  { id: 'kfin', label: 'Or ask KFintech', hint: 'mfs.kfintech.com · same statement', url: 'https://mfs.kfintech.com/investor/General/ConsolidatedAccountStatement' },
-] as const;
+import { CAS_SOURCES } from '../lib/cas-sources';
 
 /** Pick a CAS PDF, open it with the PAN password, check what Tijori found, then import. */
 export default function CasImport() {
