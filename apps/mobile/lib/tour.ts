@@ -478,7 +478,7 @@ export const GUIDE: GuideSection[] = [
           'Open Settings, Investments.',
           'Groww: paste the TOTP token and secret once. It then syncs by itself each day.',
           'Zerodha: tap Log in and sync once a day. Zerodha does not allow an automatic login.',
-          'CAMS and KFintech: open the CAS PDF from your email and choose Tijori.',
+          'CAMS and KFintech: in Import CAS, tap Ask CAMS for your CAS. Open the PDF from your email and choose Tijori.',
           'Fund prices update on their own every day.',
         ],
         href: '/connect',

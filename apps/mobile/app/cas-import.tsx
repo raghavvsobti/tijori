@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, View } from 'react-native';
 import { Text } from '../components/text';
 import * as DocumentPicker from 'expo-document-picker';
 import { withoutLock } from '../lib/lock-hold';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
 import { FormInput, FormRow } from '../components/form';
-import { Card, GroupLabel, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
+import { Card, GroupLabel, NavLink, PrimaryButton, SettingRow, SheetScreen } from '../components/ui';
 import { readPdfText } from '../modules/sms-reader';
 import { useAppState } from '../lib/app-state';
 import { parseCas, type ImportedHolding } from '../lib/holdings';
@@ -14,6 +14,12 @@ import { BROKER_KEYS_KEY, importCas, syncNav, type BrokerKeys } from '../lib/inv
 import { usePersisted } from '../lib/persisted';
 import { syncPrices } from '../lib/price-sync';
 import { useTheme } from '../lib/theme';
+
+/** Where to ask for a CAS. Both send one PDF with every fund from CAMS and KFintech, by email, usually within the hour. */
+export const CAS_SOURCES = [
+  { id: 'cams', label: 'Ask CAMS for your CAS', hint: 'camsonline.com · funds from CAMS and KFintech', url: 'https://www.camsonline.com/Investors/Statements/Consolidated-Account-Statement' },
+  { id: 'kfin', label: 'Or ask KFintech', hint: 'mfs.kfintech.com · same statement', url: 'https://mfs.kfintech.com/investor/General/ConsolidatedAccountStatement' },
+] as const;
 
 /** Pick a CAS PDF, open it with the PAN password, check what Tijori found, then import. */
 export default function CasImport() {
@@ -55,10 +61,10 @@ export default function CasImport() {
       setError(
         code === 'BAD_PASSWORD' || /password/i.test(String(e))
           ? password.trim()
-            ? 'Wrong password. Use your PAN in capitals, like ABCDE1234F.'
+            ? 'Wrong password. For a CAMS or KFintech CAS use the password you set on the form. For others, your PAN in capitals, like ABCDE1234F.'
             : shared
-              ? 'This PDF has a password. Type your PAN in capitals above, then tap Read the opened PDF again.'
-              : 'This PDF has a password. Type your PAN in capitals above, then pick it again.'
+              ? 'This PDF has a password. Type it above (the one you set, or your PAN in capitals), then tap Read the opened PDF again.'
+              : 'This PDF has a password. Type it above (the one you set, or your PAN in capitals), then pick it again.'
           : e instanceof Error
             ? e.message
             : String(e),
@@ -136,12 +142,25 @@ export default function CasImport() {
       right={found && chosen.length ? <NavLink testID="cas.save" label={`Import ${chosen.length}`} bold onPress={() => void save()} /> : undefined}
     >
       {Platform.OS === 'web' ? <Text style={{ fontSize: 15, color: p.sub }}>Reading PDFs works in the Android app.</Text> : null}
+      {!found ? (
+        <>
+          <GroupLabel>No CAS yet?</GroupLabel>
+          <Card>
+            {CAS_SOURCES.map((c, i) => (
+              <SettingRow key={c.id} testID={`cas.get.${c.id}`} icon="link" iconTone="green" label={c.label} hint={c.hint} onPress={() => void withoutLock(() => Linking.openURL(c.url))} last={i === CAS_SOURCES.length - 1} />
+            ))}
+          </Card>
+          <Text style={{ marginHorizontal: 16, fontSize: 13, lineHeight: 18, color: p.sub }}>
+            On the form pick Detailed, a period up to today, and type a password you will remember. The PDF reaches your email. Open it from there and choose Tijori.
+          </Text>
+        </>
+      ) : null}
       <Card>
         <FormRow label="PDF password" last>
-          <FormInput testID="cas.password" value={password} onChange={setPassword} placeholder="If it has one, your PAN" caps secure />
+          <FormInput testID="cas.password" value={password} onChange={setPassword} placeholder="Your PAN, or the one you set" raw secure />
         </FormRow>
       </Card>
-      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Works with the MF Central summary or detailed CAS, and the CDSL or NSDL CAS. Tijori reads it on your phone. Nothing is uploaded.</Text>
+      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Works with the CAMS or KFintech CAS, the MF Central CAS, and the CDSL or NSDL CAS. Tijori reads it on your phone. Nothing is uploaded.</Text>
       {shared && !found?.length ? <PrimaryButton testID="cas.reopen" label={busy ? 'Reading…' : 'Read the opened PDF again'} onPress={() => void read(shared)} disabled={busy} /> : null}
       <PrimaryButton testID="cas.pick" tone={shared && !found?.length ? 'plain' : 'accent'} label={busy ? 'Reading…' : found ? 'Pick another PDF' : 'Pick CAS PDF'} onPress={() => void pick()} disabled={busy} />
       {busy ? <ActivityIndicator /> : null}
