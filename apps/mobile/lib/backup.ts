@@ -63,8 +63,11 @@ export const KNOWN_SETTING_KEYS = [
   'userName',
 ] as const;
 
+/** This phone's link to the family's cloud copy: where it is, the sign-in, the data key and how far sync has read. */
+export const CLOUD_KEYS = ['cloudConfig', 'cloudSession', 'cloudVault', 'cloudState', 'cloudStatus', 'cloudPending'] as const;
+
 /** Device facts that must not travel to another phone or overwrite the current one on restore. */
-export const DEVICE_ONLY_KEYS = new Set(['reports', 'signedIn', 'onboarded', 'askedNotify', 'scheduledReminders', LAST_BACKUP_KEY]);
+export const DEVICE_ONLY_KEYS = new Set<string>(['reports', 'signedIn', 'onboarded', 'askedNotify', 'scheduledReminders', LAST_BACKUP_KEY, ...CLOUD_KEYS]);
 
 export function settingKeys(settings: Settings, extra: readonly string[] = []): string[] {
   const listed = (settings as Settings & { keys?: () => string[] }).keys?.() ?? [];
@@ -139,7 +142,7 @@ export interface RestoreTarget {
 
 /** Writes one stored value so open screens refresh: JSON values go through writeJson (which tells
  *  every usePersisted hook), plain strings straight to settings. */
-function put(settings: Settings, key: string, raw: string): void {
+export function put(settings: Settings, key: string, raw: string): void {
   try {
     writeJson(settings, key, JSON.parse(raw));
   } catch {
@@ -162,6 +165,8 @@ export function restoreBackup(b: Backup, target: RestoreTarget, keys = settingKe
 /** Empties the ledger and clears every known setting, then marks setup as not done so the next
  *  launch starts fresh. */
 export function wipeAll(target: RestoreTarget, keys = settingKeys(target.settings)): void {
+  // Unlink from the cloud before anything else: an emptied phone that stayed linked would empty the family's copy too.
+  for (const k of CLOUD_KEYS) target.settings.set(k, '');
   target.reset({ accounts: [], categories: DEFAULT_CATEGORIES, rules: [], entries: [] });
   for (const k of keys) target.settings.set(k, '');
   target.settings.set(LAST_BACKUP_KEY, '');

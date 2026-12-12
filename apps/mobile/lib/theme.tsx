@@ -448,6 +448,7 @@ export const tone = (p: Palette, t: Tone): { tint: string; fg: string } => {
 
 /** 24x24 stroke icon paths from the design. */
 export const ICONS = {
+  cloud: 'M7 19h10a4.5 4.5 0 0 0 .7-8.95A6 6 0 0 0 6.2 9.2 5 5 0 0 0 7 19z',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   activity: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   wealth: 'M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18',

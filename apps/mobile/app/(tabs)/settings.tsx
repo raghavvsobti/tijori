@@ -114,6 +114,7 @@ export default function Settings() {
         <SettingRow testID="settings.connect" icon="link" iconTone="green" label="Investments" hint="Zerodha, Groww, CAS statement" onPress={() => router.push('/connect')} />
         <SettingRow testID="settings.bank-messages" icon="message" iconTone="orange" label="Bank messages" hint="FD names and messages you teach Tijori" onPress={() => router.push('/bank-messages')} />
         <SettingRow testID="settings.notifications" icon="bell" iconTone="red" label="Notifications" hint="Which alerts, and quiet hours" onPress={() => router.push('/notifications')} />
+        <SettingRow testID="settings.cloud" icon="cloud" iconTone="blue" label="Family sync" hint="Google sign-in, same data on every phone" onPress={() => router.push('/cloud')} />
         <SettingRow testID="settings.backup" icon="backup" iconTone="green" label="Backup & export" hint="JSON backup, CSV export, restore" onPress={() => router.push('/backup')} />
         <SettingRow
           testID="settings.simple"

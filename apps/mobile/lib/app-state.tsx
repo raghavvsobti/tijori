@@ -70,6 +70,8 @@ interface AppStateValue {
   /** Bumps on every mutation. Read it (even just destructure it) in a component that must
    *  re-render after a store write; the store's own methods don't trigger React updates on their own. */
   version: number;
+  /** Redraws every screen after the store was written from outside the app's own actions (cloud sync). */
+  refresh: () => void;
   trackingOn: boolean;
   /** Set once tracking resumes after being off, while its candidates are still unreviewed. */
   catchup: Candidate[] | null;
@@ -590,6 +592,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     completeSignIn,
     completeSetup,
     version,
+    refresh: bump,
     trackingOn,
     catchup,
     catchupTotal,

@@ -683,6 +683,22 @@ export const GUIDE: GuideSection[] = [
         open: 'Go to Home',
       },
       {
+        id: 'cloud',
+        title: 'Same Tijori on every family phone',
+        icon: 'cloud',
+        tone: 'blue',
+        about: 'Sign in with Google on each phone. Data is locked on the phone with your family passphrase before it leaves.',
+        steps: [
+          'Open Settings, Family sync, Set up new. Paste your Supabase project URL and key once.',
+          'Tap Continue with Google, then Start a family Tijori. Pick a passphrase and write it down.',
+          'Tap Make an invite code. Can edit or Can view. Send the code, and tell the passphrase in person.',
+          'On the other phone: Family sync, I have a code, sign in with Google, type the passphrase.',
+          'Syncs on its own. Lock, look, alerts and broker keys stay per phone.',
+        ],
+        href: '/cloud',
+        open: 'Open Family sync',
+      },
+      {
         id: 'backup',
         title: 'Backup, export and restore',
         icon: 'backup',

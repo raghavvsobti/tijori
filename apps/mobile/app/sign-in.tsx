@@ -47,10 +47,13 @@ export default function SignIn() {
               router.replace('/setup');
             }}
           />
+          <Text testID="signin.family" onPress={() => router.push('/cloud?from=signin')} style={{ fontSize: 15, color: p.link, textAlign: 'center', paddingVertical: 8 }}>
+            Join your family Tijori with Google
+          </Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Icon name="lock" size={14} color={p.sub} />
-          <Text style={{ fontSize: 13, color: p.sub }}>Stays on this phone. Nothing leaves it.</Text>
+          <Text style={{ fontSize: 13, color: p.sub }}>Stays on this phone unless you turn on family sync.</Text>
         </View>
       </View>
     </KeyboardAvoidingView>

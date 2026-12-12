@@ -10,6 +10,7 @@ import { NativeUpiInbox } from '../lib/native-upi-inbox';
 import { NativeAlertWatch } from '../lib/native-alerts';
 import { ReminderSync } from '../lib/reminder-sync';
 import { PriceSync } from '../lib/price-sync';
+import { CloudSync } from '../lib/cloud/use-cloud';
 import { AppLock } from '../lib/app-lock';
 import { IncomeCelebration } from '../lib/celebrate-watch';
 import { FONT_FILES } from '../components/text';
@@ -29,6 +30,7 @@ export default function RootLayout() {
       <NativeAlertWatch />
       <ReminderSync />
       <PriceSync />
+      <CloudSync />
       <Themed>
         <AppLock>
           <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right' }}>
@@ -44,6 +46,7 @@ export default function RootLayout() {
             <Stack.Screen name="give-take" options={{ presentation: 'modal' }} />
             <Stack.Screen name="byaaz-loan" options={{ presentation: 'modal' }} />
             <Stack.Screen name="activity-log" />
+            <Stack.Screen name="cloud" />
           </Stack>
         </AppLock>
       </Themed>

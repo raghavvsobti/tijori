@@ -1,3 +1,4 @@
+import { writeJson } from './persisted';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
@@ -14,7 +15,7 @@ import { findTestSeed } from './test-seeds';
 declare global {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
   interface Window {
-    __TIJORI_TEST__?: { injectSms: (sender: string, body: string, at: string) => void };
+    __TIJORI_TEST__?: { injectSms: (sender: string, body: string, at: string) => void; setJson: (key: string, value: unknown) => void };
   }
 }
 
@@ -29,11 +30,11 @@ export function TestHarness() {
   // matches what a native deep link does: act on the live app, not start a new one.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
-    window.__TIJORI_TEST__ = { injectSms: app.injectSms };
+    window.__TIJORI_TEST__ = { injectSms: app.injectSms, setJson: (key, value) => writeJson(app.settings, key, value) };
     return () => {
       delete window.__TIJORI_TEST__;
     };
-  }, [app.injectSms]);
+  }, [app.injectSms, app.settings]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return undefined;

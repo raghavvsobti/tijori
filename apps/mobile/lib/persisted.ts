@@ -15,9 +15,22 @@ export function readJson<T>(settings: Settings, key: string, fallback: T): T {
   }
 }
 
+const anyWrite = new Set<(key: string) => void>();
+/** Hears every stored value that changes through writeJson or touch. Cloud sync uses it to know there is something to send. */
+export function onAnyWrite(l: (key: string) => void): () => void {
+  anyWrite.add(l);
+  return () => void anyWrite.delete(l);
+}
+
+/** Tells every screen reading `key` to read it again, after a value was written straight to settings. */
+export function touch(key: string): void {
+  listeners.get(key)?.forEach((l) => l());
+  anyWrite.forEach((l) => l(key));
+}
+
 export function writeJson<T>(settings: Settings, key: string, value: T): void {
   settings.set(key, JSON.stringify(value));
-  listeners.get(key)?.forEach((l) => l());
+  touch(key);
 }
 
 export function usePersisted<T>(settings: Settings, key: string, fallback: T): [T, (next: T) => void] {
