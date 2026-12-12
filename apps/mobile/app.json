@@ -19,7 +19,28 @@
         "backgroundImage": "./assets/adaptive-icon-bg.png",
         "backgroundColor": "#1E3328"
       },
-      "permissions": ["android.permission.READ_SMS", "android.permission.RECEIVE_SMS"]
+      "permissions": [
+        "android.permission.READ_SMS",
+        "android.permission.RECEIVE_SMS"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "content",
+              "mimeType": "application/pdf"
+            },
+            {
+              "scheme": "file",
+              "mimeType": "application/pdf"
+            }
+          ]
+        }
+      ]
     },
     "web": {
       "bundler": "metro",

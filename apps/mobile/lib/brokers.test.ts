@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BrokerError, growwHoldings, growwToken, kiteHoldings, kiteLoginUrl, kiteRequestToken, kiteSession, type HttpFetch } from './brokers';
+import { BrokerError, growwHoldings, growwToken, growwTotpToken, kiteHoldings, kiteLoginUrl, kiteRequestToken, kiteSession, type HttpFetch } from './brokers';
 import { sha256Hex } from './sha256';
 
 type Call = { url: string; init?: Parameters<HttpFetch>[1] };
@@ -58,6 +58,17 @@ describe('Groww', () => {
     expect(await growwToken('KEY', 'SEC', 1765000000.7, http)).toBe('GT');
     expect(JSON.parse(calls[0]!.init!.body!)).toEqual({ key_type: 'approval', checksum: sha256Hex('SEC1765000000'), timestamp: '1765000000' });
     expect(calls[0]!.init?.headers?.Authorization).toBe('Bearer KEY');
+  });
+  it('gets a token with a TOTP code and no approval', async () => {
+    const { http, calls } = fake({ 'https://api.groww.in/v1/token/api/access': [200, { token: 'TT' }] });
+    expect(await growwTotpToken('TOTPTOKEN', 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 59, http)).toBe('TT');
+    expect(JSON.parse(calls[0]!.init!.body!)).toEqual({ key_type: 'totp', totp: '287082' });
+    expect(calls[0]!.init?.headers?.Authorization).toBe('Bearer TOTPTOKEN');
+  });
+  it('explains a bad TOTP secret or a refused code', async () => {
+    const { http } = fake({ 'https://api.groww.in/v1/token/api/access': [200, {}] });
+    await expect(growwTotpToken('T', 'not base32!', 1, http)).rejects.toThrow(/does not belong/);
+    await expect(growwTotpToken('T', 'GEZDGNBVGY3TQOJQ', 1, http)).rejects.toThrow(/Check the TOTP token/);
   });
   it('explains a missing approval', async () => {
     const { http } = fake({ 'https://api.groww.in/v1/token/api/access': [200, {}] });

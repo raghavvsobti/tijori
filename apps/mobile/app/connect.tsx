@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, View } from 'react-native';
 import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { FormInput, FormRow } from '../components/form';
-import { Card, GroupLabel, NavLink, PrimaryButton, SettingRow, SheetScreen } from '../components/ui';
+import { Card, GroupLabel, NavLink, PrimaryButton, Segmented, SettingRow, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { BrokerError } from '../lib/brokers';
 import { BROKER_KEYS_KEY, SYNC_STATUS_KEY, kiteTokenLive, syncGroww, syncNav, syncZerodha, type BrokerKeys, type SyncResult, type SyncStatus } from '../lib/invest-sync';
@@ -26,6 +26,8 @@ export default function Connect() {
   const [zSecret, setZSecret] = useState(keys.zerodha?.secret ?? '');
   const [gKey, setGKey] = useState(keys.groww?.apiKey ?? '');
   const [gSecret, setGSecret] = useState(keys.groww?.secret ?? '');
+  // New links start on the automatic way. A key saved before this choice existed keeps asking for approval.
+  const [gMode, setGMode] = useState<'totp' | 'approval'>(keys.groww ? (keys.groww.mode ?? 'approval') : 'totp');
   const [busy, setBusy] = useState<'zerodha' | 'groww' | 'nav' | null>(null);
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/invest'));
@@ -56,8 +58,8 @@ export default function Connect() {
 
   const groww = async () => {
     setError('');
-    if (!gKey.trim() || !gSecret.trim()) return setError('Add the Groww API key and secret');
-    setKeys({ ...keys, groww: { apiKey: gKey.trim(), secret: gSecret.trim() } });
+    if (!gKey.trim() || !gSecret.trim()) return setError(gMode === 'totp' ? 'Add the Groww TOTP token and TOTP secret' : 'Add the Groww API key and secret');
+    setKeys({ ...keys, groww: { apiKey: gKey.trim(), secret: gSecret.trim(), mode: gMode } });
     setBusy('groww');
     try {
       const r = await syncGroww(settings);
@@ -95,7 +97,9 @@ export default function Connect() {
       <Card>
         <SettingRow testID="connect.cas" icon="doc" iconTone="green" label="Import CAS statement" hint={said(status.cas)} onPress={() => router.push('/cas-import')} last />
       </Card>
-      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>The PDF from CDSL, NSDL or MF Central. It lists every share and fund under your PAN. Import it once a month.</Text>
+      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>
+        The PDF from CAMS, KFintech, CDSL, NSDL or MF Central. It lists every share and fund under your PAN. Fastest way: open the PDF from the email and choose Tijori. The password is remembered after the first time.
+      </Text>
 
       <GroupLabel>Zerodha · free</GroupLabel>
       <Card>
@@ -117,17 +121,33 @@ export default function Connect() {
       </View>
 
       <GroupLabel>Groww · paid plan</GroupLabel>
+      <Segmented<'totp' | 'approval'>
+        testID="connect.groww.mode"
+        options={[
+          { key: 'totp', label: 'Automatic' },
+          { key: 'approval', label: 'Approve daily' },
+        ]}
+        value={gMode}
+        onChange={(m) => {
+          setGMode(m);
+          setGKey('');
+          setGSecret('');
+        }}
+      />
       <Card>
-        <FormRow label="API key">
-          <FormInput testID="connect.groww.key" value={gKey} onChange={setGKey} placeholder="Groww API key" raw />
+        <FormRow label={gMode === 'totp' ? 'TOTP token' : 'API key'}>
+          <FormInput testID="connect.groww.key" value={gKey} onChange={setGKey} placeholder={gMode === 'totp' ? 'Groww TOTP token' : 'Groww API key'} raw />
         </FormRow>
-        <FormRow label="API secret" last>
+        <FormRow label={gMode === 'totp' ? 'TOTP secret' : 'API secret'} last>
           <FormInput testID="connect.groww.secret" value={gSecret} onChange={setGSecret} placeholder="Secret" secure />
         </FormRow>
       </Card>
-      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>
-        {said(status.groww)}. Groww wants you to approve the key on its website each day.{' '}
-        <Text style={{ color: p.link }} onPress={() => void Linking.openURL('https://groww.in/trade-api')}>
+      <Text style={{ marginHorizontal: 16, fontSize: 13, lineHeight: 18, color: p.sub }}>
+        {said(status.groww)}.{' '}
+        {gMode === 'totp'
+          ? 'Set it up once and Tijori syncs on its own each day. On the Groww API keys page, open the menu beside Generate API Key, pick Generate TOTP token, then copy the token and the secret here.'
+          : 'Groww wants you to approve the key on its website each day.'}{' '}
+        <Text style={{ color: p.link }} onPress={() => void Linking.openURL('https://groww.in/trade-api/api-keys')}>
           Open Groww
         </Text>
       </Text>

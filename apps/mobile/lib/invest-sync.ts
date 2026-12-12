@@ -1,5 +1,5 @@
 import type { Settings } from '@tijori/capture';
-import { BrokerError, growwHoldings, growwToken, kiteHoldings, kiteSession, type HttpFetch } from './brokers';
+import { BrokerError, growwHoldings, growwToken, growwTotpToken, kiteHoldings, kiteSession, type HttpFetch } from './brokers';
 import { nowLocal } from './clock';
 import { AMFI_URL, applyNavs, mergeFunds, mergeStocks, mfapiUrl, parseAmfiFull, parseMfapi, searchUrl, symbolFromSearch, type ImportedHolding } from './holdings';
 import { SIPS_KEY, STOCKS_KEY, type HoldingSource, type Sip, type Stock } from './investments';
@@ -12,7 +12,8 @@ export const SYNC_STATUS_KEY = 'investSync';
 
 export interface BrokerKeys {
   zerodha?: { apiKey: string; secret: string; accessToken?: string; tokenAt?: string };
-  groww?: { apiKey: string; secret: string };
+  /** `mode: 'totp'`: apiKey holds the TOTP token and secret the TOTP secret. Syncs with no daily approval. */
+  groww?: { apiKey: string; secret: string; mode?: 'totp' | 'approval' };
   casPassword?: string;
 }
 
@@ -99,7 +100,8 @@ export async function syncZerodha(settings: Settings, get: HttpFetch = http): Pr
 export async function syncGroww(settings: Settings, get: HttpFetch = http): Promise<SyncResult> {
   const g = readJson<BrokerKeys>(settings, BROKER_KEYS_KEY, {}).groww;
   if (!g) throw new BrokerError('Add your Groww key first');
-  return run(settings, 'groww', 'groww', async () => growwHoldings(await growwToken(g.apiKey, g.secret, Date.now() / 1000, get), get));
+  const token = () => (g.mode === 'totp' ? growwTotpToken(g.apiKey, g.secret, Date.now() / 1000, get) : growwToken(g.apiKey, g.secret, Date.now() / 1000, get));
+  return run(settings, 'groww', 'groww', async () => growwHoldings(await token(), get));
 }
 
 /** Holdings read from a CAS PDF the user already reviewed. */

@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { Text } from '../components/text';
 import * as DocumentPicker from 'expo-document-picker';
 import { withoutLock } from '../lib/lock-hold';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatMoney, money } from '@tijori/core';
 import { FormInput, FormRow } from '../components/form';
 import { Card, GroupLabel, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
@@ -36,9 +36,14 @@ export default function CasImport() {
     setError('');
     const r = await withoutLock(() => DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true }));
     if (r.canceled || !r.assets?.[0]) return;
+    await read(r.assets[0].uri);
+  };
+
+  const read = async (uri: string) => {
+    setError('');
     setBusy(true);
     try {
-      const text = await readPdfText(r.assets[0].uri, password.trim());
+      const text = await readPdfText(uri, password.trim());
       setRaw(text);
       const list = parseCas(text);
       setFound(list);
@@ -51,7 +56,9 @@ export default function CasImport() {
         code === 'BAD_PASSWORD' || /password/i.test(String(e))
           ? password.trim()
             ? 'Wrong password. Use your PAN in capitals, like ABCDE1234F.'
-            : 'This PDF has a password. Type your PAN in capitals above, then pick it again.'
+            : shared
+              ? 'This PDF has a password. Type your PAN in capitals above, then tap Read the opened PDF again.'
+              : 'This PDF has a password. Type your PAN in capitals above, then pick it again.'
           : e instanceof Error
             ? e.message
             : String(e),
@@ -60,6 +67,16 @@ export default function CasImport() {
       setBusy(false);
     }
   };
+
+  // Opened from an email or a file manager with "Open with Tijori": read that PDF right away with the saved password.
+  const { uri: shared } = useLocalSearchParams<{ uri?: string }>();
+  const opened = useRef('');
+  useEffect(() => {
+    if (!shared || opened.current === shared || Platform.OS === 'web') return;
+    opened.current = shared;
+    void read(shared);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared]);
 
   const chosen = (found ?? []).filter((h) => !off.has(keyOf(h)));
   const save = async () => {
@@ -125,7 +142,8 @@ export default function CasImport() {
         </FormRow>
       </Card>
       <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Works with the MF Central summary or detailed CAS, and the CDSL or NSDL CAS. Tijori reads it on your phone. Nothing is uploaded.</Text>
-      <PrimaryButton testID="cas.pick" label={busy ? 'Reading…' : found ? 'Pick another PDF' : 'Pick CAS PDF'} onPress={() => void pick()} disabled={busy} />
+      {shared && !found?.length ? <PrimaryButton testID="cas.reopen" label={busy ? 'Reading…' : 'Read the opened PDF again'} onPress={() => void read(shared)} disabled={busy} /> : null}
+      <PrimaryButton testID="cas.pick" tone={shared && !found?.length ? 'plain' : 'accent'} label={busy ? 'Reading…' : found ? 'Pick another PDF' : 'Pick CAS PDF'} onPress={() => void pick()} disabled={busy} />
       {busy ? <ActivityIndicator /> : null}
       {error ? (
         <Text testID="cas.error" style={{ marginHorizontal: 16, fontSize: 15, color: p.neg }}>

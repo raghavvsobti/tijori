@@ -1,5 +1,6 @@
 import type { ImportedHolding } from './holdings';
 import { sha256Hex } from './sha256';
+import { totp } from './totp';
 
 export type HttpFetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown>; text: () => Promise<string> }>;
 
@@ -116,6 +117,27 @@ export async function kiteHoldings(apiKey: string, accessToken: string, http: Ht
 
 // Groww Trading API (paid plan). Key + secret make a token for the day; Groww asks you to approve
 // the key on its website each day before this works.
+
+/**
+ * Groww's TOTP flow: the TOTP token goes in as the key, and a fresh 6 digit code made from the TOTP secret stands in for
+ * the daily approval. Nothing to approve on the website, so this can run on its own every day.
+ */
+export async function growwTotpToken(totpToken: string, totpSecret: string, nowSeconds: number, http: HttpFetch): Promise<string> {
+  let code: string;
+  try {
+    code = totp(totpSecret, nowSeconds);
+  } catch (e) {
+    throw new BrokerError(`Groww: ${e instanceof Error ? e.message : 'the TOTP secret could not be read'}`);
+  }
+  const res = await http('https://api.groww.in/v1/token/api/access', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${totpToken}`, 'Content-Type': 'application/json', Accept: 'application/json', 'X-API-VERSION': '1.0' },
+    body: JSON.stringify({ key_type: 'totp', totp: code }),
+  });
+  const token = (await readJson(res, 'Groww')).token;
+  if (typeof token !== 'string' || !token) throw new BrokerError('Groww: no token. Check the TOTP token and secret, and that this phone has the right time.');
+  return token;
+}
 
 export async function growwToken(apiKey: string, secret: string, nowSeconds: number, http: HttpFetch): Promise<string> {
   const timestamp = String(Math.floor(nowSeconds));
