@@ -15,16 +15,46 @@ export class BrokerError extends Error {
   }
 }
 
-async function readJson(res: Awaited<ReturnType<HttpFetch>>, who: string): Promise<Record<string, unknown>> {
-  let body: Record<string, unknown> = {};
+/** Groww and Kite put the reason in different places. Returns the first one found, with Groww's error code when there is one. */
+function reasonOf(body: Record<string, unknown>): string {
+  const err = (typeof body.error === 'object' && body.error !== null ? body.error : {}) as { code?: unknown; message?: unknown };
+  const msg = [body.message, err.message, body.error_description, typeof body.error === 'string' ? body.error : undefined].find((m) => typeof m === 'string' && m.trim()) as string | undefined;
+  const code = typeof err.code === 'string' ? err.code : typeof body.code === 'string' ? body.code : '';
+  return [code, msg?.trim()].filter(Boolean).join(' ');
+}
+
+/** A page that is not JSON (a firewall or proxy page) as one short line of its text. */
+const gist = (text: string): string =>
+  text
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+
+async function readJson(res: Awaited<ReturnType<HttpFetch>>, who: string, hint?: (status: number) => string | undefined): Promise<Record<string, unknown>> {
+  let text = '';
   try {
-    body = (await res.json()) as Record<string, unknown>;
+    text = await res.text();
+  } catch {
+    /* no body */
+  }
+  let body: Record<string, unknown> = {};
+  let json = false;
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (typeof parsed === 'object' && parsed !== null) {
+      body = parsed as Record<string, unknown>;
+      json = true;
+    }
   } catch {
     /* not JSON */
   }
   if (!res.ok) {
-    const msg = typeof body.message === 'string' ? body.message : typeof (body.error as { message?: string })?.message === 'string' ? (body.error as { message: string }).message : `HTTP ${res.status}`;
-    throw new BrokerError(`${who}: ${msg}`, res.status === 401 || res.status === 403 || body.error_type === 'TokenException');
+    const why = (json ? reasonOf(body) : gist(text)).replace(/[.\s]+$/, '');
+    const extra = hint?.(res.status);
+    const msg = `${who}: HTTP ${res.status}${why ? `, ${why}` : ''}${extra ? `. ${extra}` : ''}`;
+    throw new BrokerError(msg, res.status === 401 || res.status === 403 || body.error_type === 'TokenException');
   }
   return body;
 }
@@ -122,6 +152,10 @@ export async function kiteHoldings(apiKey: string, accessToken: string, http: Ht
  * Groww's TOTP flow: the TOTP token goes in as the key, and a fresh 6 digit code made from the TOTP secret stands in for
  * the daily approval. Nothing to approve on the website, so this can run on its own every day.
  */
+const TOTP_REFUSED = 'Check that the Trading API subscription is active, that you pasted the TOTP token (not the API key) with its own secret, and that the phone sets its time automatically';
+const APPROVAL_REFUSED = 'Approve this key today on the Groww API keys page, or switch to Automatic with a TOTP token';
+const HOLDINGS_REFUSED = 'Groww let Tijori log in but not read holdings. Check that the Trading API subscription is active';
+
 export async function growwTotpToken(totpToken: string, totpSecret: string, nowSeconds: number, http: HttpFetch): Promise<string> {
   let code: string;
   try {
@@ -134,8 +168,8 @@ export async function growwTotpToken(totpToken: string, totpSecret: string, nowS
     headers: { Authorization: `Bearer ${totpToken}`, 'Content-Type': 'application/json', Accept: 'application/json', 'X-API-VERSION': '1.0' },
     body: JSON.stringify({ key_type: 'totp', totp: code }),
   });
-  const token = (await readJson(res, 'Groww')).token;
-  if (typeof token !== 'string' || !token) throw new BrokerError('Groww: no token. Check the TOTP token and secret, and that this phone has the right time.');
+  const token = (await readJson(res, 'Groww login', (st) => (st === 401 || st === 403 ? TOTP_REFUSED : undefined))).token;
+  if (typeof token !== 'string' || !token) throw new BrokerError('Groww login: no token. Check the TOTP token and secret, and that this phone has the right time.');
   return token;
 }
 
@@ -146,8 +180,8 @@ export async function growwToken(apiKey: string, secret: string, nowSeconds: num
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json', 'X-API-VERSION': '1.0' },
     body: JSON.stringify({ key_type: 'approval', checksum: sha256Hex(secret + timestamp), timestamp }),
   });
-  const token = (await readJson(res, 'Groww')).token;
-  if (typeof token !== 'string' || !token) throw new BrokerError('Groww: no token. Approve the key on groww.in today, then try again.', true);
+  const token = (await readJson(res, 'Groww login', (st) => (st === 401 || st === 403 ? APPROVAL_REFUSED : undefined))).token;
+  if (typeof token !== 'string' || !token) throw new BrokerError('Groww login: no token. Approve the key on groww.in today, then try again.', true);
   return token;
 }
 
@@ -159,7 +193,9 @@ interface GrowwHolding {
 }
 
 export async function growwHoldings(token: string, http: HttpFetch): Promise<ImportedHolding[]> {
-  const body = await readJson(await http('https://api.groww.in/v1/holdings/user', { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'X-API-VERSION': '1.0' } }), 'Groww');
+  const body = await readJson(await http('https://api.groww.in/v1/holdings/user', { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'X-API-VERSION': '1.0' } }), 'Groww holdings', (st) =>
+    st === 401 || st === 403 ? HOLDINGS_REFUSED : undefined,
+  );
   const list = ((body.payload as { holdings?: GrowwHolding[] })?.holdings ?? []) as GrowwHolding[];
   return list
     .filter((h) => (h.quantity ?? 0) > 0 && (h.trading_symbol || h.isin))
