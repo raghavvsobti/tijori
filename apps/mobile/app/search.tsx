@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { recentShops } from '../lib/shop';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -31,6 +32,7 @@ export default function Search() {
   void version;
   const { q: startWith } = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(startWith ?? '');
+  const shops = recentShops(store.entries(), 8);
   const [scope, setScope] = useState<Scope>('all');
   const [currency, setCurrency] = useState<CurrencyCode | null>(null);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/activity'));
@@ -75,7 +77,25 @@ export default function Search() {
         </ScrollView>
 
         {!typed ? (
-          <Empty testID="search.hint" title="Search your activity" body="Try a shop, a category, an account or an amount like 142.30. Add out, in, >500 or <50 to narrow it down." />
+          <>
+            <Empty testID="search.hint" title="Search your activity" body="Try a shop, a category, an account or an amount like 142.30. Add out, in, >500 or <50 to narrow it down." />
+            {shops.length > 0 ? (
+              <View testID="search.recent" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: -20 }}>
+                {shops.map((sh) => (
+                  <Pressable
+                    key={sh.merchant}
+                    testID={`search.shop.${sh.merchant}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Search ${sh.merchant}`}
+                    onPress={() => setQuery(sh.merchant)}
+                    style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: p.card, borderWidth: 1, borderColor: p.line, justifyContent: 'center' }}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: p.text }}>{sh.merchant}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+          </>
         ) : results.length === 0 ? (
           <Empty testID="search.empty" title={`No results for “${typed}”`} body="Check the spelling or try fewer words." />
         ) : (

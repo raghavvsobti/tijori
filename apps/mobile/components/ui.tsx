@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { emptyIcon } from '../lib/empty-icon';
 import { router, usePathname } from 'expo-router';
 import { Animated, Dimensions, Image, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text, TextInput } from './text';
@@ -548,13 +549,25 @@ export function Toast({ label, action, onAction, actionTestID }: { label: string
   );
 }
 
-export function Empty({ title, body, testID }: { title: string; body?: string; testID?: string }) {
+export function Empty({ title, body, testID, icon }: { title: string; body?: string; testID?: string; /** Defaults to one picked from the title. */ icon?: IconName }) {
   const { p } = useTheme();
+  const art = p.modern && HAS_FX;
   return (
-    <View testID={testID} style={{ alignItems: 'center', paddingVertical: 48, gap: 6 }}>
-      {p.modern && HAS_FX ? <EmptyArt color={p.sub} accent={p.accent} /> : null}
-      <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>
-      {body ? <Text style={{ fontSize: 15, color: p.sub, textAlign: 'center', maxWidth: 280 }}>{body}</Text> : null}
+    <View testID={testID} style={{ alignItems: 'center', paddingVertical: 40, gap: 6 }}>
+      <View style={{ width: 72, height: 72, marginBottom: 6, alignItems: 'center', justifyContent: 'center' }}>
+        {art ? (
+          <View style={{ position: 'absolute' }}>
+            <EmptyArt color={p.sub} accent={p.accent} />
+          </View>
+        ) : (
+          <View style={{ position: 'absolute', width: 72, height: 72, borderRadius: 36, borderWidth: 1.5, borderColor: p.line, borderStyle: 'dashed' }} />
+        )}
+        <View style={{ width: art ? 34 : 48, height: art ? 34 : 48, borderRadius: 24, backgroundColor: art ? p.card : p.fill, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={icon ?? emptyIcon(title)} size={art ? 18 : 24} color={p.accent} />
+        </View>
+      </View>
+      <Text style={{ fontSize: 17, fontWeight: '600', color: p.text, textAlign: 'center' }}>{title}</Text>
+      {body ? <Text style={{ fontSize: 15, lineHeight: 20, color: p.sub, textAlign: 'center', maxWidth: 280 }}>{body}</Text> : null}
     </View>
   );
 }

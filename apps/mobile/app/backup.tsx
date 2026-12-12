@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { daysSince } from '../lib/checklist';
 import { Alert, Platform, View } from 'react-native';
 import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
@@ -98,14 +99,21 @@ export default function BackupScreen() {
     router.replace('/setup');
   };
 
+  const age = daysSince(last ?? '', new Date());
+  const stale = age === null || age > 30;
   return (
     <SheetScreen testID="backup.screen" title="Backup & export" left={<NavLink testID="backup.back" label="Settings" onPress={close} />}>
       <Card style={{ padding: 16, gap: 12 }}>
         <View style={{ gap: 2 }}>
           <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>Last backup</Text>
-          <Text testID="backup.last" style={{ fontSize: 17, fontWeight: '600', color: p.text }}>
+          <Text testID="backup.last" style={{ fontSize: 17, fontWeight: '600', color: stale ? p.neg : p.text }}>
             {last ? when(last) : 'Never'}
           </Text>
+          {stale ? (
+            <Text testID="backup.stale" style={{ fontSize: 13, lineHeight: 18, color: p.neg }}>
+              {age === null ? 'Your data lives only on this phone. Lose the phone and it is gone.' : `That was ${age} days ago. Entries since then are not in any backup.`}
+            </Text>
+          ) : null}
         </View>
         <PrimaryButton testID="backup.now" label={busy ? 'Working' : 'Back up'} disabled={busy} onPress={() => void backUp()} />
         <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>One file with every entry, account, category and setting, broker keys included. It is not encrypted. Keep this file private.</Text>

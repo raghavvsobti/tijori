@@ -6,6 +6,7 @@ import { Empty, Icon } from '../components/ui';
 import { tone, useTheme, type IconName, type Tone } from '../lib/theme';
 import type { LogEvent } from '@tijori/capture';
 import { useAppState } from '../lib/app-state';
+import { accountLabel } from '../lib/present';
 
 const SKIP_LABEL: Record<Extract<LogEvent, { type: 'skipped' }>['reason'], string> = {
   otp: 'OTP skipped',
@@ -63,8 +64,22 @@ export default function ActivityLog() {
   const router = useRouter();
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
-  const { events } = useAppState();
+  const { events, store, accounts, version } = useAppState();
+  void version;
   const list = [...events].reverse();
+  // the message behind each event, so a row can show what was read
+  const messages = new Map(store.recentMessages().map((m) => [m.id, m]));
+  const detail = (e: LogEvent): { top: string; body?: string } | null => {
+    if ('messageId' in e) {
+      const m = messages.get(e.messageId);
+      return m ? { top: `${m.sender} · ${m.receivedAt.slice(0, 16).replace('T', ', ')}`, body: m.body } : null;
+    }
+    if (e.type === 'balance-check') {
+      const acct = accounts.find((a) => a.id === e.accountId);
+      return acct ? { top: accountLabel(acct) } : null;
+    }
+    return null;
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
@@ -90,6 +105,7 @@ export default function ActivityLog() {
           const t = tone(p, look.tone);
           const first = index === 0;
           const last = index === list.length - 1;
+          const more = detail(item);
           return (
             <View
               style={{
@@ -99,7 +115,7 @@ export default function ActivityLog() {
                 borderBottomLeftRadius: last ? 16 : 0,
                 borderBottomRightRadius: last ? 16 : 0,
                 flexDirection: 'row',
-                alignItems: 'center',
+                alignItems: 'flex-start',
                 gap: 12,
                 paddingHorizontal: 16,
                 paddingVertical: 10,
@@ -110,7 +126,15 @@ export default function ActivityLog() {
               <View style={{ width: 28, height: 28, borderRadius: 7, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={look.icon} size={15} color={t.fg} />
               </View>
-              <Text style={{ flex: 1, fontSize: 15, color: p.text }}>{describe(item)}</Text>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={{ fontSize: 15, fontWeight: '500', color: p.text }}>{describe(item)}</Text>
+                {more ? <Text style={{ fontSize: 12, color: p.sub }}>{more.top}</Text> : null}
+                {more?.body ? (
+                  <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 17, color: p.sub }}>
+                    {more.body}
+                  </Text>
+                ) : null}
+              </View>
             </View>
           );
         }}
