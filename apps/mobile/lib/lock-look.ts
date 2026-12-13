@@ -25,7 +25,7 @@ const GOLD: LockLook = {
   mote: '#FFF8DC',
   moteGlow: 'rgba(255,226,150,0.35)',
   seam: '#FFE9A8',
-  line: 'Use your fingerprint, face or phone PIN.',
+  line: 'Touch the wheel. Fingerprint, face or PIN.',
 };
 
 const LOOKS: Record<string, LockLook> = {
@@ -37,7 +37,7 @@ const LOOKS: Record<string, LockLook> = {
     mote: '#FFFFFF',
     moteGlow: 'rgba(190,232,255,0.4)',
     seam: '#D8F1FF',
-    line: 'Frozen shut. Your fingerprint thaws it.',
+    line: 'Frozen shut. Touch the wheel to thaw it.',
   },
   diwali: {
     air: 'embers',
@@ -47,7 +47,7 @@ const LOOKS: Record<string, LockLook> = {
     mote: '#FFE2A0',
     moteGlow: 'rgba(255,150,60,0.45)',
     seam: '#FFC872',
-    line: 'Lamps are lit. Touch to open.',
+    line: 'Lamps are lit. Touch the wheel.',
   },
   newyear: {
     air: 'sparkle',
@@ -57,7 +57,7 @@ const LOOKS: Record<string, LockLook> = {
     mote: '#FFF3C4',
     moteGlow: 'rgba(255,214,110,0.45)',
     seam: '#FFE08A',
-    line: 'A new year inside. Touch to open.',
+    line: 'A new year inside. Touch the wheel.',
   },
   eid: {
     air: 'stars',
@@ -67,7 +67,7 @@ const LOOKS: Record<string, LockLook> = {
     mote: '#FFF6D0',
     moteGlow: 'rgba(212,175,55,0.45)',
     seam: '#F3E3A0',
-    line: 'Under the new moon. Touch to open.',
+    line: 'Under the new moon. Touch the wheel.',
   },
 };
 

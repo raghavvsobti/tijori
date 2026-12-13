@@ -1,8 +1,7 @@
 import { Animated, Easing, View } from 'react-native';
-import { Text } from './text';
 import { HAS_LOCK_FX, LeverImpact, VaultBurst } from './lock-fx';
 import { lockLook } from '../lib/lock-look';
-import { useTheme } from '../lib/theme';
+import { ICONS, useTheme } from '../lib/theme';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 /** Where each part of the door opening happens, as shares of the whole effect (0 to 1). */
@@ -84,10 +83,12 @@ function Wheel({ size }: { size: number }) {
       <Circle cx={50} cy={50} r={34} fill="none" stroke="#5A3F08" strokeWidth={8.4} />
       <Circle cx={50} cy={50} r={34} fill="none" stroke="url(#lockWheel)" strokeWidth={7} />
       <Circle cx={50} cy={50} r={36.4} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={0.8} />
-      <Circle cx={50} cy={50} r={13} fill="url(#lockWheel)" />
-      <Circle cx={50} cy={50} r={13} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={0.8} />
-      <Circle cx={50} cy={50} r={6} fill="#1B1D1F" />
-      <Circle cx={50} cy={50} r={2.4} fill="#D9A93A" />
+      {/* a wide hub: the fingerprint sits here */}
+      <Circle cx={50} cy={50} r={19} fill="#5A3F08" />
+      <Circle cx={50} cy={50} r={17.6} fill="url(#lockWheel)" />
+      <Circle cx={50} cy={50} r={15.2} fill="#F6DC8A" fillOpacity={0.55} />
+      <Circle cx={50} cy={50} r={15.2} fill="none" stroke="#6B4A0C" strokeOpacity={0.45} strokeWidth={0.7} />
+      <Path d="M37 44A14 14 0 0 1 56 36.6" fill="none" stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={1.6} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -137,117 +138,260 @@ function Shadow({ size }: { size: number }) {
   );
 }
 
-/** Where the dial and the wheel sit on a door of this size. */
+/** Where the dial and the wheel sit on a door of this size. The words stand in the gap between them. */
 export function doorLayout(width: number, height: number) {
-  const dial = Math.round(Math.min(width * 0.5, 230));
-  const wheel = Math.round(Math.min(width * 0.58, 260));
-  return { cx: width / 2, dial, dialY: height * 0.31, wheel, wheelY: height * 0.6 };
+  const dial = Math.round(Math.min(width * 0.46, 210, height * 0.22));
+  const wheel = Math.round(Math.min(width * 0.52, 236, height * 0.25));
+  const dialY = height * 0.3;
+  const wheelY = height * 0.68;
+  return { cx: width / 2, dial, dialY, wheel, wheelY, wordsY: (dialY + dial / 2 + wheelY - wheel / 2) / 2 };
 }
 
+const ZERO = new Animated.Value(0);
+const ONE = new Animated.Value(1);
+const GLYPH_INK = '#4A3206';
+
 /**
- * The door's hardware, shown only while it opens: the small mark grows into a numbered dial with a vault wheel under it,
- * the dial turns one way then back, the wheel spins and the caller swings the door. `open` runs 0 to 1.
+ * The door's hardware. It stands on the door the whole time: a numbered dial, three lamps over it, and a vault wheel
+ * with the fingerprint in its hub and rods out to the frame.
+ * Locked: the parts arrive and the rods shoot home, the dial idles a number at a time, one lamp glows red.
+ * Opening (`open` runs 0 to 1): a green tick lands on the hub, the dial runs the combination and lights the lamps,
+ * the wheel spins and pulls the rods back. The caller swings the door.
  */
-export function DoorHardware({ open, width, height, ink }: { open: Animated.Value; width: number; height: number; ink: string }) {
+export function DoorHardware({
+  open,
+  width,
+  height,
+  ink,
+  intro = ONE,
+  press = ONE,
+  shake = ZERO,
+  pulse = ZERO,
+  idleTurn,
+  scanTurn,
+  scanning,
+}: {
+  open?: Animated.Value | undefined;
+  width: number;
+  height: number;
+  ink: string;
+  /** 0 to 1 as the locked door arrives. */
+  intro?: Animated.Value;
+  /** The wheel's size under a finger. */
+  press?: Animated.Value;
+  /** 0 to 1 once on a fingerprint that did not match. */
+  shake?: Animated.Value;
+  /** 0 to 1 over and over while locked: rings off the wheel and the red lamp. */
+  pulse?: Animated.Value;
+  /** The dial idling, as a rotation. */
+  idleTurn?: Animated.AnimatedInterpolation<string> | undefined;
+  /** The dial hunting while the phone checks the finger, as a rotation. */
+  scanTurn?: Animated.AnimatedInterpolation<string> | undefined;
+  scanning?: boolean | undefined;
+}) {
   const { design } = useTheme();
   const { cx, dial, dialY, wheel, wheelY } = doorLayout(width, height);
-  const show = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0, 1, 1] });
-  const grow = open.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [0.4, 1, 1], easing: Easing.out(Easing.back(1.4)) });
-  const turn = open.interpolate({ inputRange: [0, OPEN.zoom, OPEN.turnA, OPEN.turnB, OPEN.turnC, 1], outputRange: ['0deg', '0deg', '215deg', '70deg', '128deg', '128deg'], easing: Easing.inOut(Easing.quad) });
+  const o = open ?? ZERO;
+  const back = Easing.out(Easing.back(1.5));
+  // the whole door gives a little under the accepted finger
+  const give = o.interpolate({ inputRange: [0, OPEN.zoom * 0.45, OPEN.zoom, 1], outputRange: [1, 0.982, 1, 1] });
+  const turn = o.interpolate({ inputRange: [0, OPEN.zoom, OPEN.turnA, OPEN.turnB, OPEN.turnC, 1], outputRange: ['0deg', '0deg', '215deg', '70deg', '128deg', '128deg'], easing: Easing.inOut(Easing.quad) });
   // the rods that hold the door shut slide back towards the wheel as it spins
-  const draw = open.interpolate({ inputRange: [0, OPEN.turnB + 0.02, OPEN.lever, 1], outputRange: [0, 0, 1, 1], easing: Easing.inOut(Easing.cubic) });
-  const rod = 16;
+  const draw = o.interpolate({ inputRange: [0, OPEN.turnB + 0.02, OPEN.lever, 1], outputRange: [0, 0, 1, 1], easing: Easing.inOut(Easing.cubic) });
+  // ...and shoot out to the frame when the door locks, a hair too far, then sit
+  const shoot = intro.interpolate({ inputRange: [0, 0.5, 0.74, 0.84, 1], outputRange: [1, 1, -0.12, 0, 0] });
+  const rodAt = Animated.add(draw, shoot);
+  const rod = Math.max(12, Math.round(wheel * 0.07));
   const reach = { left: cx - wheel / 2 + 14 - 34, right: width - 58 - (cx + wheel / 2 - 14), down: height - 46 - (wheelY + wheel / 2 - 14) };
   const stops = [OPEN.turnA, OPEN.turnB, OPEN.turnC];
-  const spin = open.interpolate({ inputRange: [0, OPEN.turnB, OPEN.lever, 1], outputRange: ['0deg', '0deg', '-432deg', '-432deg'], easing: Easing.inOut(Easing.cubic) });
+  const spin = o.interpolate({ inputRange: [0, OPEN.turnB, OPEN.lever, 1], outputRange: ['0deg', '0deg', '-432deg', '-432deg'], easing: Easing.inOut(Easing.cubic) });
+  // locking: the wheel turns the rods home
+  const lockSpin = intro.interpolate({ inputRange: [0, 0.42, 0.8, 1], outputRange: ['150deg', '150deg', '0deg', '0deg'], easing: Easing.out(Easing.cubic) });
+  // a wrong finger: the wheel is tried and held by the bolts
+  const tried = shake.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 0.9, 1], outputRange: ['0deg', '-11deg', '8deg', '-5deg', '3deg', '-1deg', '0deg'] });
+  const dialIn = intro.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.6, 1, 1], easing: back });
+  const dialFade = intro.interpolate({ inputRange: [0, 0.28, 1], outputRange: [0, 1, 1] });
+  const wheelIn = intro.interpolate({ inputRange: [0, 0.14, 0.62, 1], outputRange: [0.6, 0.6, 1, 1], easing: back });
+  const wheelFade = intro.interpolate({ inputRange: [0, 0.14, 0.42, 1], outputRange: [0, 0, 1, 1] });
+  const rodFade = intro.interpolate({ inputRange: [0, 0.48, 0.6, 1], outputRange: [0, 0, 1, 1] });
+  const redGlow = shake.interpolate({ inputRange: [0, 0.08, 0.6, 1], outputRange: [0, 1, 1, 0] });
+  const armed = Animated.multiply(pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.25, 1, 0.25] }), o.interpolate({ inputRange: [0, 0.02, 1], outputRange: [1, 0, 0] }));
+  const ring = (from: number) => ({
+    scale: pulse.interpolate({ inputRange: [0, from, 1], outputRange: [1, 1, 1.42] }),
+    opacity: pulse.interpolate({ inputRange: [0, from, from + 0.05, 1], outputRange: [0, 0, 0.42, 0] }),
+  });
+  const hub = wheel * 0.34;
+  const printFade = o.interpolate({ inputRange: [0, OPEN.zoom * 0.35, 1], outputRange: [1, 0, 0] });
+  const tickFade = o.interpolate({ inputRange: [0, OPEN.zoom * 0.3, OPEN.zoom * 0.6, OPEN.lever, OPEN.swing + 0.1, 1], outputRange: [0, 0, 1, 1, 1, 1] });
+  const tickPop = o.interpolate({ inputRange: [0, OPEN.zoom * 0.3, OPEN.zoom, 1], outputRange: [0.3, 0.3, 1, 1], easing: Easing.out(Easing.back(2.4)) });
   const at = (x: number, y: number, size: number) => ({ position: 'absolute', left: x - size / 2, top: y - size / 2, width: size, height: size }) as const;
+  const lampW = Math.round(dial * 0.4);
   return (
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height, opacity: show, transformOrigin: `${cx}px ${dialY}px`, transform: [{ scale: grow }] }}>
-      <View style={at(cx + 5, dialY + 9, dial * 1.22)}>
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height, transform: [{ scale: give }] }}>
+      <Animated.View style={{ ...at(cx + 5, dialY + 9, dial * 1.22), opacity: dialFade }}>
         <Shadow size={dial * 1.22} />
-      </View>
-      <View style={at(cx + 5, wheelY + 10, wheel * 1.12)}>
+      </Animated.View>
+      <Animated.View style={{ ...at(cx + 5, wheelY + 10, wheel * 1.12), opacity: wheelFade }}>
         <Shadow size={wheel * 1.12} />
-      </View>
-      {/* the mark above the dial that the numbers turn past */}
-      <View
-        style={{
-          position: 'absolute',
-          left: cx - 7,
-          top: dialY - dial / 2 - 18,
-          width: 0,
-          height: 0,
-          borderLeftWidth: 7,
-          borderRightWidth: 7,
-          borderTopWidth: 12,
-          borderLeftColor: 'transparent',
-          borderRightColor: 'transparent',
-          borderTopColor: ink,
-        }}
-      />
-      {/* three lamps: one lights as each number of the combination lands, then all go green */}
-      <View
-        style={{
-          position: 'absolute',
-          left: cx - 36,
-          top: dialY - dial / 2 - 44,
-          width: 72,
-          height: 18,
-          borderRadius: 9,
-          backgroundColor: '#0B120E',
-          borderWidth: 1,
-          borderColor: '#6B4A0C',
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-evenly',
-        }}
-      >
-        {stops.map((t, i) => (
-          <View key={i} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3A2C10' }}>
-            <Animated.View
-              style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#F2B63A', opacity: open.interpolate({ inputRange: [0, t - 0.015, t, OPEN.turnC + 0.02, OPEN.turnC + 0.04, 1], outputRange: [0, 0, 1, 1, 0, 0] }) }}
-            />
-            <Animated.View
-              style={{
-                position: 'absolute',
-                left: -3,
-                top: -3,
-                width: 16,
-                height: 16,
-                borderRadius: 8,
-                backgroundColor: '#5BE38A',
-                opacity: open.interpolate({ inputRange: [0, OPEN.turnC + 0.02, OPEN.turnC + 0.04, 1], outputRange: [0, 0, 0.35, 0.35] }),
-              }}
-            />
-            <Animated.View
-              style={{ position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#5BE38A', opacity: open.interpolate({ inputRange: [0, OPEN.turnC + 0.02, OPEN.turnC + 0.04, 1], outputRange: [0, 0, 1, 1] }) }}
-            />
-          </View>
-        ))}
-      </View>
+      </Animated.View>
+      {/* rings of light off the wheel while it waits for a finger */}
+      {!open
+        ? [ring(0), ring(0.38)].map((r, k) => (
+            <Animated.View key={k} style={{ ...at(cx, wheelY, wheel), borderRadius: wheel / 2, borderWidth: 1.5, borderColor: ink, opacity: Animated.multiply(r.opacity, wheelFade), transform: [{ scale: r.scale }] }} />
+          ))
+        : null}
+      {/* the phone is checking the finger: an arc runs round the wheel */}
+      {scanning && !open && scanTurn ? (
+        <Animated.View style={{ ...at(cx, wheelY, wheel + 26), transform: [{ rotate: scanTurn }] }}>
+          <Svg width={wheel + 26} height={wheel + 26}>
+            <Circle cx={(wheel + 26) / 2} cy={(wheel + 26) / 2} r={wheel / 2 + 10} fill="none" stroke={ink} strokeOpacity={0.16} strokeWidth={2} />
+            <Circle cx={(wheel + 26) / 2} cy={(wheel + 26) / 2} r={wheel / 2 + 10} fill="none" stroke={lockLook(design).seam} strokeWidth={3.5} strokeLinecap="round" strokeDasharray={`${wheel * 0.7} ${wheel * 4}`} />
+          </Svg>
+        </Animated.View>
+      ) : null}
+      <Animated.View style={{ position: 'absolute', left: 0, top: 0, width, height, opacity: dialFade }}>
+        {/* the mark above the dial that the numbers turn past */}
+        <View
+          style={{
+            position: 'absolute',
+            left: cx - 6,
+            top: dialY - dial / 2 - 15,
+            width: 0,
+            height: 0,
+            borderLeftWidth: 6,
+            borderRightWidth: 6,
+            borderTopWidth: 10,
+            borderLeftColor: 'transparent',
+            borderRightColor: 'transparent',
+            borderTopColor: ink,
+          }}
+        />
+        {/* three lamps. Locked: the first glows red. Opening: one lights as each number lands, then all go green. Wrong finger: all red. */}
+        <View
+          style={{
+            position: 'absolute',
+            left: cx - lampW / 2,
+            top: dialY - dial / 2 - 38,
+            width: lampW,
+            height: 18,
+            borderRadius: 9,
+            backgroundColor: '#0B120E',
+            borderWidth: 1,
+            borderColor: '#6B4A0C',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-evenly',
+          }}
+        >
+          {stops.map((t, i) => (
+            <View key={i} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3A2C10' }}>
+              {i === 0 ? <Animated.View style={{ position: 'absolute', left: -3, top: -3, width: 16, height: 16, borderRadius: 8, backgroundColor: '#FF5A4A', opacity: Animated.multiply(armed, 0.3) }} /> : null}
+              {i === 0 ? <Animated.View style={{ position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5A4A', opacity: armed }} /> : null}
+              <Animated.View style={{ position: 'absolute', left: -3, top: -3, width: 16, height: 16, borderRadius: 8, backgroundColor: '#FF5A4A', opacity: Animated.multiply(redGlow, 0.4) }} />
+              <Animated.View style={{ position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5A4A', opacity: redGlow }} />
+              <Animated.View
+                style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#F2B63A', opacity: o.interpolate({ inputRange: [0, t - 0.015, t, OPEN.turnC + 0.02, OPEN.turnC + 0.04, 1], outputRange: [0, 0, 1, 1, 0, 0] }) }}
+              />
+              <Animated.View
+                style={{
+                  position: 'absolute',
+                  left: -3,
+                  top: -3,
+                  width: 16,
+                  height: 16,
+                  borderRadius: 8,
+                  backgroundColor: '#5BE38A',
+                  opacity: o.interpolate({ inputRange: [0, OPEN.turnC + 0.02, OPEN.turnC + 0.04, 1], outputRange: [0, 0, 0.35, 0.35] }),
+                }}
+              />
+              <Animated.View
+                style={{ position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#5BE38A', opacity: o.interpolate({ inputRange: [0, OPEN.turnC + 0.02, OPEN.turnC + 0.04, 1], outputRange: [0, 0, 1, 1] }) }}
+              />
+            </View>
+          ))}
+        </View>
+      </Animated.View>
       {/* locking rods: left to the hinge side, right to the bolts, down to the sill */}
       {reach.left > 20 ? (
-        <Animated.View style={{ position: 'absolute', left: 34, top: wheelY - rod / 2, width: reach.left, height: rod, transform: [{ translateX: draw.interpolate({ inputRange: [0, 1], outputRange: [0, 30] }) }] }}>
+        <Animated.View
+          style={{ position: 'absolute', left: 34, top: wheelY - rod / 2, width: reach.left, height: rod, opacity: rodFade, transform: [{ translateX: rodAt.interpolate({ inputRange: [-1, 0, 1], outputRange: [-30, 0, 30] }) }] }}
+        >
           <Rod length={reach.left} thick={rod} />
         </Animated.View>
       ) : null}
       {reach.right > 20 ? (
-        <Animated.View style={{ position: 'absolute', left: cx + wheel / 2 - 14, top: wheelY - rod / 2, width: reach.right, height: rod, transform: [{ translateX: draw.interpolate({ inputRange: [0, 1], outputRange: [0, -30] }) }] }}>
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: cx + wheel / 2 - 14,
+            top: wheelY - rod / 2,
+            width: reach.right,
+            height: rod,
+            opacity: rodFade,
+            transform: [{ translateX: rodAt.interpolate({ inputRange: [-1, 0, 1], outputRange: [30, 0, -30] }) }],
+          }}
+        >
           <Rod length={reach.right} thick={rod} flip />
         </Animated.View>
       ) : null}
       {reach.down > 20 ? (
-        <Animated.View style={{ position: 'absolute', left: cx - rod / 2, top: wheelY + wheel / 2 - 14, width: rod, height: reach.down, transform: [{ translateY: draw.interpolate({ inputRange: [0, 1], outputRange: [0, -30] }) }] }}>
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: cx - rod / 2,
+            top: wheelY + wheel / 2 - 14,
+            width: rod,
+            height: reach.down,
+            opacity: rodFade,
+            transform: [{ translateY: rodAt.interpolate({ inputRange: [-1, 0, 1], outputRange: [30, 0, -30] }) }],
+          }}
+        >
           <Rod length={reach.down} thick={rod} upright />
         </Animated.View>
       ) : null}
-      <Animated.View style={{ ...at(cx, dialY, dial), transform: [{ rotate: turn }] }}>
-        <Dial size={dial} />
+      <Animated.View style={{ ...at(cx, dialY, dial), opacity: dialFade, transform: [{ scale: dialIn }, { rotate: turn }] }}>
+        <Animated.View style={idleTurn ? { transform: [{ rotate: idleTurn }] } : undefined}>
+          <Animated.View style={scanTurn ? { transform: [{ rotate: scanTurn }] } : undefined}>
+            <Dial size={dial} />
+          </Animated.View>
+        </Animated.View>
       </Animated.View>
-      <Animated.View style={{ ...at(cx, wheelY, wheel), transform: [{ rotate: spin }] }}>
-        <Wheel size={wheel} />
+      <Animated.View style={{ ...at(cx, wheelY, wheel), opacity: wheelFade, transform: [{ scale: Animated.multiply(wheelIn, press) }, { rotate: spin }] }}>
+        <Animated.View style={{ transform: [{ rotate: lockSpin }] }}>
+          <Animated.View style={{ transform: [{ rotate: tried }] }}>
+            <Wheel size={wheel} />
+          </Animated.View>
+        </Animated.View>
       </Animated.View>
-      {HAS_LOCK_FX ? <LeverImpact width={width} height={height} cx={cx} cy={wheelY} r={wheel / 2} ms={520} delay={OPEN_MS * OPEN.lever} color={lockLook(design).seam} /> : null}
+      {/* the hub does not turn with the wheel: the fingerprint sits in it, then a green tick when the finger is accepted */}
+      <Animated.View style={{ ...at(cx, wheelY, hub), alignItems: 'center', justifyContent: 'center', opacity: wheelFade, transform: [{ scale: Animated.multiply(wheelIn, press) }] }}>
+        <Animated.View style={{ position: 'absolute', width: hub, height: hub, borderRadius: hub / 2, backgroundColor: '#FF5A4A', opacity: Animated.multiply(redGlow, 0.55) }} />
+        <Animated.View style={{ position: 'absolute', opacity: printFade }}>
+          <Svg width={hub * 0.66} height={hub * 0.66} viewBox="0 0 24 24" fill="none" stroke={GLYPH_INK} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+            <Path d={ICONS.fingerprint} />
+          </Svg>
+        </Animated.View>
+        <Animated.View
+          style={{
+            position: 'absolute',
+            width: hub,
+            height: hub,
+            borderRadius: hub / 2,
+            backgroundColor: '#1F9D57',
+            borderWidth: 2,
+            borderColor: '#E9FFF1',
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: tickFade,
+            transform: [{ scale: tickPop }],
+          }}
+        >
+          <Svg width={hub * 0.6} height={hub * 0.6} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+            <Path d={ICONS.check} />
+          </Svg>
+        </Animated.View>
+      </Animated.View>
+      {HAS_LOCK_FX && open ? <LeverImpact width={width} height={height} cx={cx} cy={wheelY} r={wheel / 2} ms={520} delay={OPEN_MS * OPEN.lever} color={lockLook(design).seam} /> : null}
     </Animated.View>
   );
 }
@@ -314,35 +458,12 @@ export function DoorFittings({ open, width, height }: { /** Left out while the d
       {/* the raised panel of the door: lit along the top and left, dark along the bottom and right */}
       <View style={{ position: 'absolute', top: 27, left: 27, right: 25, bottom: 25, borderRadius: 26, borderWidth: 2, borderColor: '#000000', opacity: 0.3 }} />
       <View style={{ position: 'absolute', top: 25, left: 25, right: 27, bottom: 27, borderRadius: 26, borderWidth: 1.5, borderColor: '#FFFFFF', opacity: 0.16 }} />
-      {/* the maker's plate */}
-      <View
-        style={{
-          position: 'absolute',
-          top: Math.max(54, height * 0.085),
-          left: width / 2 - 66,
-          width: 132,
-          height: 30,
-          borderRadius: 5,
-          backgroundColor: '#D9A93A',
-          borderWidth: 1,
-          borderColor: '#6B4A0C',
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 7,
-        }}
-      >
-        <View style={{ position: 'absolute', top: 1, left: 1, right: 1, height: 11, borderRadius: 4, backgroundColor: '#FFF3C4', opacity: 0.55 }} />
-        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#6B4A0C' }} />
-        <Text style={{ fontSize: 13, fontWeight: '800', letterSpacing: 4, color: '#4A3206', marginLeft: 4 }}>TIJORI</Text>
-        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#6B4A0C' }} />
-      </View>
       {[0.2, 0.8].map((f) => (
         <View key={f} style={{ position: 'absolute', left: 0, top: height * f - hingeH / 2 }}>
           <Hinge h={hingeH} />
         </View>
       ))}
-      {[0.16, 0.62, 0.84].map((f) => (
+      {[0.16, 0.68, 0.88].map((f) => (
         <View key={f} style={{ position: 'absolute', right: 0, top: height * f - 15, width: 58, height: 30, borderTopLeftRadius: 8, borderBottomLeftRadius: 8, backgroundColor: '#0B120E', overflow: 'hidden', justifyContent: 'center' }}>
           <Animated.View style={{ marginLeft: 26, width: 36, height: 18, borderRadius: 4, backgroundColor: '#D9A93A', borderWidth: 1, borderColor: '#6B4A0C', ...(pull ? { transform: [{ translateX: pull }] } : {}) }}>
             <View style={{ height: 5, marginTop: 2, marginHorizontal: 3, borderRadius: 3, backgroundColor: '#FFF0B8', opacity: 0.7 }} />

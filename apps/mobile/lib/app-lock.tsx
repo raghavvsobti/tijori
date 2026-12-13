@@ -4,8 +4,7 @@ import { Text } from '../components/text';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { LockBackdrop } from '../components/lock-backdrop';
 import { AcceptWave, DoorAura, DoorRipples, DoorSteel, HAS_LOCK_FX, SeamLight } from '../components/lock-fx';
-import { DoorEdge, DoorFittings, DoorHardware, DoorShine, OPEN, OPEN_MS, SafeInside } from '../components/lock-door';
-import { BrandMark, Icon } from '../components/ui';
+import { DoorEdge, DoorFittings, DoorHardware, DoorShine, OPEN, OPEN_MS, SafeInside, doorLayout } from '../components/lock-door';
 import { useAppState } from './app-state';
 import { usePersisted } from './persisted';
 import { isTestMode } from './test-mode';
@@ -15,7 +14,6 @@ import { deniedHaptic, tapHaptic } from './haptic';
 import { BLOCK_SHOTS_KEY, LOCK_AFTER_KEY, lockClock, lockLook, shouldLock } from './lock-look';
 import { setSecure } from '../modules/sms-reader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { playUnlockHaptics, playUnlockSound, prepareUnlockSound } from './unlock-sound';
 
 export { withoutLock } from './lock-hold';
@@ -189,10 +187,6 @@ export function LockView({
   const insets = useSafeAreaInsets();
   const wall = p.modern ? p.hero[0] : p.bg;
   const ink = p.modern ? p.onHero : p.text;
-  // Graphite and New Year have the accent as their wall, so the button turns to ink there.
-  const same = p.modern && p.accent.toLowerCase() === wall.toLowerCase();
-  const btn = same ? ink : p.accent;
-  const onBtn = same ? wall : p.onAccent;
   const sub = p.modern ? mix(p.onHero, p.hero[0], 0.25) : p.sub;
   const { width } = useWindowDimensions();
   // The rings behind turn with the dial. Then a small jolt as the lever drops, and the door swings away on its left hinges.
@@ -206,8 +200,6 @@ export function LockView({
   const drop = open?.interpolate({ inputRange: [0, OPEN.lever - 0.02, OPEN.lever, OPEN.lever + 0.03, OPEN.lever + 0.06, 1], outputRange: [0, 0, 5, -2, 0, 0] });
   const doorOpacity = open?.interpolate({ inputRange: [0, 0.92, 1], outputRange: [1, 1, 0] });
   const wordsOpacity = open?.interpolate({ inputRange: [0, OPEN.zoom * 0.7, 1], outputRange: [1, 0, 0] });
-  const markOpacity = open?.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [1, 0, 0] });
-  const markGrow = open?.interpolate({ inputRange: [0, OPEN.zoom, 1], outputRange: [1, 2.4, 2.4], easing: Easing.out(Easing.cubic) });
   const shade = open?.interpolate({ inputRange: [0, OPEN.swing, 1], outputRange: [0, 0, 0.38] });
   // light leaks round the door as the bolts pull back, and is gone once the door has turned away
   const seam = open?.interpolate({ inputRange: [0, OPEN.turnC, OPEN.swing, OPEN.swing + 0.1, OPEN.swing + 0.24, 1], outputRange: [0, 0, 0.7, 1, 0, 0] });
@@ -221,7 +213,6 @@ export function LockView({
   const orbit = useRef(new Animated.Value(0)).current;
   const shake = useRef(new Animated.Value(0)).current;
   const press = useRef(new Animated.Value(1)).current;
-  const glint = useRef(new Animated.Value(0)).current;
   const scan = useRef(new Animated.Value(0)).current;
   const [tap, setTap] = useState<{ x: number; y: number; n: number } | null>(null);
   const idle = !open;
@@ -233,19 +224,11 @@ export function LockView({
       if (!alive) return;
       if (reduce) return intro.setValue(1);
       intro.setValue(0);
-      Animated.timing(intro, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: native }).start();
+      Animated.timing(intro, { toValue: 1, duration: 1100, easing: Easing.linear, useNativeDriver: native }).start();
       loops = [
         Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 2800, easing: Easing.out(Easing.quad), useNativeDriver: native })),
-        Animated.loop(Animated.timing(orbit, { toValue: 1, duration: 18000, easing: Easing.linear, useNativeDriver: native })),
-        // a line of light crosses the mark, then rests
-        Animated.loop(
-          Animated.sequence([
-            Animated.delay(2600),
-            Animated.timing(glint, { toValue: 1, duration: 850, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
-            Animated.timing(glint, { toValue: 0, duration: 0, useNativeDriver: native }),
-            Animated.delay(1800),
-          ]),
-        ),
+        // the dial idles: a number forward, a rest, two back, a rest, home
+        Animated.loop(Animated.timing(orbit, { toValue: 1, duration: 14000, easing: Easing.linear, useNativeDriver: native })),
       ];
       loops.forEach((l) => l.start());
     };
@@ -254,8 +237,8 @@ export function LockView({
       alive = false;
       loops.forEach((l) => l.stop());
     };
-  }, [idle, intro, pulse, orbit, glint, native]);
-  // while the phone checks the finger, an arc runs round the mark
+  }, [idle, intro, pulse, orbit, native]);
+  // while the phone checks the finger, an arc runs round the wheel and the dial hunts
   useEffect(() => {
     if (!scanning || !idle) return;
     scan.setValue(0);
@@ -277,25 +260,17 @@ export function LockView({
     shake.setValue(0);
     Animated.timing(shake, { toValue: 1, duration: 420, easing: Easing.linear, useNativeDriver: native }).start();
   }, [failed, shake, native]);
-  const back = Easing.out(Easing.back(1.6));
-  const markIn = intro.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0.55, 1, 1], easing: back });
-  const markFade = intro.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] });
-  const wordsIn = intro.interpolate({ inputRange: [0, 0.25, 0.7, 1], outputRange: [18, 18, 0, 0], easing: Easing.out(Easing.cubic) });
-  const wordsFade = intro.interpolate({ inputRange: [0, 0.25, 0.7, 1], outputRange: [0, 0, 1, 1] });
-  const btnIn = intro.interpolate({ inputRange: [0, 0.45, 1], outputRange: [44, 44, 0], easing: back });
-  const btnFade = intro.interpolate({ inputRange: [0, 0.45, 0.85, 1], outputRange: [0, 0, 1, 1] });
+  const wordsIn = intro.interpolate({ inputRange: [0, 0.3, 0.7, 1], outputRange: [14, 14, 0, 0], easing: Easing.out(Easing.cubic) });
+  const wordsFade = intro.interpolate({ inputRange: [0, 0.3, 0.7, 1], outputRange: [0, 0, 1, 1] });
   const shakeX = shake.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 0.9, 1], outputRange: [0, -12, 10, -7, 5, -2, 0] });
-  const ring = (from: number) => ({
-    scale: pulse.interpolate({ inputRange: [0, from, 1], outputRange: [1, 1, 1.85] }),
-    opacity: pulse.interpolate({ inputRange: [0, from, from + 0.05, 1], outputRange: [0, 0, 0.5, 0] }),
-  });
-  const rings = [ring(0), ring(0.35)];
-  const orbitTurn = orbit.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const ease = Easing.inOut(Easing.cubic);
+  const idleTurn = orbit.interpolate({ inputRange: [0, 0.14, 0.24, 0.42, 0.56, 0.74, 0.84, 1], outputRange: ['0deg', '0deg', '36deg', '36deg', '-36deg', '-36deg', '0deg', '0deg'], easing: ease });
   const scanTurn = scan.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const glintX = glint.interpolate({ inputRange: [0, 1], outputRange: [-70, 130] });
+  const clockFade = intro.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] });
   const clockIn = intro.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-16, 0, 0], easing: Easing.out(Easing.cubic) });
   const redFlash = shake.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 0.2, 0] });
-  const markCy = height * 0.45 - 63;
+  const door = doorLayout(width, height);
+  const small = height < 700;
   // the web build draws this page ahead of time, at some other hour: it fills the line in once it runs
   const [greeting, setGreeting] = useState(() => (native ? greet(new Date().getHours()) : ' '));
   useEffect(() => setGreeting(greet(new Date().getHours())), []);
@@ -321,85 +296,59 @@ export function LockView({
     >
       <LockBackdrop ink={ink} fill={wall} spin={spin} idle={idle} />
       {p.modern && HAS_LOCK_FX ? <DoorSteel width={width} height={height} ink={ink} idle={idle} /> : null}
-      {p.modern && HAS_LOCK_FX && idle ? <DoorAura width={width} height={height} cx={width / 2} cy={markCy} r={92} ink={ink} idle={idle} look={look} /> : null}
+      {p.modern && HAS_LOCK_FX && idle ? <DoorAura width={width} height={height} cx={door.cx} cy={door.dialY} r={door.dial / 2} ink={ink} idle={idle} look={look} /> : null}
+      {p.modern ? <DoorFittings open={open} width={width} height={height} /> : null}
+      <DoorHardware open={open} width={width} height={height} ink={ink} intro={intro} press={press} shake={shake} pulse={pulse} idleTurn={idleTurn} scanTurn={scanTurn} scanning={scanning} />
       {p.modern && HAS_LOCK_FX && idle ? <DoorRipples width={width} height={height} tap={tap} color={look.seam} /> : null}
-      {p.modern && HAS_LOCK_FX && open ? <AcceptWave width={width} height={height} cx={width / 2} cy={markCy} ms={OPEN_MS * OPEN.turnA} look={look} /> : null}
+      {p.modern && HAS_LOCK_FX && open ? <AcceptWave width={width} height={height} cx={door.cx} cy={door.wheelY} ms={OPEN_MS * OPEN.turnA} look={look} /> : null}
       {clock ? (
         <Animated.View
           pointerEvents="none"
-          style={{ position: 'absolute', top: insets.top + 54, left: 0, right: 0, alignItems: 'center', ...(wordsOpacity ? { opacity: wordsOpacity } : { opacity: markFade, transform: [{ translateY: clockIn }] }) }}
+          style={{ position: 'absolute', top: insets.top + (small ? 18 : 30), left: 0, right: 0, alignItems: 'center', ...(wordsOpacity ? { opacity: wordsOpacity } : { opacity: clockFade, transform: [{ translateY: clockIn }] }) }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-            <Text testID="lock.clock" style={{ fontSize: 58, lineHeight: 62, fontWeight: '200', letterSpacing: -1.5, color: ink, fontVariant: ['tabular-nums'] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 5 }}>
+            <Text testID="lock.clock" style={{ fontSize: small ? 38 : 46, lineHeight: small ? 42 : 50, fontWeight: '200', letterSpacing: -1.2, color: ink, fontVariant: ['tabular-nums'] }}>
               {clock.time}
             </Text>
-            <Text style={{ fontSize: 15, fontWeight: '700', color: sub, marginBottom: 11 }}>{clock.half}</Text>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: sub, marginBottom: small ? 7 : 9 }}>{clock.half}</Text>
           </View>
-          <Text style={{ fontSize: 14, fontWeight: '600', letterSpacing: 0.3, color: sub }}>{clock.date}</Text>
+          <Text style={{ fontSize: 13, fontWeight: '600', letterSpacing: 0.3, color: sub }}>{clock.date}</Text>
         </Animated.View>
       ) : null}
-      <Animated.View style={{ alignItems: 'center', gap: 14, marginTop: -height * 0.1, transform: [{ translateX: shakeX }] }}>
-        <Animated.View style={markGrow ? { opacity: markOpacity, transform: [{ scale: markGrow }] } : { opacity: markFade, transform: [{ scale: markIn }] }}>
-          <View style={{ width: 92, height: 92, borderRadius: 22, overflow: 'hidden' }}>
-            <BrandMark size={92} />
-            {idle ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -20, width: 26, height: 132, backgroundColor: '#FFFFFF', opacity: 0.22, transform: [{ translateX: glintX }, { rotate: '20deg' }] }} /> : null}
-          </View>
-          {scanning && idle ? (
-            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -19, top: -19, width: 130, height: 130, transform: [{ rotate: scanTurn }] }}>
-              <Svg width={130} height={130}>
-                <SvgCircle cx={65} cy={65} r={62} fill="none" stroke={ink} strokeOpacity={0.18} strokeWidth={2} />
-                <SvgCircle cx={65} cy={65} r={62} fill="none" stroke={look.seam} strokeWidth={3} strokeLinecap="round" strokeDasharray="96 294" />
-              </Svg>
-            </Animated.View>
-          ) : null}
-        </Animated.View>
-        <Animated.View style={{ alignItems: 'center', gap: 10, ...(wordsOpacity ? { opacity: wordsOpacity } : { opacity: wordsFade, transform: [{ translateY: wordsIn }] }) }}>
-          <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase', color: sub }}>{greeting}</Text>
-          <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: ink }}>Tijori is locked</Text>
-          <Text style={{ fontSize: 15, lineHeight: 21, color: failed ? (p.modern ? p.heroBar : p.neg) : sub, textAlign: 'center', maxWidth: 260 }}>
-            {failed ? 'That did not match. Try again.' : scanning ? 'Waiting for your fingerprint' : look.line}
-          </Text>
-        </Animated.View>
+      {/* the words stand between the dial and the wheel */}
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: door.wordsY - 44,
+          height: 88,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: small ? 3 : 6,
+          ...(wordsOpacity ? { opacity: wordsOpacity } : { opacity: wordsFade, transform: [{ translateY: wordsIn }, { translateX: shakeX }] }),
+        }}
+      >
+        <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase', color: sub }}>{greeting}</Text>
+        <Text style={{ fontSize: small ? 22 : 25, fontWeight: '800', letterSpacing: -0.5, color: ink }}>Tijori is locked</Text>
+        <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, color: failed ? (p.modern ? p.heroBar : p.neg) : sub, textAlign: 'center', paddingHorizontal: 28 }}>
+          {failed ? 'That did not match. Try the wheel again.' : scanning ? 'Waiting for your fingerprint' : canUnlock ? look.line : 'Checking this phone’s lock'}
+        </Text>
       </Animated.View>
-      {canUnlock ? (
-        <Animated.View style={{ position: 'absolute', bottom: 72, ...(wordsOpacity ? { opacity: wordsOpacity } : { opacity: btnFade, transform: [{ translateY: btnIn }] }) }}>
-          <Pressable
-            testID="lock.unlock"
-            onPress={onUnlock}
-            onPressIn={() => Animated.spring(press, { toValue: 0.92, useNativeDriver: native, speed: 40, bounciness: 0 }).start()}
-            onPressOut={() => Animated.spring(press, { toValue: 1, useNativeDriver: native, speed: 16, bounciness: 12 }).start()}
-            accessibilityLabel="Unlock with fingerprint"
-            style={{ alignItems: 'center', gap: 14 }}
-          >
-            <Animated.View style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center', transform: [{ scale: press }] }}>
-              {idle
-                ? rings.map((r, k) => (
-                    <Animated.View
-                      key={k}
-                      pointerEvents="none"
-                      style={{ position: 'absolute', width: 92, height: 92, borderRadius: 46, borderWidth: 1.5, borderColor: failed ? (p.modern ? p.heroBar : p.neg) : ink, opacity: r.opacity, transform: [{ scale: r.scale }] }}
-                    />
-                  ))
-                : null}
-              <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 112, height: 112, transform: [{ rotate: orbitTurn }] }}>
-                <Svg width={112} height={112}>
-                  <SvgCircle cx={56} cy={56} r={54} fill="none" stroke={ink} strokeOpacity={0.45} strokeWidth={1.5} strokeDasharray="2 7" strokeLinecap="round" />
-                  <SvgCircle cx={56} cy={2} r={2.5} fill={btn} />
-                </Svg>
-              </Animated.View>
-              <View style={{ width: 92, height: 92, borderRadius: 46, borderWidth: 1.5, borderColor: ink, opacity: 0.9, alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: btn, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name="fingerprint" size={38} color={onBtn} width={1.8} />
-                </View>
-              </View>
-            </Animated.View>
-            <Text style={{ fontSize: 15, fontWeight: '700', color: ink }}>Touch to unlock</Text>
-          </Pressable>
-        </Animated.View>
+      {/* the wheel is the button: its hub carries the fingerprint */}
+      {canUnlock && idle ? (
+        <Pressable
+          testID="lock.unlock"
+          onPress={onUnlock}
+          onPressIn={() => Animated.spring(press, { toValue: 0.94, useNativeDriver: native, speed: 40, bounciness: 0 }).start()}
+          onPressOut={() => Animated.spring(press, { toValue: 1, useNativeDriver: native, speed: 16, bounciness: 12 }).start()}
+          accessibilityRole="button"
+          accessibilityLabel="Unlock with fingerprint"
+          style={{ position: 'absolute', left: door.cx - door.wheel / 2, top: door.wheelY - door.wheel / 2, width: door.wheel, height: door.wheel, borderRadius: door.wheel / 2 }}
+        />
       ) : null}
       <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: p.neg, opacity: redFlash }} />
-      {p.modern ? <DoorFittings open={open} width={width} height={height} /> : null}
-      {open ? <DoorHardware open={open} width={width} height={height} ink={ink} /> : null}
       {open ? <DoorShine open={open} width={width} height={height} /> : null}
       {shade ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#000000', opacity: shade }} /> : null}
       {open && seam && HAS_LOCK_FX ? (
