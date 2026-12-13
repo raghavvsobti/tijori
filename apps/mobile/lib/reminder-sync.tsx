@@ -33,7 +33,7 @@ export function ReminderSync() {
   const [brokerKeys] = usePersisted<BrokerKeys>(settings, BROKER_KEYS_KEY, {});
 
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS === 'web') return;
     readJson<string[]>(settings, SCHEDULED_KEY, []).forEach(cancelReminder);
     const now = nowLocal();
     // Each kind follows its switch in Notifications, and nothing rings in quiet hours.

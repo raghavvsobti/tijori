@@ -41,20 +41,22 @@ interface SmsReaderNativeModule {
 // runs an Android dev client build that actually links this module — see README.md: this repo has
 // no Android SDK, emulator or device, so that build and everything below it (permission prompt,
 // backlog scan, BroadcastReceiver) is written but UNVERIFIED here.
-const native = Platform.OS === 'android' ? requireOptionalNativeModule<SmsReaderNativeModule>('SmsReader') : null;
+const native = Platform.OS === 'android' || Platform.OS === 'ios' ? requireOptionalNativeModule<SmsReaderNativeModule>('SmsReader') : null;
+/** SMS, UPI notifications, sounds per kind, widgets and the screenshot block exist only on Android. */
+const droid = Platform.OS === 'android' ? native : null;
 
 /** 'unsupported' on iOS (Apple does not allow third-party SMS reading) and on Android whenever the
  *  native module isn't linked into this build yet. */
 export async function getPermissionStatus(): Promise<SmsPermissionStatus> {
-  if (!native) return 'unsupported';
-  return native.getPermissionStatus();
+  if (!droid) return 'unsupported';
+  return droid.getPermissionStatus();
 }
 
 /** Shows the Android runtime permission dialog for READ_SMS/RECEIVE_SMS. No-op, resolving
  *  'unsupported', anywhere else. */
 export async function requestPermission(): Promise<SmsPermissionStatus> {
-  if (!native) return 'unsupported';
-  return native.requestPermission();
+  if (!droid) return 'unsupported';
+  return droid.requestPermission();
 }
 
 const toSmsMessage = (m: NativeSmsMessage): SmsMessage => ({ ...m, receivedAt: localIsoFromMillis(m.receivedAtMillis) });
@@ -62,15 +64,15 @@ const toSmsMessage = (m: NativeSmsMessage): SmsMessage => ({ ...m, receivedAt: l
 /** Backlog scan: SMS in the device inbox newer than `sinceMillis` (epoch ms, 0 for all), oldest
  *  first, read via content://sms/inbox. Returns [] when unsupported or not yet granted. */
 export async function scanInbox(sinceMillis = 0): Promise<SmsMessage[]> {
-  if (!native) return [];
-  return (await native.scanInbox(sinceMillis)).map(toSmsMessage);
+  if (!droid) return [];
+  return (await droid.scanInbox(sinceMillis)).map(toSmsMessage);
 }
 
 /** Fires once per incoming SMS, for as long as the subscription is held, backed by the module's
  *  BroadcastReceiver (registered only while at least one listener is attached). Returns null
  *  anywhere the native module isn't available. */
 export function addSmsReceivedListener(listener: (message: SmsMessage) => void): EventSubscription | null {
-  return native ? native.addListener('onSmsReceived', (m) => listener(toSmsMessage(m))) : null;
+  return droid ? droid.addListener('onSmsReceived', (m) => listener(toSmsMessage(m))) : null;
 }
 
 /** A UPI app's payment notification, shaped like an SMS so the same pipeline reads it: the sender
@@ -87,18 +89,18 @@ const toUpi = (n: NativeUpiNotification, senderFor: (pkg: string) => string | un
 /** Notification access is a system setting, not a runtime permission: false until the user turns
  *  Tijori on in that list. Always false where the native module is missing. */
 export function isNotificationAccessGranted(): boolean {
-  return native ? native.isNotificationAccessGranted() : false;
+  return droid ? droid.isNotificationAccessGranted() : false;
 }
 
 /** Opens Android's Notification access page so the user can turn Tijori on. */
 export function openNotificationAccessSettings(): void {
-  native?.openNotificationAccessSettings();
+  droid?.openNotificationAccessSettings();
 }
 
 /** UPI notifications that arrived while the app was closed, oldest first. */
 export function drainUpiNotifications(senderFor: (pkg: string) => string | undefined): UpiNotification[] {
-  if (!native) return [];
-  return native
+  if (!droid) return [];
+  return droid
     .drainUpiNotifications()
     .map((n) => toUpi(n, senderFor))
     .filter((n): n is UpiNotification => n !== null);
@@ -107,12 +109,12 @@ export function drainUpiNotifications(senderFor: (pkg: string) => string | undef
 /** Fires on each new UPI notification while the app runs. The notification itself waits in the
  *  native queue: call drainUpiNotifications() to read it, so none is ever lost. */
 export function addUpiNudgeListener(listener: () => void): EventSubscription | null {
-  return native ? native.addListener('onUpiNotification', () => listener()) : null;
+  return droid ? droid.addListener('onUpiNotification', () => listener()) : null;
 }
 
 /** The latest UPI notification the phone handed to Tijori, read or not. */
 export function lastUpiNotification(): { body: string; receivedAt: string } | null {
-  const n = native?.lastUpiNotification();
+  const n = droid?.lastUpiNotification();
   return n ? { body: n.body, receivedAt: localIsoFromMillis(n.receivedAtMillis) } : null;
 }
 
@@ -149,22 +151,22 @@ export function notify(title: string, text: string, sound: 'credit' | 'cash' | '
 
 /** Turns the sounds for money received and cash deposits on or off. Alerts still come either way. */
 export function setCreditSound(on: boolean): void {
-  native?.setCreditSound(on);
+  droid?.setCreditSound(on);
 }
 
 /** Turns the sound for money going out on or off. */
 /** On: a locked phone shows "New alert" in place of the amount and the shop. */
 export function setPrivateAlerts(on: boolean): void {
-  native?.setPrivateAlerts?.(on);
+  droid?.setPrivateAlerts?.(on);
 }
 
 export function setDebitSound(on: boolean): void {
-  native?.setDebitSound?.(on);
+  droid?.setDebitSound?.(on);
 }
 
 /** Tells the background receivers which senders are the user's and whether tracking is on. */
 export function setWatch(senders: string[], tracking: boolean): void {
-  native?.setWatch(senders, tracking);
+  droid?.setWatch(senders, tracking);
 }
 
 /** Schedules a reminder notification at a local time (YYYY-MM-DDTHH:mm). Same id replaces it. */
@@ -186,22 +188,22 @@ export const canReadDocs = (): boolean => native !== null;
 /** All text in a PDF, opened with its password. Rejects with an error whose code is BAD_PASSWORD
  *  when the password is wrong. */
 export async function readPdfText(uri: string, password: string): Promise<string> {
-  if (!native) throw new Error('Reading PDFs needs the Android app');
+  if (!native) throw new Error('Reading PDFs needs the phone app');
   return native.readPdfText(uri, password);
 }
 
 /** The text in a photo, one row per line, read on the phone. */
 export async function readImageText(uri: string): Promise<string> {
-  if (!native) throw new Error('Scanning bills needs the Android app');
+  if (!native) throw new Error('Scanning bills needs the phone app');
   return native.readImageText(uri);
 }
 
 /** Keeps the app out of screenshots, screen recordings and the recent-apps preview. */
 export function setSecure(on: boolean): void {
-  native?.setSecure?.(on);
+  droid?.setSecure?.(on);
 }
 
 /** Hands the home-screen widgets their numbers (see lib/home-widgets.ts). */
 export function setWidgets(json: string): void {
-  native?.setWidgets?.(json);
+  droid?.setWidgets?.(json);
 }

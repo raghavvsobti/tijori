@@ -1,0 +1,21 @@
+# Tijori web app on Netlify. Connect the GitHub repo once in Netlify, it builds on every push to main.
+# Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_KEY (the publishable key) in Site settings, Environment variables.
+[build]
+  command = "corepack enable && pnpm install --frozen-lockfile && pnpm --filter mobile exec expo export --platform web --output-dir ../../dist"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# One page app: every address opens the app, which shows the right page.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

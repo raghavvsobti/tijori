@@ -33,7 +33,18 @@ import {
 import { freshState } from '../lib/cloud/sync';
 import { MIN_PASSPHRASE, WrongPassphrase } from '../lib/cloud/vault-key';
 import { openInBrowser, useCloudEnv } from '../lib/cloud/use-cloud';
+import { appRedirect, builtInConfig, isLiveWeb } from '../lib/cloud/where';
+import { clearBrowser } from '../lib/web-storage';
 import { WATCH_KEY, WATCH_STATE_KEY, addWatch, removeWatch, syncWatched, type Watched } from '../lib/cloud/watch';
+
+/** Signs out. A browser may be shared, so the web app also forgets everything it kept and starts over. */
+async function signOutHere(env: Parameters<typeof signOut>[0]): Promise<void> {
+  await signOut(env);
+  if (isLiveWeb() && typeof window !== 'undefined') {
+    clearBrowser(window.localStorage);
+    window.location.replace('/');
+  }
+}
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', member: 'Can edit', viewer: 'Can view' };
 
@@ -55,7 +66,7 @@ export default function CloudScreen() {
   const { p } = useTheme();
   const params = useLocalSearchParams<{ code?: string; error?: string; error_description?: string; from?: string }>();
   const env = useCloudEnv();
-  const { settings, onboarded } = useAppState();
+  const { settings, onboarded, completeSignIn } = useAppState();
   const [config] = usePersisted<CloudConfig | null>(settings, CONFIG_KEY, null);
   const [session] = usePersisted<CloudSession | null>(settings, SESSION_KEY, null);
   const [vault] = usePersisted<LinkedVault | null>(settings, VAULT_KEY, null);
@@ -93,6 +104,11 @@ export default function CloudScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
+  // A web build carries its project: visitors go straight to Google.
+  useEffect(() => {
+    const built = builtInConfig();
+    if (!config && built) writeJson(settings, CONFIG_KEY, built);
+  }, [config, settings]);
   const step = !config ? 'project' : !session ? 'google' : !vault ? 'pick' : 'linked';
 
   return (
@@ -122,7 +138,7 @@ export default function CloudScreen() {
             disabled={!!busy}
             onPress={() =>
               void run('google', async () => {
-                const url = beginSignIn(env, config, APP_REDIRECT, pending?.invite);
+                const url = beginSignIn(env, config, appRedirect(), pending?.invite);
                 await openInBrowser(url);
               })
             }
@@ -132,7 +148,21 @@ export default function CloudScreen() {
         </>
       ) : null}
 
-      {step === 'pick' && session ? <PickStep session={session} fromSignIn={fromSignIn} busy={busy} run={run} onJoined={() => router.replace('/')} /> : null}
+      {step === 'pick' && session ? (
+        <PickStep
+          session={session}
+          fromSignIn={fromSignIn}
+          busy={busy}
+          run={run}
+          onJoined={() => {
+            // An empty family Tijori brings no ledger: set this one up first.
+            if (settings.get('onboarded') !== '1') {
+              completeSignIn();
+              router.replace('/setup');
+            } else router.replace('/');
+          }}
+        />
+      ) : null}
 
       {step === 'linked' && vault && config && session ? <LinkedStep vault={vault} config={config} session={session} status={status} busy={busy} run={run} setMsg={setMsg} /> : null}
     </SheetScreen>
@@ -260,8 +290,9 @@ type Run = (label: string, fn: () => Promise<void>) => Promise<void>;
 /** Signed in, not linked: open a family Tijori this person belongs to, or start one from this phone. */
 function PickStep({ session, fromSignIn, busy, run, onJoined }: { session: CloudSession; fromSignIn: boolean; busy: string; run: Run; onJoined: () => void }) {
   const { p } = useTheme();
+  const router = useRouter();
   const env = useCloudEnv();
-  const { onboarded } = useAppState();
+  const { onboarded, completeSignIn } = useAppState();
   const [vaults, setVaults] = useState<VaultInfo[] | null>(null);
   const [chosen, setChosen] = useState<VaultInfo | null>(null);
   const [name, setName] = useState('');
@@ -336,7 +367,18 @@ function PickStep({ session, fromSignIn, busy, run, onJoined }: { session: Cloud
       ) : null}
 
       {vaults && vaults.length === 0 && fromSignIn && !onboarded ? (
-        <Text style={{ fontSize: 14, lineHeight: 20, color: p.sub, paddingHorizontal: 4 }}>No family Tijori for {session.email} yet. Ask the owner for an invite code, or go back and set up Tijori on this phone first.</Text>
+        <>
+          <Text style={{ fontSize: 14, lineHeight: 20, color: p.sub, paddingHorizontal: 4 }}>No family Tijori for {session.email} yet. Ask the owner for an invite code, or set up Tijori here and start one from Family sync.</Text>
+          <PrimaryButton
+            testID="cloud.setup-here"
+            label="Set up Tijori here"
+            tone="plain"
+            onPress={() => {
+              completeSignIn();
+              router.replace('/setup');
+            }}
+          />
+        </>
       ) : null}
 
       {vaults && onboarded ? (
@@ -368,7 +410,7 @@ function PickStep({ session, fromSignIn, busy, run, onJoined }: { session: Cloud
       ) : null}
 
       <FollowSection busy={busy} run={run} />
-      <NavLink label="Sign out" onPress={() => void run('signin', () => signOut(env))} testID="cloud.signout" />
+      <NavLink label="Sign out" onPress={() => void run('signin', () => signOutHere(env))} testID="cloud.signout" />
     </>
   );
 }
@@ -443,7 +485,7 @@ function LinkedStep({ vault, config, session, status, busy, run, setMsg }: { vau
           </View>
         </Card>
       ) : status?.needsLogin ? (
-        <PrimaryButton testID="cloud.relogin" label="Sign in with Google again" onPress={() => void run('google', () => openInBrowser(beginSignIn(env, config, APP_REDIRECT)))} />
+        <PrimaryButton testID="cloud.relogin" label="Sign in with Google again" onPress={() => void run('google', () => openInBrowser(beginSignIn(env, config, appRedirect())))} />
       ) : (
         <PrimaryButton testID="cloud.sync" label="Sync now" disabled={!!busy} onPress={() => void sync()} />
       )}
@@ -554,7 +596,7 @@ function LinkedStep({ vault, config, session, status, busy, run, setMsg }: { vau
           iconTone="gray"
           label="Sign out"
           hint={session.email}
-          onPress={() => void ask('Sign out?', 'Sync stops on this phone. Data stays here.', 'Sign out').then((yes) => void (yes && run('signin', () => signOut(env))))}
+          onPress={() => void ask('Sign out?', 'Sync stops on this phone. Data stays here.', 'Sign out').then((yes) => void (yes && run('signin', () => signOutHere(env))))}
           last
         />
       </Card>

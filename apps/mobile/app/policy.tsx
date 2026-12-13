@@ -73,7 +73,7 @@ export default function PolicySheet() {
     }
     if (!doc) return;
     setDocs((d) => [...d, doc]);
-    if (!canReadDocs()) return setScanNote('Attached. Reading documents needs the Android app.');
+    if (!canReadDocs()) return setScanNote('Attached. Reading documents works in the phone app.');
     setScanning(true);
     try {
       const text = /\.pdf$/i.test(doc.name) ? await readPdfText(doc.uri, '') : await readImageText(doc.uri);

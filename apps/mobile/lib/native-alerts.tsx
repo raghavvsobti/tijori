@@ -17,7 +17,7 @@ const notifyChoices = (): NotifySettings => withDefaults(alertSettings ? readJso
  *  (With the app closed, the native receivers alert on their own.) Respects the Notifications
  *  screen: nothing when that kind is off, and nothing in quiet hours (the payment still waits in Review). */
 export function alertIfAway(result: InjectResult, body = ''): void {
-  if (Platform.OS !== 'android') return;
+  if (Platform.OS === 'web') return;
   const choices = notifyChoices();
   if (result.notice) return shouldAlert('fdSip', choices, nowLocal()) ? notify(result.notice.title, result.notice.text, null, result.notice.link ?? null) : undefined;
   if (!result.candidate || !shouldAlert('detected', choices, nowLocal())) return;
@@ -28,7 +28,7 @@ export function alertIfAway(result: InjectResult, body = ''): void {
 
 /** An alert about someone this phone follows, such as a payment on Mummy's phone. Same rules as detected payments: off when that kind is off, quiet in quiet hours. */
 export function alertAboutPerson(title: string, text: string): void {
-  if (Platform.OS !== 'android') return;
+  if (Platform.OS === 'web') return;
   const choices = notifyChoices();
   if (!shouldAlert('detected', choices, nowLocal())) return;
   notify(title, text, null, '/activity');
@@ -58,7 +58,7 @@ export function NativeAlertWatch() {
   const alertsNow = shouldAlert('detected', choices, nowLocal());
   // Android 13+ shows no alert without this permission. Ask once, right after setup.
   useEffect(() => {
-    if (Platform.OS !== 'android' || !onboarded || canNotify() || settings.get('askedNotify') === '1') return;
+    if (Platform.OS === 'web' || !onboarded || canNotify() || settings.get('askedNotify') === '1') return;
     settings.set('askedNotify', '1');
     void requestNotifyPermission();
   }, [onboarded, settings]);

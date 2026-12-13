@@ -87,14 +87,16 @@ export default function Settings() {
         <SettingRow testID="settings.guide" icon="book" iconTone="blue" label="Guide" hint="Short steps for every feature" onPress={() => router.push('/guide')} />
         <SettingRow testID="settings.tour" icon="gift" iconTone="pink" label="App tour" hint="Ten cards, one minute" onPress={() => router.push('/tour')} last />
       </Card>
-      <View style={{ gap: 6 }}>
-        <Card>
-          <SettingRow label="Track bank messages" switchValue={trackingOn} onSwitch={setTracking} testID="settings.tracking" last />
-        </Card>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, marginHorizontal: 16 }}>
-          {trackingOn ? 'Reads bank SMS only. Bank apps work as normal.' : 'Paused. Bank apps work as normal. Messages wait until you turn this back on.'}
-        </Text>
-      </View>
+      {Platform.OS === 'web' ? null : (
+        <View style={{ gap: 6 }}>
+          <Card>
+            <SettingRow label="Track bank messages" switchValue={trackingOn} onSwitch={setTracking} testID="settings.tracking" last />
+          </Card>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, marginHorizontal: 16 }}>
+            {trackingOn ? 'Reads bank SMS only. Bank apps work as normal.' : 'Paused. Bank apps work as normal. Messages wait until you turn this back on.'}
+          </Text>
+        </View>
+      )}
 
       {catchup && catchup.length > 0 ? (
         <Card>
@@ -108,12 +110,16 @@ export default function Settings() {
       <GroupLabel>Capture & setup</GroupLabel>
       <Card>
         {Platform.OS === 'android' ? <SmsPermissionRow /> : null}
-        {Platform.OS === 'android' ? <AlertsRow /> : null}
-        {Platform.OS === 'ios' ? <SettingRow icon="sms" iconTone="green" label="SMS access" hint="iPhone does not allow SMS reading. Use Add expense." /> : null}
-        <SettingRow testID="settings.upi" icon="bell" iconTone="purple" label="UPI apps" hint="Google Pay, PhonePe, Paytm" value={upiAccount(accounts) ? 'On' : 'Off'} onPress={() => router.push('/upi')} />
+        {Platform.OS === 'android' || Platform.OS === 'ios' ? <AlertsRow /> : null}
+        {Platform.OS === 'ios' ? (
+          <SettingRow testID="settings.iphone-sms" icon="sms" iconTone="green" label="Bank messages on iPhone" hint="A Shortcut hands each bank SMS to Tijori" value="Set up" onPress={() => router.push('/guide?topic=iphone-sms')} />
+        ) : null}
+        {Platform.OS === 'android' ? (
+          <SettingRow testID="settings.upi" icon="bell" iconTone="purple" label="UPI apps" hint="Google Pay, PhonePe, Paytm" value={upiAccount(accounts) ? 'On' : 'Off'} onPress={() => router.push('/upi')} />
+        ) : null}
         <SettingRow testID="settings.connect" icon="link" iconTone="green" label="Investments" hint="Zerodha, Groww, CAS statement" onPress={() => router.push('/connect')} />
-        <SettingRow testID="settings.bank-messages" icon="message" iconTone="orange" label="Bank messages" hint="FD names and messages you teach Tijori" onPress={() => router.push('/bank-messages')} />
-        <SettingRow testID="settings.notifications" icon="bell" iconTone="red" label="Notifications" hint="Which alerts, and quiet hours" onPress={() => router.push('/notifications')} />
+        {Platform.OS !== 'web' ? <SettingRow testID="settings.bank-messages" icon="message" iconTone="orange" label="Bank messages" hint="FD names and messages you teach Tijori" onPress={() => router.push('/bank-messages')} /> : null}
+        {Platform.OS !== 'web' ? <SettingRow testID="settings.notifications" icon="bell" iconTone="red" label="Notifications" hint="Which alerts, and quiet hours" onPress={() => router.push('/notifications')} /> : null}
         <SettingRow testID="settings.cloud" icon="cloud" iconTone="blue" label="Family sync" hint="Google sign-in, same data on every phone" onPress={() => router.push('/cloud')} />
         <SettingRow testID="settings.backup" icon="backup" iconTone="green" label="Backup & export" hint="JSON backup, CSV export, restore" onPress={() => router.push('/backup')} />
         <SettingRow
@@ -195,7 +201,7 @@ export default function Settings() {
           switchValue={demo}
           onSwitch={setDemo}
         />
-        <SettingRow icon="lock" iconTone="green" label="Storage" value="On this phone" last />
+        <SettingRow icon="lock" iconTone="green" label="Storage" value={Platform.OS === 'web' ? 'In this browser' : 'On this phone'} last />
       </Card>
 
       <GroupLabel>Theme</GroupLabel>

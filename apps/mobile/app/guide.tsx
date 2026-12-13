@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text, TextInput } from '../components/text';
 import { Card, Empty, GroupLabel, Icon, IconTile, NavLink, PrimaryButton, SheetScreen, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
@@ -14,8 +14,10 @@ export default function Guide() {
   const router = useRouter();
   const { p } = useTheme();
   const { settings } = useAppState();
+  // ?topic=<id> opens that topic, as Settings does for the iPhone message Shortcut.
+  const { topic } = useLocalSearchParams<{ topic?: string }>();
   const [query, setQuery] = useState('');
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(topic ?? null);
   const [tipsBack, setTipsBack] = useState(false);
   const sections = useMemo(() => searchGuide(query), [query]);
   const count = useMemo(() => GUIDE.reduce((n, s) => n + s.topics.length, 0), []);

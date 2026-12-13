@@ -136,7 +136,7 @@ export default function CasImport() {
       left={<NavLink label="Cancel" onPress={close} />}
       right={found && chosen.length ? <NavLink testID="cas.save" label={`Import ${chosen.length}`} bold onPress={() => void save()} /> : undefined}
     >
-      {Platform.OS === 'web' ? <Text style={{ fontSize: 15, color: p.sub }}>Reading PDFs works in the Android app.</Text> : null}
+      {Platform.OS === 'web' ? <Text style={{ fontSize: 15, color: p.sub }}>Reading PDFs works in the phone app. Import there, and with Family sync the funds show here too.</Text> : null}
       {!found ? (
         <>
           <GroupLabel>No CAS yet?</GroupLabel>

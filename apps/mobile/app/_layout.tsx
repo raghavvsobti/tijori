@@ -14,6 +14,7 @@ import { CloudSync } from '../lib/cloud/use-cloud';
 import { AppLock } from '../lib/app-lock';
 import { IncomeCelebration } from '../lib/celebrate-watch';
 import { FONT_FILES } from '../components/text';
+import { PhoneFrame } from '../lib/web-frame';
 
 // Loaded only in test builds, so a release bundle never contains the harness or its seed data.
 const TestHarness: (() => null) | null = isTestMode() ? (require('../lib/test-harness') as { TestHarness: () => null }).TestHarness : null;
@@ -47,6 +48,7 @@ export default function RootLayout() {
             <Stack.Screen name="byaaz-loan" options={{ presentation: 'modal' }} />
             <Stack.Screen name="activity-log" />
             <Stack.Screen name="cloud" />
+            <Stack.Screen name="sms-in" options={{ animation: 'none' }} />
           </Stack>
         </AppLock>
       </Themed>
@@ -59,8 +61,10 @@ function Themed({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider settings={settings}>
       <Bar />
-      {children}
-      <IncomeCelebration />
+      <PhoneFrame>
+        {children}
+        <IncomeCelebration />
+      </PhoneFrame>
     </ThemeProvider>
   );
 }

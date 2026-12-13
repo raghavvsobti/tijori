@@ -683,6 +683,20 @@ export const GUIDE: GuideSection[] = [
         open: 'Go to Home',
       },
       {
+        id: 'iphone-sms',
+        title: 'Bank messages on iPhone',
+        icon: 'phone',
+        tone: 'blue',
+        about: 'iPhone lets no app read SMS. A Shortcuts automation hands each bank message to Tijori instead.',
+        steps: [
+          'Open Shortcuts, Automation, New Automation, Message.',
+          'Sender: your bank, like HDFCBK. Message contains: Rs. Run Immediately.',
+          'Add the action URL Encode with the Message as input.',
+          'Add Open URLs: tijori://sms-in?from=HDFCBK&text= followed by the URL Encoded Text.',
+          'One automation per bank. The payment lands in Review, like on Android.',
+        ],
+      },
+      {
         id: 'cloud',
         title: 'Same Tijori on every family phone',
         icon: 'cloud',

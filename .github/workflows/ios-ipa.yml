@@ -1,0 +1,77 @@
+name: iOS IPA
+
+# Builds an unsigned iPhone app for sideloading (Sideloadly or AltStore sign it with your own Apple ID).
+# A Mac runner counts ten times against the free Actions minutes, about 20 to 30 a build,
+# so it runs only on a push whose message holds [ipa], or by hand.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ipa-${{ contains(github.event.head_commit.message, '[ipa]') && 'build' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ipa]')
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ios-arm64
+          max-size: 1G
+      # Hoisted layout: React Native and CocoaPods autolinking expect a flat node_modules.
+      - run: pnpm install --frozen-lockfile --node-linker=hoisted
+      - name: Generate the iOS project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios --no-install
+      - uses: actions/cache@v4
+        with:
+          path: apps/mobile/ios/Pods
+          key: pods-${{ hashFiles('apps/mobile/ios/Podfile.lock', 'pnpm-lock.yaml') }}
+          restore-keys: pods-
+      - name: Install pods
+        working-directory: apps/mobile/ios
+        run: pod install
+      - name: Build the app, unsigned
+        working-directory: apps/mobile/ios
+        env:
+          USE_CCACHE: '1'
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Tijori.xcworkspace -scheme Tijori -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Tijori.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive | tail -n 60
+      - name: Pack the IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/Tijori.xcarchive/Products/Applications/Tijori.app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/tijori.ipa" Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tijori-ipa
+          path: tijori.ipa
+      - name: Publish to a pre-release for download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="ipa-${GITHUB_RUN_NUMBER}"
+          for i in 1 2 3; do
+            gh release create "$tag" tijori.ipa --prerelease --target "$GITHUB_SHA" \
+              --title "Tijori iOS #${GITHUB_RUN_NUMBER}" \
+              --notes "Unsigned iPhone build from ${GITHUB_SHA::7}. Install with Sideloadly using your Apple ID." && exit 0
+            sleep $((i * 15))
+          done
+          exit 1

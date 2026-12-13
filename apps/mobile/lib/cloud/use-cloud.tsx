@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { AppState, Linking } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import type { HttpFetch } from '../brokers';
 import { useAppState } from '../app-state';
 import { onAnyWrite } from '../persisted';
@@ -42,6 +42,11 @@ export function useCloudEnv(): WatchEnv {
 
 /** Opens a page in the phone's browser and waits until the person is back in Tijori, so the lock does not ask again. */
 export async function openInBrowser(url: string): Promise<void> {
+  // The web app goes to Google in this same tab and comes back to /cloud.
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.location.assign(url);
+    return new Promise<void>(() => undefined);
+  }
   const { withoutLock } = await import('../lock-hold');
   await withoutLock(
     () =>

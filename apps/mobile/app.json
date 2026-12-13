@@ -10,7 +10,11 @@
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "com.tijori.app",
-      "supportsTablet": true
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Tijori uses Face ID to open the vault.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.tijori.app",
@@ -44,7 +48,7 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
@@ -55,6 +59,12 @@
         {
           "cameraPermission": "Tijori uses the camera to read the total on your bills.",
           "photosPermission": "Tijori opens photos you pick, like bills and property pictures."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Tijori uses Face ID to open the vault."
         }
       ]
     ]

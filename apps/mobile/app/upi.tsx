@@ -58,7 +58,9 @@ export default function Upi() {
           {last ? `Last seen ${whenLabel(last.receivedAt, new Date())}: ${last.body}` : 'No UPI notification seen yet. Send yourself ₹1 to test.'}
         </Text>
       ) : null}
-      {Platform.OS !== 'android' ? <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Only Android lets apps read notifications.</Text> : null}
+      {Platform.OS !== 'android' ? (
+        <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Only Android lets apps read UPI app notifications. On iPhone and the web, add these by hand or from the Android phone with Family sync.</Text>
+      ) : null}
 
       <GroupLabel>Step 2 · UPI pays from</GroupLabel>
       <Card>

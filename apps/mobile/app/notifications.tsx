@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
@@ -10,6 +11,8 @@ import { useTheme } from '../lib/theme';
 
 /** Which alerts Tijori sends, and quiet hours when only urgent ones get through. */
 export default function Notifications() {
+  // Sounds per kind and hidden lock-screen details are Android alert channels. iPhone uses its own settings for those.
+  const android = Platform.OS === 'android';
   const router = useRouter();
   const { p } = useTheme();
   const { settings } = useAppState();
@@ -23,8 +26,8 @@ export default function Notifications() {
     <SheetScreen testID="notifications.screen" title="Notifications" left={<NavLink testID="notifications.back" label="Settings" onPress={close} />}>
       <GroupLabel>Money moving</GroupLabel>
       <Card>
-        <SettingRow testID="notifications.detected" icon="sms" iconTone="green" label="Detected transactions" hint="Instantly" switchValue={s.detected} onSwitch={(v) => set({ detected: v })} last={!s.detected} />
-        {s.detected ? (
+        <SettingRow testID="notifications.detected" icon="sms" iconTone="green" label="Detected transactions" hint="Instantly" switchValue={s.detected} onSwitch={(v) => set({ detected: v })} last={!s.detected && !android} />
+        {android && s.detected ? (
           <SettingRow
             testID="notifications.creditSound"
             icon="music"
@@ -35,19 +38,21 @@ export default function Notifications() {
             onSwitch={(v) => set({ creditSound: v })}
           />
         ) : null}
-        {s.detected ? (
+        {android && s.detected ? (
           <SettingRow testID="notifications.debitSound" icon="music" iconTone="orange" label="Sound for money going out" hint="A soft two-note chime for every spend" switchValue={s.debitSound} onSwitch={(v) => set({ debitSound: v })} />
         ) : null}
-        <SettingRow
-          testID="notifications.private"
-          icon="eyeOff"
-          iconTone="gray"
-          label="Hide details on a locked phone"
-          hint="The lock screen shows New alert, with no amount or shop"
-          switchValue={s.privateAlerts}
-          onSwitch={(v) => set({ privateAlerts: v })}
-          last
-        />
+        {android ? (
+          <SettingRow
+            testID="notifications.private"
+            icon="eyeOff"
+            iconTone="gray"
+            label="Hide details on a locked phone"
+            hint="The lock screen shows New alert, with no amount or shop"
+            switchValue={s.privateAlerts}
+            onSwitch={(v) => set({ privateAlerts: v })}
+            last
+          />
+        ) : null}
       </Card>
 
       <GroupLabel>Plans</GroupLabel>
