@@ -33,6 +33,7 @@ import {
 import { freshState } from '../lib/cloud/sync';
 import { MIN_PASSPHRASE, WrongPassphrase } from '../lib/cloud/vault-key';
 import { openInBrowser, useCloudEnv } from '../lib/cloud/use-cloud';
+import { WATCH_KEY, WATCH_STATE_KEY, addWatch, removeWatch, syncWatched, type Watched } from '../lib/cloud/watch';
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', member: 'Can edit', viewer: 'Can view' };
 
@@ -160,6 +161,7 @@ const BUSY: Record<string, string> = {
   sync: 'Syncing…',
   invite: 'Making an invite…',
   members: 'Loading the family…',
+  follow: 'Opening their Tijori. This takes a few seconds.',
 };
 
 /** First step: where the family's cloud lives. One pasted code, or the project address and key. */
@@ -365,6 +367,7 @@ function PickStep({ session, fromSignIn, busy, run, onJoined }: { session: Cloud
         )
       ) : null}
 
+      <FollowSection busy={busy} run={run} />
       <NavLink label="Sign out" onPress={() => void run('signin', () => signOut(env))} testID="cloud.signout" />
     </>
   );
@@ -532,6 +535,8 @@ function LinkedStep({ vault, config, session, status, busy, run, setMsg }: { vau
         </>
       ) : null}
 
+      <FollowSection busy={busy} run={run} />
+
       <GroupLabel>This phone</GroupLabel>
       <Card>
         <SettingRow testID="cloud.another-phone" icon="phone" iconTone="blue" label="Add another phone of yours" hint="A code with the project. Sign in with the same Google account there" onPress={() => void share(makePhoneCode(config))} />
@@ -553,6 +558,82 @@ function LinkedStep({ vault, config, session, status, busy, run, setMsg }: { vau
           last
         />
       </Card>
+    </>
+  );
+}
+
+/** People whose Tijori this phone follows, like Mummy: their money shows here under their name, yours never goes to them. */
+function FollowSection({ busy, run }: { busy: string; run: Run }) {
+  const { p } = useTheme();
+  const env = useCloudEnv();
+  const { settings } = useAppState();
+  const [list] = usePersisted<Watched[]>(settings, WATCH_KEY, []);
+  const [states] = usePersisted<Record<string, { status?: CloudStatus }>>(settings, WATCH_STATE_KEY, {});
+  const [adding, setAdding] = useState(false);
+  const [code, setCode] = useState('');
+  const [pass, setPass] = useState('');
+  const [label, setLabel] = useState('');
+
+  const add = () =>
+    run('follow', async () => {
+      try {
+        await addWatch(env, code, pass, label);
+      } catch (e) {
+        if (e instanceof WrongPassphrase) throw new Error('That passphrase does not open their Tijori. Ask them for it again.');
+        throw e;
+      }
+      setAdding(false);
+      setCode('');
+      setPass('');
+      setLabel('');
+    });
+
+  return (
+    <>
+      <GroupLabel>People you follow</GroupLabel>
+      <Card>
+        {list.map((w, i) => {
+          const st = states[w.id]?.status;
+          const hint = !st ? 'Not synced yet' : st.ok ? `Synced ${when(st.at)} · ${ROLE_LABEL[w.role]}` : (st.error ?? 'Did not sync');
+          return (
+            <SettingRow
+              key={w.id}
+              testID={`cloud.follow.${i}`}
+              icon="family"
+              iconTone={st && !st.ok ? 'red' : 'green'}
+              label={w.label}
+              hint={hint}
+              onPress={() =>
+                void ask(`Stop following ${w.label}?`, `${w.label}'s accounts and entries leave this phone. Their own Tijori stays as it is.`, 'Stop').then((yes) => {
+                  if (yes) removeWatch(env, w.id);
+                })
+              }
+            />
+          );
+        })}
+        {list.length ? <SettingRow testID="cloud.follow-sync" icon="refresh" iconTone="blue" label="Sync people now" onPress={() => void run('sync', () => syncWatched(env))} /> : null}
+        <SettingRow testID="cloud.follow-add" icon="plus" iconTone="blue" label="Follow someone" hint="See and keep their money here, under their name" onPress={() => setAdding((v) => !v)} last />
+      </Card>
+      {adding ? (
+        <>
+          <Card>
+            <FormRow label="Their name">
+              <FormInput testID="cloud.follow-label" value={label} onChange={setLabel} placeholder="Mummy" />
+            </FormRow>
+            <FormRow label="Invite code">
+              <FormInput testID="cloud.follow-code" value={code} onChange={setCode} placeholder="TJ1.…" raw />
+            </FormRow>
+            <FormRow label="Their passphrase" last>
+              <FormInput testID="cloud.follow-pass" value={pass} onChange={setPass} placeholder="The passphrase of their Tijori" secure />
+            </FormRow>
+          </Card>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, paddingHorizontal: 4 }}>
+            On their phone: Family sync, Start a family Tijori with their own passphrase, then Make an invite code (Can edit lets you log and fix entries for them). They never see your money. Switch between Me, {label.trim() || 'them'} and
+            All at the top of each page.
+          </Text>
+          <PrimaryButton testID="cloud.follow-go" label={`Follow ${label.trim() || 'them'}`} disabled={!code.trim() || !pass.trim() || !label.trim() || !!busy} onPress={() => void add()} />
+        </>
+      ) : null}
     </>
   );
 }

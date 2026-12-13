@@ -26,6 +26,14 @@ export function alertIfAway(result: InjectResult, body = ''): void {
   notify(title, text, sound === 'debit' ? (choices.debitSound ? 'debit' : null) : choices.creditSound ? sound : null);
 }
 
+/** An alert about someone this phone follows, such as a payment on Mummy's phone. Same rules as detected payments: off when that kind is off, quiet in quiet hours. */
+export function alertAboutPerson(title: string, text: string): void {
+  if (Platform.OS !== 'android') return;
+  const choices = notifyChoices();
+  if (!shouldAlert('detected', choices, nowLocal())) return;
+  notify(title, text, null, '/activity');
+}
+
 /** Keeps the native side told which senders are the user's and whether tracking is on, so the
  *  background receivers alert only for real accounts, and never while tracking is off. */
 export function NativeAlertWatch() {

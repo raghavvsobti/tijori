@@ -64,7 +64,7 @@ export const KNOWN_SETTING_KEYS = [
 ] as const;
 
 /** This phone's link to the family's cloud copy: where it is, the sign-in, the data key and how far sync has read. */
-export const CLOUD_KEYS = ['cloudConfig', 'cloudSession', 'cloudVault', 'cloudState', 'cloudStatus', 'cloudPending'] as const;
+export const CLOUD_KEYS = ['cloudConfig', 'cloudSession', 'cloudVault', 'cloudState', 'cloudStatus', 'cloudPending', 'cloudWatch', 'cloudWatchState', 'personScope'] as const;
 
 /** Device facts that must not travel to another phone or overwrite the current one on restore. */
 export const DEVICE_ONLY_KEYS = new Set<string>(['reports', 'signedIn', 'onboarded', 'askedNotify', 'scheduledReminders', LAST_BACKUP_KEY, ...CLOUD_KEYS]);

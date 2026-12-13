@@ -1,3 +1,4 @@
+import { PersonSwitch } from './person-switch';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { emptyIcon } from '../lib/empty-icon';
 import { router, usePathname } from 'expo-router';
@@ -91,6 +92,7 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
         {...kb.scrollProps}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web', listener: kb.scrollProps.onScroll as never })}
       >
+        {title ? <PersonSwitch /> : null}
         {children}
       </Animated.ScrollView>
       {wintry ? <WeatherFront width={width} height={height} mode={weather} /> : null}

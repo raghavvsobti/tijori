@@ -152,6 +152,8 @@ export async function openAndLink(env: CloudEnv, vault: VaultInfo, passphrase: s
   }
   const { seed, settings } = toSeed(out.upserts);
   env.reset(seed);
+  // The ledger was replaced, people this phone follows went with it: read them again from the start.
+  env.settings.set('cloudWatchState', '');
   for (const k of SHARED_SETTINGS) {
     const v = settings[k];
     if (v === undefined) {

@@ -2,6 +2,7 @@ import type { Account, Category, CategoryRule, Entry } from '@tijori/core';
 import type { CaptureStore, Settings, StoreSeed } from '@tijori/capture';
 import { KNOWN_SETTING_KEYS, put } from '../backup';
 import { touch } from '../persisted';
+import { isPersonAccount } from '../people';
 import { canon, type Kind, type LocalRec } from './sync';
 
 /** Settings that stay on each phone: how this phone looks and locks, secrets, files that live here, and prices each phone fetches for itself. */
@@ -33,10 +34,17 @@ type Ledger = Pick<CaptureStore, 'accounts' | 'categories' | 'rules' | 'entries'
 /** Everything on this phone that syncs, as text rows. */
 export function snapshot(store: Ledger, settings: Settings): LocalRec[] {
   const out: LocalRec[] = [];
-  for (const a of store.accounts()) out.push({ kind: 'account', id: a.id, json: canon(a) });
+  // Accounts and entries of people this phone watches belong to their Tijori, never to this one.
+  const theirs = new Set(
+    store
+      .accounts()
+      .filter(isPersonAccount)
+      .map((a) => a.id),
+  );
+  for (const a of store.accounts()) if (!theirs.has(a.id)) out.push({ kind: 'account', id: a.id, json: canon(a) });
   for (const c of store.categories()) out.push({ kind: 'category', id: c.id, json: canon(c) });
   for (const r of store.rules()) out.push({ kind: 'rule', id: r.id, json: canon(r) });
-  for (const e of store.entries()) out.push({ kind: 'entry', id: e.id, json: canon(e) });
+  for (const e of store.entries()) if (!theirs.has(e.accountId)) out.push({ kind: 'entry', id: e.id, json: canon(e) });
   for (const k of SHARED_SETTINGS) {
     const v = settings.get(k);
     if (v !== null && v !== '') out.push({ kind: 'setting', id: k, json: v });
@@ -48,7 +56,7 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 const isMoney = (m: unknown) => isObj(m) && Number.isInteger(m.minor) && typeof m.currency === 'string';
 
 /** A row from another phone, checked before it touches the ledger. A damaged row is dropped, never half-written. */
-function parsed(rec: LocalRec): Account | Category | CategoryRule | Entry | null {
+export function parsed(rec: LocalRec): Account | Category | CategoryRule | Entry | null {
   let o: unknown;
   try {
     o = JSON.parse(rec.json);

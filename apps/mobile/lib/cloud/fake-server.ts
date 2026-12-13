@@ -9,7 +9,7 @@ export class FakeCloud {
   refresh = new Map<string, string>();
   vaults = new Map<string, { id: string; name: string; key_salt: string; key_wrap: string; key_rounds: number }>();
   members: { vault_id: string; user_id: string; role: string; email: string; name: string; joined_at: string }[] = [];
-  invites = new Map<string, { vault: string; role: string; used: boolean }>();
+  invites = new Map<string, { vault: string; role: string; used: string | null }>();
   rows = new Map<string, { vault_id: string; kind: string; id: string; body: string; deleted: boolean; seq: number }>();
   seq = 0;
   n = 0;
@@ -78,15 +78,15 @@ export class FakeCloud {
       const b = body as { p_vault: string; p_role: string };
       if (this.role(b.p_vault, me) !== 'owner') return reply(403, { code: '42501', message: 'Only the owner can invite.' });
       const t = `invite-${++this.n}`;
-      this.invites.set(t, { vault: b.p_vault, role: b.p_role, used: false });
+      this.invites.set(t, { vault: b.p_vault, role: b.p_role, used: null });
       return reply(200, t);
     }
     if (path === 'rpc/join_vault') {
       const inv = this.invites.get((body as { p_token: string }).p_token);
-      if (!inv || inv.used) return reply(400, { code: 'P0001', message: 'This invite is used or expired. Ask for a new one.' });
+      if (!inv || (inv.used && inv.used !== me)) return reply(400, { code: 'P0001', message: 'This invite is used or expired. Ask for a new one.' });
       if (!this.role(inv.vault, me)) {
         this.members.push({ vault_id: inv.vault, user_id: me, role: inv.role, email: user.email, name: user.name, joined_at: `t${++this.n}` });
-        inv.used = true;
+        inv.used = me;
       }
       return reply(200, inv.vault);
     }

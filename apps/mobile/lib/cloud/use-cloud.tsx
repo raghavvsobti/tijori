@@ -4,27 +4,37 @@ import type { HttpFetch } from '../brokers';
 import { useAppState } from '../app-state';
 import { onAnyWrite } from '../persisted';
 import { VAULT_KEY, linkedVault, syncNow, type CloudEnv } from './cloud';
+import { WATCH_KEY, syncWatched, watchedList, type WatchEnv } from './watch';
+import { formatMoney } from '@tijori/core';
+import { accountLabel } from '../present';
+import { alertAboutPerson } from '../native-alerts';
 import { SHARED_SETTINGS } from './local';
 import { expoPort } from './port-expo';
 
 /** Wrapped, never stored bare: a browser refuses fetch called as a method of another object. */
 const http: HttpFetch = (url, init) => (fetch as unknown as HttpFetch)(url, init);
-const shared = new Set<string>([...SHARED_SETTINGS, VAULT_KEY]);
+const shared = new Set<string>([...SHARED_SETTINGS, VAULT_KEY, WATCH_KEY]);
 
 /** What cloud sync needs, built from the app's state. The store is read fresh each time, since joining a family swaps it. */
-export function useCloudEnv(): CloudEnv {
+export function useCloudEnv(): WatchEnv {
   const app = useAppState();
   const ref = useRef(app);
   ref.current = app;
-  return useMemo<CloudEnv>(
+  return useMemo<WatchEnv>(
     () => ({
       settings: app.settings,
-      store: () => ref.current.store,
+      store: () => ref.current.rawStore,
       refresh: () => ref.current.refresh(),
       reset: (seed) => ref.current.reset(seed),
       http,
       port: expoPort,
       nowSeconds: () => Math.floor(Date.now() / 1000),
+      // Each new entry from a followed person's phone, as an alert here.
+      onWatchedEntry: (label, e, account) => {
+        const amount = formatMoney({ ...e.money, minor: Math.abs(e.money.minor) });
+        const verb = e.money.minor < 0 ? 'spent' : 'received';
+        alertAboutPerson(`${label} ${verb} ${amount}`, [e.merchant, account ? accountLabel(account) : ''].filter(Boolean).join(' · '));
+      },
     }),
     [app.settings],
   );
@@ -69,10 +79,13 @@ export function CloudSync() {
   });
 
   async function run(checkRole: boolean) {
-    if (!linkedVault(env.settings)) return;
-    const out = await syncNow(env, { checkRole });
+    const linked = !!linkedVault(env.settings);
+    const following = watchedList(env.settings).length > 0;
+    if (!linked && !following) return;
+    const out = linked ? await syncNow(env, { checkRole }) : null;
+    if (following) await syncWatched(env);
     // Rows just written from other phones fire change events. They are not new changes, so a short quiet spell follows.
-    if (out?.received) quietUntil.current = Date.now() + 1500;
+    if (out?.received || following) quietUntil.current = Date.now() + 1500;
   }
 
   useEffect(() => {

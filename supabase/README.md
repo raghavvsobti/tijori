@@ -40,3 +40,15 @@ App lock, look, alerts, SMS scan state, broker keys, saved files (docs, receipts
 - Lost passphrase: the cloud copy cannot be opened. Data on your phones stays.
 - When two phones change the same item before syncing, the one that synced first wins.
 - Messages waiting for review and the activity log stay on the phone that got them.
+
+## Following someone (one way)
+
+For a parent whose money you look after, without them seeing yours.
+
+1. On their phone: Family sync, sign in with their Google, Start a family Tijori with their own passphrase.
+2. There: Make an invite code, Can edit (you may log and fix entries for them) or Can view.
+3. On your phone: Family sync, Follow someone. Their name, the code, their passphrase.
+
+Their accounts and entries come to your phone under their name. Pick Me, their name or All at the top of each page. New entries from their phone alert you. Your data never goes to their Tijori: you are a member of theirs, they are not a member of yours.
+
+Changing `schema.sql`? Run the whole file again in SQL Editor. It is safe to run more than once.

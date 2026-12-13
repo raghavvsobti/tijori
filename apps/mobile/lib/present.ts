@@ -1,3 +1,4 @@
+import { personLabel } from './people';
 import type { Account, Category, Entry } from '@tijori/core';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -37,7 +38,13 @@ export function entryMeta(e: Entry, categories: Category[]): string {
   return `${label} · ${SOURCE[e.source] ?? e.source}`;
 }
 
-export const accountLabel = (a: Account | undefined): string => (!a ? 'Unknown account' : a.kind === 'cash' ? 'Cash wallet' : a.last4 ? `${a.institution} ••${a.last4}` : a.institution);
+const ownLabel = (a: Account): string => (a.kind === 'cash' ? 'Cash wallet' : a.last4 ? `${a.institution} ••${a.last4}` : a.institution);
+/** An account's name. A watched person's account says whose it is. */
+export const accountLabel = (a: Account | undefined): string => {
+  if (!a) return 'Unknown account';
+  const who = personLabel(a.profileId);
+  return who ? `${ownLabel(a)} · ${who}` : ownLabel(a);
+};
 
 export const CURRENCY_NAME: Record<string, string> = { AED: 'UAE Dirham', USD: 'US Dollar', INR: 'Indian Rupee' };
 

@@ -84,6 +84,8 @@ export interface SyncDeps {
   open: (sealed: string) => Promise<string>;
   /** Set after the person confirms a large delete. */
   allowMassDelete?: boolean;
+  /** Only these kinds are ever sent from this phone. Rows of other kinds still arrive, and are never sent back or deleted. All kinds when left out. */
+  pushKinds?: readonly Kind[];
 }
 
 /** Deletes above this count and above half of everything known stop and ask first. */
@@ -132,8 +134,9 @@ export async function runSync(d: SyncDeps): Promise<SyncOutcome> {
     hashes[key] = fingerprint(json);
   }
 
-  const changed = [...local.entries()].filter(([key, r]) => hashes[key] !== fingerprint(r.json));
-  const gone = Object.keys(hashes).filter((key) => !local.has(key));
+  const pushable = (key: string): boolean => !d.pushKinds || d.pushKinds.includes(key.slice(0, key.indexOf(':')) as Kind);
+  const changed = [...local.entries()].filter(([key, r]) => pushable(key) && hashes[key] !== fingerprint(r.json));
+  const gone = Object.keys(hashes).filter((key) => pushable(key) && !local.has(key));
   if (!d.canWrite) return { state: { seq, hashes }, upserts, removes, pushed: 0, heldBack: changed.length + gone.length };
 
   const known = Object.keys(hashes).length;

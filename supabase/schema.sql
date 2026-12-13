@@ -127,7 +127,7 @@ begin
 end
 $$;
 
--- Uses an invite once. Someone already in the Tijori keeps their role and the invite stays unused.
+-- Uses an invite once. The same person may come back with it. Someone already in the Tijori keeps their role and the invite stays unused.
 create or replace function public.join_vault(p_token text) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
@@ -138,7 +138,8 @@ begin
   end if;
   select * into inv from public.vault_invites
   where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') for update;
-  if not found or inv.used_by is not null or inv.expires_at < now() then
+  -- The person who used it may use it again (a mistyped passphrase after joining), nobody else.
+  if not found or inv.expires_at < now() or (inv.used_by is not null and inv.used_by <> auth.uid()) then
     raise exception 'This invite is used or expired. Ask for a new one.';
   end if;
   if public.tj_is_member(inv.vault_id) then

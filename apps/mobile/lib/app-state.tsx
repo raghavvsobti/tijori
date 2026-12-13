@@ -29,7 +29,8 @@ import { balanceAsOf, nowLocal } from './clock';
 import { anchorAfter, keepBalance } from './backdate';
 import { BANK_CONFIG_KEY, accountForSender, applyFdMessage, configFor, fdMessageFor, profilesWithTemplates, type BankConfigs } from './bank-config';
 import { DEPOSITS_KEY, type Deposit } from './investments';
-import { BUDGETS_KEY, readJson, writeJson, type Budget } from './persisted';
+import { BUDGETS_KEY, readJson, usePersisted, writeJson, type Budget } from './persisted';
+import { SCOPE_KEY, personTag, scopedStore, setPersonLabels, type Scope } from './people';
 import { applyEntryReplacement } from './pot-import';
 import { POTS_KEY, potLinks, type PotSettings } from './pots';
 import { CATEGORY_RULES_KEY, HIDDEN_CATEGORIES_KEY, dropRule, isUserMade, suggestWithRules, type CategoryKeywordRule } from './category-rules';
@@ -62,7 +63,15 @@ export interface SetupInput {
 }
 
 interface AppStateValue {
+  /** The ledger as the chosen scope sees it: only your money, one followed person's, or everyone's. Writes go to the real store. */
   store: CaptureStore;
+  /** Everything on this phone, every person. Cloud sync and backups read this. */
+  rawStore: CaptureStore;
+  /** Whose money the screens show. */
+  scope: Scope;
+  setScope: (s: Scope) => void;
+  /** People this phone follows, by tag, with the name it calls them. */
+  people: { tag: string; label: string }[];
   signedIn: boolean;
   onboarded: boolean;
   completeSignIn: () => void;
@@ -214,6 +223,15 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
   const [onboarded, setOnboarded] = useState(() => storage.settings.get(ONBOARDED) === '1');
   const [lastDeletedLabel, setLastDeletedLabel] = useState<string | null>(null);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
+  // People this phone follows (cloud sync), and whose money the screens show.
+  const [watched] = usePersisted<{ id: string; label: string }[]>(storage.settings, 'cloudWatch', []);
+  const [chosenScope, setScope] = usePersisted<Scope>(storage.settings, SCOPE_KEY, 'me');
+  const people = useMemo(() => watched.map((w) => ({ tag: personTag(w.id), label: w.label })), [watched]);
+  const scope: Scope = chosenScope === 'me' || chosenScope === 'all' || people.some((x) => x.tag === chosenScope) ? chosenScope : 'me';
+  setPersonLabels(Object.fromEntries(people.map((x) => [x.tag, x.label])));
+  // SMS on this phone are this person's own: the capture never sees accounts kept for someone else.
+  const own = useMemo(() => scopedStore(() => storage.store, 'me'), [storage]);
+  const view = useMemo(() => scopedStore(() => storage.store, scope), [storage, scope]);
 
   const reset = useCallback(
     (seed: StoreSeed) => {
@@ -266,7 +284,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
 
   const runThroughPipeline = useCallback(
     (sender: string, body: string, at: string): InjectResult => {
-      const accounts = storage.store.accounts();
+      const accounts = own.accounts();
       const configs = readJson<BankConfigs>(storage.settings, BANK_CONFIG_KEY, {});
       // FD messages (bookings, renewals, maturities) update Fixed deposits instead of becoming spends.
       const account = accountForSender(accounts, sender);
@@ -274,21 +292,21 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       if (account && fd) {
         const r = applyFdMessage(readJson<Deposit[]>(storage.settings, DEPOSITS_KEY, []), fd, account, at, newId);
         writeJson(storage.settings, DEPOSITS_KEY, r.deposits);
-        if (r.entry) storage.store.saveEntry(r.entry);
+        if (r.entry) own.saveEntry(r.entry);
         return { outcome: 'saved', notice: { title: r.title, text: r.text } };
       }
       const raw = { id: newId('raw'), sender, body, receivedAt: at };
       // Built-in bank profiles, a general one for every bank the user added, and messages they taught Tijori.
-      const known = new Set(storage.store.candidates().map((c) => c.id));
-      const eventsBefore = storage.store.events().length;
-      const outcome = processMessage(raw, { store: storage.store, trackingOn: true, newId, profiles: profilesWithTemplates(accounts, configs), pots: potLinks(accounts, readJson<PotSettings>(storage.settings, POTS_KEY, {})) });
+      const known = new Set(own.candidates().map((c) => c.id));
+      const eventsBefore = own.events().length;
+      const outcome = processMessage(raw, { store: own, trackingOn: true, newId, profiles: profilesWithTemplates(accounts, configs), pots: potLinks(accounts, readJson<PotSettings>(storage.settings, POTS_KEY, {})) });
       // A card bill paid: say so, and a tap opens Credit cards.
-      const paid = storage.store
+      const paid = own
         .events()
         .slice(eventsBefore)
         .find((e) => e.type === 'card-payment');
       if (paid && paid.type === 'card-payment') {
-        const legs = storage.store.entries().filter((e) => e.transferId === paid.transferId);
+        const legs = own.entries().filter((e) => e.transferId === paid.transferId);
         const out = legs.find((e) => e.money.minor < 0) ?? legs[0];
         if (out) {
           const from = accounts.find((a) => a.id === out.accountId);
@@ -309,11 +327,11 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       // Keyword rules from Categories ("Auto-assign SMS that mention") pick the suggested category.
       const keywordRules = readJson<CategoryKeywordRule[]>(storage.settings, CATEGORY_RULES_KEY, []);
       if (outcome === 'candidate' && keywordRules.length) {
-        for (const c of storage.store.candidates().filter((x) => !known.has(x.id))) {
-          const pick = suggestWithRules({ merchant: c.merchant, body, minor: c.money.minor, suggested: c.suggestedCategoryId }, keywordRules, storage.store.categories());
+        for (const c of own.candidates().filter((x) => !known.has(x.id))) {
+          const pick = suggestWithRules({ merchant: c.merchant, body, minor: c.money.minor, suggested: c.suggestedCategoryId }, keywordRules, own.categories());
           if (pick === c.suggestedCategoryId) continue;
-          storage.store.removeCandidate(c.id);
-          storage.store.saveCandidate({ ...c, suggestedCategoryId: pick });
+          own.removeCandidate(c.id);
+          own.saveCandidate({ ...c, suggestedCategoryId: pick });
         }
       }
       return { outcome };
@@ -332,7 +350,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       const result = runThroughPipeline(sender, body, at);
       const candidate = result.outcome === 'candidate' ? storage.store.candidates().find((c) => !before.has(c.id)) : undefined;
       bump();
-      const big = candidate ? bigBill(storage.store.entries(), candidate.merchant, candidate.money.minor, candidate.money.currency) : null;
+      const big = candidate ? bigBill(own.entries(), candidate.merchant, candidate.money.minor, candidate.money.currency) : null;
       return candidate ? { ...result, candidate, ...(big ? { big } : {}) } : result;
     },
     [trackingOn, bump, runThroughPipeline, storage],
@@ -436,10 +454,13 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
 
   const saveAccount = useCallback(
     (account: Account) => {
-      storage.store.saveAccount(account);
+      // A new account made while looking at someone's money is theirs.
+      const isNew = !storage.store.accounts().some((a) => a.id === account.id);
+      const forThem = isNew && account.profileId === 'me' && scope !== 'me' && scope !== 'all';
+      storage.store.saveAccount(forThem ? { ...account, profileId: scope } : account);
       bump();
     },
-    [bump, storage],
+    [bump, storage, scope],
   );
 
   const removeAccount = useCallback(
@@ -556,7 +577,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     bump();
   }, [bump, storage]);
 
-  const accounts = useMemo(() => storage.store.accounts(), [version]);
+  const accounts = useMemo(() => view.accounts(), [version, view]);
   const categories = useMemo(() => {
     const hidden = new Set(readJson<string[]>(storage.settings, HIDDEN_CATEGORIES_KEY, []));
     return storage.store.categories().filter((c) => !hidden.has(c.id));
@@ -564,7 +585,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
   const candidates = useMemo(() => storage.store.candidates(), [version]);
   const events = useMemo(() => storage.store.events(), [version]);
   const netWorthByCurrency = useMemo(() => {
-    const entries = storage.store.entries();
+    const entries = view.entries();
     const totals: Partial<Record<CurrencyCode, number>> = {};
     for (const acc of accounts) {
       if (acc.kind === 'card') continue;
@@ -574,7 +595,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     return totals;
   }, [accounts, version]);
   const cardOwedByCurrency = useMemo(() => {
-    const entries = storage.store.entries();
+    const entries = view.entries();
     const owed: Partial<Record<CurrencyCode, number>> = {};
     for (const acc of accounts) {
       if (acc.kind !== 'card') continue;
@@ -585,7 +606,13 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
   }, [accounts, version]);
 
   const value: AppStateValue = {
-    store: storage.store,
+    store: view,
+    get rawStore() {
+      return storage.store;
+    },
+    scope,
+    setScope,
+    people,
     settings: storage.settings,
     signedIn,
     onboarded,
