@@ -33,12 +33,37 @@ export class CloudError extends Error {
 /** The app link Google sends the person back to. Add this exact address to the project's redirect list. */
 export const APP_REDIRECT = 'tijori://cloud';
 
-/** Trims and checks a project address and key. Returns null when either cannot be right. */
+/** The project address out of whatever was pasted: a bare host, a full link with a path (the callback URL, the REST URL), stray spaces. Null when it is no https address. */
+export function cleanUrl(url: string): string | null {
+  const u = url.replace(/\s+/g, '');
+  const m = /^(?:https:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?)(?:[/?#].*)?$/i.exec(u);
+  return m ? `https://${m[1]!.toLowerCase()}` : null;
+}
+
+/** The key as pasted, without the spaces and line breaks a phone's paste can add. Null when it is too short to be a key. */
+export function cleanKey(key: string): string | null {
+  const k = key.replace(/\s+/g, '');
+  return k.length >= 20 ? k : null;
+}
+
+/** A secret key opens the whole database past every rule. It must never be typed into a phone. */
+export const isSecretKey = (key: string): boolean => {
+  const k = key.replace(/\s+/g, '');
+  if (k.startsWith('sb_secret_')) return true;
+  const part = k.split('.')[1];
+  if (!k.startsWith('eyJ') || !part) return false;
+  try {
+    return (JSON.parse(text(fromBase64(part))) as { role?: unknown }).role === 'service_role';
+  } catch {
+    return false;
+  }
+};
+
+/** Tidies and checks a project address and key. Returns null when either cannot be right. */
 export function cleanConfig(url: string, anonKey: string): CloudConfig | null {
-  const u = url.trim().replace(/\/+$/, '');
-  const k = anonKey.trim();
-  if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(u) || k.length < 20 || /\s/.test(k)) return null;
-  return { url: u, anonKey: k };
+  const u = cleanUrl(url);
+  const k = cleanKey(anonKey);
+  return u && k && !isSecretKey(k) ? { url: u, anonKey: k } : null;
 }
 
 // One code a person pastes on a new phone: where the project is and, for a family member, a one-time invite.

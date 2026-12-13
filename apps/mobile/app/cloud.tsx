@@ -9,7 +9,7 @@ import { useAppState } from '../lib/app-state';
 import { usePersisted, writeJson } from '../lib/persisted';
 import { useTheme } from '../lib/theme';
 import { createInvite, members as listMembers, removeMember, setRole, type Member, type Role, type VaultInfo } from '../lib/cloud/api';
-import { APP_REDIRECT, cleanConfig, makePhoneCode, readCallback, readPhoneCode, type CloudConfig, type CloudSession } from '../lib/cloud/auth';
+import { APP_REDIRECT, cleanConfig, cleanKey, cleanUrl, isSecretKey, makePhoneCode, readCallback, readPhoneCode, type CloudConfig, type CloudSession } from '../lib/cloud/auth';
 import {
   CONFIG_KEY,
   PENDING_KEY,
@@ -181,8 +181,11 @@ function ProjectStep({ onSaved }: { onSaved: (invite?: string) => void }) {
       onSaved(got.invite);
       return;
     }
+    if (!cleanUrl(url)) return setError('The project URL is not right. It looks like https://abcd.supabase.co');
+    if (isSecretKey(key)) return setError('That is the secret key. Never use it on a phone. Paste the publishable (anon) key.');
+    if (!cleanKey(key)) return setError('The key is too short. Copy the whole publishable key, it starts with sb_publishable_ or eyJ.');
     const c = cleanConfig(url, key);
-    if (!c) return setError('Check the project URL (https://….supabase.co) and the anon key.');
+    if (!c) return setError('Check the project URL and the key.');
     writeJson(settings, CONFIG_KEY, c);
     onSaved();
   };
@@ -213,8 +216,8 @@ function ProjectStep({ onSaved }: { onSaved: (invite?: string) => void }) {
             <FormRow label="Project URL">
               <FormInput testID="cloud.url" value={url} onChange={setUrl} placeholder="https://xyz.supabase.co" raw keyboard="url" />
             </FormRow>
-            <FormRow label="Anon key" last>
-              <FormInput testID="cloud.key" value={key} onChange={setKey} placeholder="eyJ…" raw />
+            <FormRow label="Publishable key" last>
+              <FormInput testID="cloud.key" value={key} onChange={setKey} placeholder="sb_publishable_… or eyJ…" raw />
             </FormRow>
           </Card>
           <Card>
@@ -225,7 +228,7 @@ function ProjectStep({ onSaved }: { onSaved: (invite?: string) => void }) {
                 '2. In SQL Editor, run supabase/schema.sql from the Tijori code.',
                 '3. In Authentication, Sign In / Providers, turn on Google with a client ID and secret from Google Cloud.',
                 `4. In Authentication, URL Configuration, add ${APP_REDIRECT} to the redirect URLs.`,
-                '5. From Project Settings, API, copy the URL and the anon key here.',
+                '5. Tap Connect at the top of the Supabase project. Copy the Project URL and the Publishable key here. Never the secret key.',
               ].map((t) => (
                 <Text key={t} style={{ fontSize: 13, lineHeight: 19, color: p.sub }}>
                   {t}
