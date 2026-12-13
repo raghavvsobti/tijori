@@ -189,6 +189,8 @@ create policy records_change on public.records for update to authenticated using
 -- No delete rule on records: a deleted item stays as an empty marked row, so other phones learn it is gone.
 
 -- Table rights. Nobody signed out gets anything. Members and vaults are made only through the functions above.
+-- Signed-in people may use the public schema. Supabase grants this by default. Stated here so the file stands alone.
+grant usage on schema public to authenticated;
 revoke all on public.vaults, public.vault_members, public.vault_invites, public.records from anon, authenticated;
 grant select, update (name), delete on public.vaults to authenticated;
 grant select, update (role), delete on public.vault_members to authenticated;
