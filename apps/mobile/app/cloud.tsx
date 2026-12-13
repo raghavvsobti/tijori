@@ -9,7 +9,7 @@ import { useAppState } from '../lib/app-state';
 import { usePersisted, writeJson } from '../lib/persisted';
 import { useTheme } from '../lib/theme';
 import { createInvite, members as listMembers, removeMember, setRole, type Member, type Role, type VaultInfo } from '../lib/cloud/api';
-import { APP_REDIRECT, cleanConfig, cleanKey, cleanUrl, isSecretKey, makePhoneCode, readCallback, readPhoneCode, type CloudConfig, type CloudSession } from '../lib/cloud/auth';
+import { APP_REDIRECT, checkProject, cleanConfig, cleanKey, cleanUrl, isSecretKey, makePhoneCode, readCallback, readPhoneCode, type CloudConfig, type CloudSession } from '../lib/cloud/auth';
 import {
   CONFIG_KEY,
   PENDING_KEY,
@@ -164,6 +164,8 @@ const BUSY: Record<string, string> = {
 
 /** First step: where the family's cloud lives. One pasted code, or the project address and key. */
 function ProjectStep({ onSaved }: { onSaved: (invite?: string) => void }) {
+  const env = useCloudEnv();
+  const [checking, setChecking] = useState(false);
   const { p } = useTheme();
   const { settings } = useAppState();
   const [mode, setMode] = useState<'code' | 'keys'>('code');
@@ -172,13 +174,21 @@ function ProjectStep({ onSaved }: { onSaved: (invite?: string) => void }) {
   const [key, setKey] = useState('');
   const [error, setError] = useState('');
 
+  const saveChecked = async (config: CloudConfig, invite?: string) => {
+    setChecking(true);
+    const problem = await checkProject(config, env.http);
+    setChecking(false);
+    if (problem) return setError(problem);
+    writeJson(settings, CONFIG_KEY, config);
+    onSaved(invite);
+  };
+
   const save = () => {
     setError('');
     if (mode === 'code') {
       const got = readPhoneCode(code);
       if (!got) return setError('This code is not right. Copy the whole code, it starts with TJ1.');
-      writeJson(settings, CONFIG_KEY, got.config);
-      onSaved(got.invite);
+      void saveChecked(got.config, got.invite);
       return;
     }
     if (!cleanUrl(url)) return setError('The project URL is not right. It looks like https://abcd.supabase.co');
@@ -186,8 +196,7 @@ function ProjectStep({ onSaved }: { onSaved: (invite?: string) => void }) {
     if (!cleanKey(key)) return setError('The key is too short. Copy the whole publishable key, it starts with sb_publishable_ or eyJ.');
     const c = cleanConfig(url, key);
     if (!c) return setError('Check the project URL and the key.');
-    writeJson(settings, CONFIG_KEY, c);
-    onSaved();
+    void saveChecked(c);
   };
 
   return (
@@ -239,7 +248,7 @@ function ProjectStep({ onSaved }: { onSaved: (invite?: string) => void }) {
         </>
       )}
       {error ? <Text style={{ color: p.neg, fontSize: 14, paddingHorizontal: 4 }}>{error}</Text> : null}
-      <PrimaryButton testID="cloud.save-project" label="Next" disabled={mode === 'code' ? !code.trim() : !url.trim() || !key.trim()} onPress={save} />
+      <PrimaryButton testID="cloud.save-project" label={checking ? 'Checking the project…' : 'Next'} disabled={checking || (mode === 'code' ? !code.trim() : !url.trim() || !key.trim())} onPress={save} />
     </>
   );
 }

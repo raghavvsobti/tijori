@@ -66,6 +66,23 @@ export function cleanConfig(url: string, anonKey: string): CloudConfig | null {
   return u && k && !isSecretKey(k) ? { url: u, anonKey: k } : null;
 }
 
+/** Asks the project whether this key belongs to it and whether Google sign-in is on, before anyone leaves for Google. Returns null when all is well, else what to fix. */
+export async function checkProject(config: CloudConfig, http: HttpFetch): Promise<string | null> {
+  let res: Awaited<ReturnType<HttpFetch>>;
+  try {
+    res = await http(`${config.url}/auth/v1/settings`, { headers: { apikey: config.anonKey } });
+  } catch {
+    return 'Could not reach this project. Check the project URL and the internet.';
+  }
+  if (res.status === 401 || res.status === 403) return 'This key does not belong to this project. In Supabase tap Connect and copy the Publishable key again, whole.';
+  if (res.status === 404) return 'No Supabase project at this URL. Copy the Project URL again from Connect.';
+  if (!res.ok) return `The project answered HTTP ${res.status}. Try again in a minute.`;
+  const b = await body(res);
+  const external = (typeof b.external === 'object' && b.external !== null ? b.external : {}) as { google?: unknown };
+  if (external.google !== true) return 'Google sign-in is off in this project. In Supabase open Authentication, Sign In / Providers, Google, turn it on and save.';
+  return null;
+}
+
 // One code a person pastes on a new phone: where the project is and, for a family member, a one-time invite.
 const CODE_PREFIX = 'TJ1.';
 export interface PhoneCode {
@@ -145,7 +162,12 @@ function toSession(b: Record<string, unknown>, nowSeconds: number): CloudSession
 export async function exchangeCode(config: CloudConfig, code: string, verifier: string, nowSeconds: number, http: HttpFetch): Promise<CloudSession> {
   const res = await http(`${config.url}/auth/v1/token?grant_type=pkce`, { method: 'POST', headers: headers(config), body: JSON.stringify({ auth_code: code, code_verifier: verifier }) });
   const b = await body(res);
-  if (!res.ok) throw new CloudError(`Sign-in: ${said(b, res.status)}`, res.status, true);
+  if (!res.ok)
+    throw new CloudError(
+      /invalid api key/i.test(said(b, res.status)) ? 'Sign-in: this project refused the key saved in Tijori. Tap Use a different project and paste the Publishable key again, whole.' : `Sign-in: ${said(b, res.status)}`,
+      res.status,
+      true,
+    );
   return toSession(b, nowSeconds);
 }
 
