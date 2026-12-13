@@ -26,6 +26,7 @@ import { useNotificationLog } from '../../lib/notification-log';
 import type { UpcomingTag } from '../../lib/upcoming';
 import type { IconName, Tone } from '../../lib/theme';
 import { useAppState } from '../../lib/app-state';
+import { isLiveWeb } from '../../lib/cloud/where';
 import { BYAAZ_KEY, totals as byaazTotals, type ByaazLoan } from '../../lib/byaaz';
 import { useNetWorth } from '../../lib/use-networth';
 import { formatSigned } from '../../lib/format';
@@ -45,6 +46,8 @@ export default function Home() {
   const router = useRouter();
   const { p, design, demo, hidden, setHidden } = useTheme();
   const { width } = useWindowDimensions();
+  // The web app has no SMS: its entries come from the phones through Family sync.
+  const liveWeb = isLiveWeb();
   const { netWorthByCurrency, cardOwedByCurrency, candidates, trackingOn, accounts, store, categories, settings, version } = useAppState();
   const [budgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
   void version;
@@ -122,7 +125,7 @@ export default function Home() {
       }
     >
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Pill testID="home.tracking" label={trackingOn ? 'Tracking on' : 'Tracking paused'} dot={trackingOn ? p.on : warn.fg} onPress={() => router.replace('/settings')} />
+        {liveWeb ? null : <Pill testID="home.tracking" label={trackingOn ? 'Tracking on' : 'Tracking paused'} dot={trackingOn ? p.on : warn.fg} onPress={() => router.replace('/settings')} />}
         <Pill testID="home.recap" label="Today's recap" dot={p.accent} onPress={() => router.push('/recap')} />
         {demo ? <Pill testID="home.demo" label="Demo mode" dot={tone(p, 'orange').fg} onPress={() => router.replace('/settings')} /> : null}
       </View>
@@ -380,7 +383,7 @@ export default function Home() {
       <SectionHeader title="Recent" onSeeAll={() => router.replace('/activity')} testID="home.see-all" />
       <Card>
         {recent.length === 0 ? (
-          <Row leading={<IconTile name="sms" tint="blue" />} title="Nothing yet" meta="Bank SMS show up here as they arrive" last />
+          <Row leading={<IconTile name="sms" tint="blue" />} title="Nothing yet" meta={liveWeb ? 'Entries from your phones show up here' : 'Bank SMS show up here as they arrive'} last />
         ) : (
           recent.map((e, i) => {
             const look = categoryLook(e.categoryId, e.kind);
