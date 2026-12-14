@@ -12,12 +12,14 @@ import { isTestMode } from './test-mode';
 import { mix, useTheme } from './theme';
 import { onHold } from './lock-hold';
 import { deniedHaptic, tapHaptic } from './haptic';
-import { BLOCK_SHOTS_KEY, LOCK_AFTER_KEY, lockClock, lockLook, shouldLock } from './lock-look';
+import { BLOCK_SHOTS_KEY, LOCK_AFTER_KEY, LOCK_DOOR_KEY, greet, lockClock, lockDoor, lockLook, shouldLock, type LockDoorId } from './lock-look';
+import { SLIDE, SlideLockView } from '../components/lock-slide';
 import { setSecure } from '../modules/sms-reader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playUnlockHaptics, playUnlockSound, prepareUnlockSound } from './unlock-sound';
 
 export { withoutLock } from './lock-hold';
+export { greet } from './lock-look';
 
 export const APP_LOCK_KEY = 'appLock';
 export const UNLOCK_SOUND_KEY = 'unlockSound';
@@ -47,6 +49,8 @@ export function AppLock({ children }: { children: ReactNode }) {
   afterRef.current = after;
   const leftAt = useRef<number | null>(null);
   const [blockShots] = usePersisted<boolean>(settings, BLOCK_SHOTS_KEY, false);
+  const [savedDoor] = usePersisted<string>(settings, LOCK_DOOR_KEY, 'wheel');
+  const slides = lockDoor(savedDoor) === 'slide';
   useEffect(() => setSecure(blockShots), [blockShots]);
   const soundRef = useRef(sound);
   soundRef.current = sound;
@@ -119,6 +123,8 @@ export function AppLock({ children }: { children: ReactNode }) {
 
   // What is inside the safe: a warm light as the door cracks open, and the app easing forward into place.
   const settle = open.interpolate({ inputRange: [0, OPEN.swing + 0.08, 0.96, 1], outputRange: [0.86, 0.86, 1.012, 1], easing: Easing.out(Easing.cubic) });
+  // Behind the sliding door the app waits a little to the right and draws level as the door rolls off.
+  const drift = open.interpolate({ inputRange: [0, SLIDE.go, SLIDE.land, 1], outputRange: [26, 26, 0, 0], easing: Easing.out(Easing.cubic) });
   const win = useWindowDimensions();
 
   // Test builds on the web have no fingerprint: a 'tijori-test-lock' event shows the lock so the opening can be watched.
@@ -148,8 +154,8 @@ export function AppLock({ children }: { children: ReactNode }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <Animated.View style={{ flex: 1, ...(opening ? { transform: [{ scale: settle }] } : {}) }}>{children}</Animated.View>
-      {opening ? <SafeInside open={open} width={win.width} height={win.height} /> : null}
+      <Animated.View style={{ flex: 1, ...(opening ? { transform: slides ? [{ translateX: drift }] : [{ scale: settle }] } : {}) }}>{children}</Animated.View>
+      {opening && !slides ? <SafeInside open={open} width={win.width} height={win.height} /> : null}
       {showing || opening || demo || (enabled && onboarded && supported === null) ? (
         <LockView failed={failed} scanning={scanning} canUnlock={supported === true || demo} onUnlock={demo ? openDemo : () => void ask()} open={opening ? open : undefined} />
       ) : null}
@@ -167,16 +173,7 @@ export function playOpen(open: Animated.Value, done: () => void): void {
   AccessibilityInfo.isReduceMotionEnabled().then(run, () => run(false));
 }
 
-/** The lock screen itself. The themed designs lock behind the hero colour, Basic keeps its plain page. */
-export function LockView({
-  failed,
-  scanning,
-  canUnlock,
-  onUnlock,
-  open,
-  size,
-  click,
-}: {
+export interface LockViewProps {
   /** The web app draws the door across the whole browser window, which its pages never see the true size of. */
   size?: { width: number; height: number } | undefined;
   /** True where the door opens with a click, not a fingerprint: the web app. */
@@ -186,9 +183,23 @@ export function LockView({
   scanning?: boolean;
   canUnlock: boolean;
   onUnlock: () => void;
-  /** 0 to 1 while the door opens: the dial turns, then the whole screen swings away on its left hinges. */
+  /** 0 to 1 while the door opens. */
   open?: Animated.Value | undefined;
-}) {
+  /** True for a picture of the door, as in the chooser: nothing in it takes a touch. */
+  still?: boolean | undefined;
+  /** Which door to draw. Left out, it is the one chosen in Settings. */
+  door?: LockDoorId | undefined;
+}
+
+/** The lock screen, in the door design the user chose. */
+export function LockView(props: LockViewProps) {
+  const { settings } = useAppState();
+  const [saved] = usePersisted<string>(settings, LOCK_DOOR_KEY, 'wheel');
+  return (props.door ?? lockDoor(saved)) === 'slide' ? <SlideLockView {...props} /> : <WheelLockView {...props} />;
+}
+
+/** The vault wheel door. The themed designs lock behind the hero colour, Basic keeps its plain page. */
+function WheelLockView({ failed, scanning, canUnlock, onUnlock, open, size, click, still }: LockViewProps) {
   const { p, design } = useTheme();
   const look = lockLook(p.modern ? design : 'basic');
   const win = useWindowDimensions();
@@ -285,8 +296,8 @@ export function LockView({
   useEffect(() => setGreeting(greet(new Date().getHours())), []);
   return (
     <Animated.View
-      testID="lock.screen"
-      pointerEvents={open ? 'none' : 'auto'}
+      testID={still ? undefined : 'lock.screen'}
+      pointerEvents={open || still ? 'none' : 'auto'}
       onTouchStart={(e) => {
         if (!idle) return;
         tapHaptic();
@@ -346,7 +357,7 @@ export function LockView({
         </Text>
       </Animated.View>
       {/* the wheel is the button: its hub carries the fingerprint */}
-      {canUnlock && idle ? (
+      {canUnlock && idle && !still ? (
         <Pressable
           testID="lock.unlock"
           onPress={onUnlock}
@@ -409,13 +420,4 @@ function DoorDust({ open, cx, cy, reach, colors }: { open: Animated.Value; cx: n
       })}
     </View>
   );
-}
-
-/** The small line above the title, by the hour on the phone's clock. */
-export function greet(hour: number): string {
-  if (hour < 5) return 'Up late';
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  if (hour < 22) return 'Good evening';
-  return 'Good night';
 }

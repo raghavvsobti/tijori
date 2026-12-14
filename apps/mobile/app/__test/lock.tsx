@@ -3,12 +3,13 @@ import { Animated, View } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { Text } from '../../components/text';
 import { LockView, playOpen } from '../../lib/app-lock';
+import { lockDoor } from '../../lib/lock-look';
 import { isTestMode } from '../../lib/test-mode';
 import { savedTheme, useTheme } from '../../lib/theme';
 
 /** Test builds only: the lock screen on its own, because tests never have a fingerprint to lock behind. Touching unlock plays the door opening. */
 export default function TestLock() {
-  const { failed, design, dark, scanning } = useLocalSearchParams<{ failed?: string; design?: string; dark?: string; scanning?: string }>();
+  const { failed, design, dark, scanning, door } = useLocalSearchParams<{ failed?: string; design?: string; dark?: string; scanning?: string; door?: string }>();
   const theme = useTheme();
   // ?design=safegreen&dark=1 dresses the door, so every theme's lock can be looked at
   useEffect(() => {
@@ -29,6 +30,7 @@ export default function TestLock() {
           failed={failed === '1'}
           scanning={scanning === '1'}
           canUnlock
+          door={door ? lockDoor(door) : undefined}
           onUnlock={() => {
             setState('opening');
             playOpen(open, () => setState('open'));

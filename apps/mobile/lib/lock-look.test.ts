@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lockAfterLabel, lockClock, lockLook, nextLockAfter, shouldLock } from './lock-look';
+import { lockAfterLabel, lockClock, lockLook, nextLockAfter, shouldLock, LOCK_DOORS, drumFaces, greet, lockDoor } from './lock-look';
 import { frostFern, icicles, snowflake } from './weather';
 
 describe('lockLook', () => {
@@ -60,5 +60,24 @@ describe('lock delay', () => {
     expect(nextLockAfter(0)).toBe(60);
     expect(nextLockAfter(300)).toBe(0);
     expect(nextLockAfter(7)).toBe(0);
+  });
+});
+
+describe('the door designs', () => {
+  it('keeps the vault wheel first and unknown choices fall back to it', () => {
+    expect(LOCK_DOORS[0].id).toBe('wheel');
+    expect(lockDoor(null)).toBe('wheel');
+    expect(lockDoor('')).toBe('wheel');
+    expect(lockDoor('a door from a newer app')).toBe('wheel');
+    expect(lockDoor('slide')).toBe('slide');
+    expect(new Set(LOCK_DOORS.map((d) => d.id)).size).toBe(LOCK_DOORS.length);
+  });
+  it('puts the clock on four drums', () => {
+    expect(drumFaces('12:07')).toEqual(['1', '2', '0', '7']);
+    expect(drumFaces('9:07')).toEqual([' ', '9', '0', '7']);
+    expect(drumFaces('')).toEqual([' ', ' ', ' ', ' ']);
+  });
+  it('greets by the hour', () => {
+    expect([greet(2), greet(9), greet(13), greet(19), greet(23)]).toEqual(['Up late', 'Good morning', 'Good afternoon', 'Good evening', 'Good night']);
   });
 });

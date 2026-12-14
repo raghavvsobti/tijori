@@ -45,6 +45,7 @@ export default function RootLayout() {
             <Stack.Screen name="add-log" options={{ presentation: 'modal' }} />
             <Stack.Screen name="audit" options={{ presentation: 'modal' }} />
             <Stack.Screen name="claude" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="lock-door" options={{ presentation: 'modal' }} />
             <Stack.Screen name="invoices" options={{ presentation: 'modal' }} />
             <Stack.Screen name="invoice" options={{ presentation: 'modal' }} />
             <Stack.Screen name="invoice-edit" options={{ presentation: 'modal' }} />

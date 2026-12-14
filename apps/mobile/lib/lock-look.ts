@@ -106,3 +106,31 @@ export function shouldLock(leftAtMs: number | null, nowMs: number, afterSec: num
   const away = nowMs - leftAtMs;
   return afterSec <= 0 || away < 0 || away >= afterSec * 1000;
 }
+
+export const LOCK_DOOR_KEY = 'lockDoor';
+/** The doors Tijori can lock behind. New designs are added to this list, and the chooser in Settings picks them up. */
+export const LOCK_DOORS = [
+  { id: 'wheel', name: 'Vault wheel', line: 'A round dial and a brass wheel. The door swings open on its hinges.' },
+  { id: 'slide', name: 'Strongroom', line: 'Number drums tell the time, then spell OPEN. The door rolls away to the left.' },
+] as const;
+export type LockDoorId = (typeof LOCK_DOORS)[number]['id'];
+
+/** The saved door, or the first one when nothing or something unknown is saved. */
+export function lockDoor(saved: string | null | undefined): LockDoorId {
+  return LOCK_DOORS.find((d) => d.id === saved)?.id ?? 'wheel';
+}
+
+/** What the four number drums show while locked: the clock's digits, with a blank drum before a one-digit hour. */
+export function drumFaces(time: string): [string, string, string, string] {
+  const d = time.replace(':', '').padStart(4, ' ').slice(-4);
+  return [d[0]!, d[1]!, d[2]!, d[3]!];
+}
+
+/** The small line above the title, by the hour on the phone's clock. */
+export function greet(hour: number): string {
+  if (hour < 5) return 'Up late';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  if (hour < 22) return 'Good evening';
+  return 'Good night';
+}

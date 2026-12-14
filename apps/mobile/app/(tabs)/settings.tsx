@@ -4,7 +4,7 @@ import { SESSION_KEY } from '../../lib/cloud/cloud';
 import type { CloudSession } from '../../lib/cloud/auth';
 import { useCloudEnv } from '../../lib/cloud/use-cloud';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BLOCK_SHOTS_KEY, LOCK_AFTER_KEY, lockAfterLabel, nextLockAfter } from '../../lib/lock-look';
+import { BLOCK_SHOTS_KEY, LOCK_AFTER_KEY, LOCK_DOORS, LOCK_DOOR_KEY, lockAfterLabel, lockDoor, nextLockAfter } from '../../lib/lock-look';
 import { findTransferFixes } from '@tijori/core';
 import { AppState, Linking, Platform, View } from 'react-native';
 import { Text } from '../../components/text';
@@ -87,6 +87,7 @@ export default function Settings() {
   const [lockOn, setLockOn] = usePersisted<boolean>(settings, APP_LOCK_KEY, true);
   const [lockAfter, setLockAfter] = usePersisted<number>(settings, LOCK_AFTER_KEY, 0);
   const [blockShots, setBlockShots] = usePersisted<boolean>(settings, BLOCK_SHOTS_KEY, false);
+  const [savedDoor] = usePersisted<string>(settings, LOCK_DOOR_KEY, 'wheel');
   const [lockSound, setLockSound] = usePersisted<boolean>(settings, UNLOCK_SOUND_KEY, true);
   const [lockable, setLockable] = useState(false);
   const [simple, setSimple] = usePersisted<boolean>(settings, 'simpleMode', false);
@@ -227,6 +228,17 @@ export default function Settings() {
         ) : null}
         {Platform.OS === 'web' ? (
           <SettingRow testID="settings.webDoor" icon="lock" iconTone="purple" label="Vault door" hint="The safe door stands in front each time you open Tijori here. The wheel opens it" switchValue={webDoor} onSwitch={setWebDoor} />
+        ) : null}
+        {(lockable && lockOn) || (Platform.OS === 'web' && webDoor) ? (
+          <SettingRow
+            testID="settings.lockDoor"
+            icon="lock"
+            iconTone="orange"
+            label="Door design"
+            hint="How the lock screen looks and opens"
+            value={LOCK_DOORS.find((d) => d.id === lockDoor(savedDoor))!.name}
+            onPress={() => router.push('/lock-door')}
+          />
         ) : null}
         <SettingRow testID="settings.hide" icon="eyeOff" iconTone="gray" label="Hide amounts" hint="Shows •••• instead of numbers. The eye on Home does the same" switchValue={hidden} onSwitch={setHidden} />
         <SettingRow

@@ -20,6 +20,7 @@ export const LAST_BACKUP_KEY = 'lastBackupAt';
  *  Add new keys here when a feature starts storing something. */
 export const KNOWN_SETTING_KEYS = [
   'appLock',
+  'lockDoor',
   'billSplits',
   'byaazLoans',
   'byaazInvoiceNo',

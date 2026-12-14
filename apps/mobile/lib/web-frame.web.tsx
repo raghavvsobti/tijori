@@ -5,6 +5,7 @@ import { formatMoney, isEarning, money } from '@tijori/core';
 import { Text } from '../components/text';
 import { BrandMark, Card, Icon, Row } from '../components/ui';
 import { LockView, playOpen } from './app-lock';
+import { LOCK_DOOR_KEY, lockDoor } from './lock-look';
 import { doorShutting } from './lock-hold';
 import { useAppState } from './app-state';
 import { signOutHere } from './cloud/leave';
@@ -222,6 +223,8 @@ function WebDoor() {
   const { p } = useTheme();
   const { settings } = useAppState();
   const [on] = usePersisted<boolean>(settings, DOOR_KEY, true);
+  const [savedDoor] = usePersisted<string>(settings, LOCK_DOOR_KEY, 'wheel');
+  const slides = lockDoor(savedDoor) === 'slide';
   const live = isLiveWeb();
   const [shut, setShut] = useState(() => live && doorShut);
   const [opening, setOpening] = useState(false);
@@ -274,7 +277,7 @@ function WebDoor() {
   const wall = open.interpolate({ inputRange: [0, OPEN.swing + 0.1, 0.96, 1], outputRange: [1, 1, 0, 0] });
   return (
     <View testID="web.door" style={{ position: 'fixed' as never, top: 0, left: 0, right: 0, bottom: 0, zIndex: 10050 }} pointerEvents={opening ? 'none' : 'auto'}>
-      <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: p.dark ? '#050807' : '#14110D', opacity: opening ? wall : 1 }} />
+      <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: p.dark ? '#050807' : '#14110D', opacity: opening ? (slides ? 0 : wall) : 1 }} />
       <LockView failed={false} canUnlock onUnlock={unlock} open={opening ? open : undefined} size={size} click />
     </View>
   );
