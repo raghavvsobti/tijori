@@ -7,3 +7,5 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
 
 /** True on a wide browser window, where the web app shows its side menu. Never on a phone. */
 export const useWide = (): boolean => false;
+/** True where the web sign-in page has room for two halves. Never on a phone. */
+export const useSplit = (): boolean => false;

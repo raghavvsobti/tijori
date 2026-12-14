@@ -11,7 +11,7 @@ import { appRedirect, builtInConfig, isLiveWeb } from '../lib/cloud/where';
 import { writeJson } from '../lib/persisted';
 import { useAppState } from '../lib/app-state';
 import { useTheme, type IconName } from '../lib/theme';
-import { useWide } from '../lib/web-frame';
+import { useSplit } from '../lib/web-frame';
 
 /** The web app's front door: Google only. The data comes from the family Tijori, opened with its passphrase. */
 function WebGate() {
@@ -20,7 +20,7 @@ function WebGate() {
   const env = useCloudEnv();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const wide = useWide();
+  const wide = useSplit();
   const go = async () => {
     setError('');
     const config = cloudConfig(env.settings) ?? builtInConfig();

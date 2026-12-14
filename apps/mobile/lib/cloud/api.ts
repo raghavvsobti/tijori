@@ -80,6 +80,12 @@ export async function createVault(c: Conn, name: string, lock: KeyLock): Promise
   return String(await call(c, 'rpc/create_vault', { method: 'POST', body: { p_name: name, p_key_salt: lock.salt, p_key_wrap: lock.wrap, p_key_rounds: lock.rounds } }));
 }
 
+/** Owner only: puts a new lock (a new passphrase) on the family key. Throws when the database changed nothing. */
+export async function setVaultLock(c: Conn, vaultId: string, lock: KeyLock): Promise<void> {
+  const rows = await call(c, `vaults?id=eq.${q(vaultId)}`, { method: 'PATCH', body: { key_salt: lock.salt, key_wrap: lock.wrap, key_rounds: lock.rounds }, prefer: 'return=representation' });
+  if (!Array.isArray(rows) || rows.length === 0) throw new CloudError('Only the owner can change the passphrase.', 403);
+}
+
 /** Uses a one-time invite. Returns the id of the Tijori joined. */
 export async function joinVault(c: Conn, invite: string): Promise<string> {
   return String(await call(c, 'rpc/join_vault', { method: 'POST', body: { p_token: invite } }));

@@ -5,7 +5,7 @@ import { wipeAll } from '../backup';
 import { readJson, writeJson } from '../persisted';
 import { createInvite, members, removeMember, setRole } from './api';
 import { makePhoneCode, readPhoneCode } from './auth';
-import { CONFIG_KEY, PENDING_KEY, SESSION_KEY, VAULT_KEY, beginSignIn, connect, createAndLink, finishSignIn, linkedVault, listVaults, openAndLink, signOut, syncNow, unlink, type CloudEnv } from './cloud';
+import { CONFIG_KEY, PENDING_KEY, SESSION_KEY, VAULT_KEY, beginSignIn, changePassphrase, connect, createAndLink, finishSignIn, linkedVault, listVaults, openAndLink, signOut, syncNow, unlink, type CloudEnv } from './cloud';
 import { FakeCloud } from './fake-server';
 import { subtlePort } from './port-subtle';
 import { WrongPassphrase } from './vault-key';
@@ -178,6 +178,35 @@ describe('cloud sync, end to end against a stand-in server', () => {
     expect(v!.role).toBe('owner');
     await openAndLink(two.env, v!, 'passphrase one');
     expect(ids(two)).toEqual(['e1']);
+  });
+
+  it('the owner changes the passphrase from a linked phone. New phones need the new one, linked phones keep working', async () => {
+    const server = new FakeCloud();
+    const one = phone(server, { accounts: [acct('acc1')], categories: [], rules: [], entries: [entry('e1', 100)] });
+    await signedIn(server, one, 'me@gmail.com');
+    await createAndLink(one.env, 'Mine', 'passphrase one');
+    await changePassphrase(one.env, 'passphrase two');
+    const two = phone(server);
+    await signedIn(server, two, 'me@gmail.com');
+    const [v] = await listVaults(two.env);
+    await expect(openAndLink(two.env, v!, 'passphrase one')).rejects.toBeInstanceOf(WrongPassphrase);
+    await openAndLink(two.env, v!, 'passphrase two');
+    expect(ids(two)).toEqual(['e1']);
+    expect((await syncNow(one.env))!.ok).toBe(true);
+  });
+
+  it('someone who is not the owner cannot change the passphrase', async () => {
+    const server = new FakeCloud();
+    const one = phone(server, { accounts: [acct('acc1')], categories: [], rules: [], entries: [entry('e1', 100)] });
+    await signedIn(server, one, 'me@gmail.com');
+    await createAndLink(one.env, 'Mine', 'passphrase one');
+    const { conn } = await connect(one.env);
+    const two = phone(server);
+    await signedIn(server, two, 'mom@gmail.com', await createInvite(conn, linkedVault(one.storage.settings)!.id, 'member'));
+    const [v] = await listVaults(two.env);
+    await openAndLink(two.env, v!, 'passphrase one');
+    await expect(changePassphrase(two.env, 'passphrase two')).rejects.toThrow('Only the owner');
+    await openAndLink(phone(server).env, v!, 'passphrase one').catch(() => undefined);
   });
 
   it('renews the sign-in when it runs out, and asks to sign in again when that is refused', async () => {

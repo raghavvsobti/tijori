@@ -18,6 +18,7 @@ import {
   STATUS_KEY,
   VAULT_KEY,
   beginSignIn,
+  changePassphrase,
   connect,
   createAndLink,
   finishSignIn,
@@ -112,7 +113,8 @@ export default function CloudScreen() {
   const step = !config ? 'project' : !session ? 'google' : !vault ? 'pick' : 'linked';
 
   return (
-    <SheetScreen testID="cloud.screen" title="Family sync" left={<NavLink label="Done" bold onPress={close} testID="cloud.close" />}>
+    // The web app has nothing to show before its family Tijori is open: no way out of this page but Sign out.
+    <SheetScreen testID="cloud.screen" title="Family sync" left={isLiveWeb() && !vault ? undefined : <NavLink label="Done" bold onPress={close} testID="cloud.close" />}>
       {busy ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 }}>
           <ActivityIndicator color={p.accent} />
@@ -192,6 +194,7 @@ const BUSY: Record<string, string> = {
   invite: 'Making an invite…',
   members: 'Loading the family…',
   follow: 'Opening their Tijori. This takes a few seconds.',
+  repass: 'Locking the family key with the new passphrase…',
 };
 
 /** First step: where the family's cloud lives. One pasted code, or the project address and key. */
@@ -313,7 +316,8 @@ function PickStep({ session, fromSignIn, busy, run, onJoined }: { session: Cloud
       try {
         await openAndLink(env, v, pass);
       } catch (e) {
-        if (e instanceof WrongPassphrase) throw new Error('That passphrase does not open this Tijori. Ask the owner for it.');
+        if (e instanceof WrongPassphrase)
+          throw new Error('That passphrase does not open this Tijori. Tap the eye to see what you typed: capital letters and spaces inside count. The owner can set a new one on a linked phone: Family sync, Change passphrase.');
         throw e;
       }
       setPass('');
@@ -409,13 +413,57 @@ function PickStep({ session, fromSignIn, busy, run, onJoined }: { session: Cloud
         )
       ) : null}
 
-      <FollowSection busy={busy} run={run} />
+      {isLiveWeb() ? null : <FollowSection busy={busy} run={run} />}
       <NavLink label="Sign out" onPress={() => void run('signin', () => signOutHere(env))} testID="cloud.signout" />
     </>
   );
 }
 
 /** Linked: how sync is going, the family and their roles, invites, and the way out. */
+/** Owner only: a new passphrase for the family Tijori. For when the old one is forgotten or does not open on a new phone. */
+function NewPassphrase({ busy, run, setMsg }: { busy: string; run: Run; setMsg: (m: string) => void }) {
+  const { p } = useTheme();
+  const env = useCloudEnv();
+  const [open, setOpen] = useState(false);
+  const [pass, setPass] = useState('');
+  const [pass2, setPass2] = useState('');
+  const ready = pass.trim().length >= MIN_PASSPHRASE && pass === pass2;
+  const save = () =>
+    run('repass', async () => {
+      await changePassphrase(env, pass);
+      setPass('');
+      setPass2('');
+      setOpen(false);
+      setMsg('New passphrase set. Use it on the next phone or on the web.');
+    });
+  return (
+    <>
+      <GroupLabel>Passphrase</GroupLabel>
+      {open ? (
+        <>
+          <Card>
+            <FormRow label="New passphrase">
+              <FormInput testID="cloud.repass" value={pass} onChange={setPass} placeholder={`At least ${MIN_PASSPHRASE} characters`} secure />
+            </FormRow>
+            <FormRow label="Again" last>
+              <FormInput testID="cloud.repass2" value={pass2} onChange={setPass2} placeholder="Same passphrase" secure />
+            </FormRow>
+          </Card>
+          {pass2 && pass !== pass2 ? <Text style={{ color: p.neg, fontSize: 14, paddingHorizontal: 4 }}>The two passphrases do not match.</Text> : null}
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, paddingHorizontal: 4 }}>
+            Phones already linked keep working. A new phone or the web app needs this new passphrase. The old one stops opening the Tijori. Write it down.
+          </Text>
+          <PrimaryButton testID="cloud.repass-save" label={busy === 'repass' ? 'Locking again…' : 'Set new passphrase'} disabled={!ready || !!busy} onPress={() => void save()} />
+        </>
+      ) : (
+        <Card>
+          <SettingRow testID="cloud.repass-open" icon="lock" iconTone="orange" label="Change passphrase" hint="Forgot it, or it does not open on another phone" onPress={() => setOpen(true)} last />
+        </Card>
+      )}
+    </>
+  );
+}
+
 function LinkedStep({ vault, config, session, status, busy, run, setMsg }: { vault: LinkedVault; config: CloudConfig; session: CloudSession; status: CloudStatus | null; busy: string; run: Run; setMsg: (m: string) => void }) {
   const { p } = useTheme();
   const env = useCloudEnv();
@@ -576,6 +624,8 @@ function LinkedStep({ vault, config, session, status, busy, run, setMsg }: { vau
           )}
         </>
       ) : null}
+
+      {owner ? <NewPassphrase busy={busy} run={run} setMsg={setMsg} /> : null}
 
       <FollowSection busy={busy} run={run} />
 

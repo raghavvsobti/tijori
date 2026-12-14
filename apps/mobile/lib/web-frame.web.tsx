@@ -18,12 +18,19 @@ import { useUpcoming } from './use-upcoming';
 
 /** On a narrow window the web app is a phone-wide column, so every page looks as it does on the phone. */
 export const FRAME_WIDTH = 480;
-/** From this window width up the web app is a desktop app: a side menu, the page, and a summary beside it. */
-export const WIDE_FROM = 1000;
+/** From this window width up (a tablet held upright) the web app has a side menu. Below it, it is the phone app. */
+export const WIDE_FROM = 600;
+/** A tablet gets a slim rail of icons. From here up (a tablet on its side, a small laptop) the menu has names too. */
+const FULL_FROM = 1000;
+/** A big screen also gets the summary beside the page. */
 const RAIL_FROM = 1340;
+/** The sign-in page splits in two from here. */
+const SPLIT_FROM = 900;
 const SIDE = 252;
-const MAIN = 660;
+const SLIM = 80;
 const RAIL = 348;
+/** How wide the page itself is: roomy on a small desk, a touch narrower when the summary sits beside it. */
+const mainWidth = (real: number): number => (real >= RAIL_FROM ? 660 : real >= FULL_FROM ? Math.min(760, real - SIDE - 2) : Math.min(720, real - SLIM - 2));
 
 /** Pages that stand alone, before the app proper: no side menu around them. */
 const BARE = ['/sign-in', '/setup', '/tour', '/sms-in', '/notif-open', '/lock'];
@@ -31,7 +38,7 @@ const BARE = ['/sign-in', '/setup', '/tour', '/sms-in', '/notif-open', '/lock'];
 // Every page sizes its art from the window: tell them the width of the column they sit in, not the monitor's.
 type Dim = { width: number; height: number; scale: number; fontScale: number };
 let shellOn = false;
-const columnWidth = (real: number): number => (shellOn && real >= WIDE_FROM ? MAIN : Math.min(real, FRAME_WIDTH));
+const columnWidth = (real: number): number => (shellOn && real >= WIDE_FROM ? mainWidth(real) : Math.min(real, FRAME_WIDTH));
 const clamp = (d: Dim): Dim => {
   const width = columnWidth(d.width);
   return width === d.width ? d : { ...d, width };
@@ -68,8 +75,10 @@ function useRealWidth(): number {
   return w;
 }
 
-/** True on a wide browser window, where the web app shows its side menu. */
+/** True on a tablet or wider window, where the web app shows its side menu. */
 export const useWide = (): boolean => useRealWidth() >= WIDE_FROM;
+/** True where the sign-in page has room for two halves. */
+export const useSplit = (): boolean => useRealWidth() >= SPLIT_FROM;
 
 /** The web app's frame. Narrow window: a phone-wide column. Wide window: side menu, page, summary. */
 export function PhoneFrame({ children }: { children: ReactNode }) {
@@ -84,7 +93,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   shellOn = !bare;
 
   // The sign-in page lays itself out across a wide window.
-  if (wide && pathname === '/sign-in' && isLiveWeb()) return <View style={{ flex: 1, backgroundColor: p.bg }}>{children}</View>;
+  if (real >= SPLIT_FROM && pathname === '/sign-in' && isLiveWeb()) return <View style={{ flex: 1, backgroundColor: p.bg }}>{children}</View>;
 
   if (!shell) {
     // Before the app proper (setup, the tour, linking the family Tijori): one panel. On a wide window it floats in the middle.
@@ -98,7 +107,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
             overflow: 'hidden',
             backgroundColor: p.bg,
             boxShadow: '0 0 40px rgba(0,0,0,0.18)',
-            ...(wide ? { flexGrow: 0, flexBasis: 'auto', height: '92%', maxHeight: 900, borderRadius: 28 } : {}),
+            ...(wide ? { flexGrow: 0, flexBasis: 'auto', height: '94%', maxHeight: 900, borderRadius: 28 } : {}),
           }}
         >
           {children}
@@ -109,8 +118,8 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   const rail = real >= RAIL_FROM;
   return (
     <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', backgroundColor: p.bg }}>
-      <Sidebar />
-      <View testID="web.main" style={{ width: MAIN, overflow: 'hidden', backgroundColor: p.bg, borderLeftWidth: 1, borderRightWidth: 1, borderColor: p.line }}>
+      <Sidebar slim={real < FULL_FROM} />
+      <View testID="web.main" style={{ width: mainWidth(real), overflow: 'hidden', backgroundColor: p.bg, borderLeftWidth: 1, borderRightWidth: 1, borderColor: p.line }}>
         {children}
       </View>
       {rail ? <Rail /> : null}
@@ -119,7 +128,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
 }
 
 /** The side menu: every main page, search and a way to add an entry. */
-function Sidebar() {
+function Sidebar({ slim }: { slim: boolean }) {
   const { p } = useTheme();
   const router = useRouter();
   const pathname = usePathname();
@@ -150,8 +159,58 @@ function Sidebar() {
       </Text>
     </Pressable>
   );
+  // A tablet's rail: the same pages as icons with a small name under each.
+  const slimItem = (key: string, label: string, icon: IconName, on: boolean, onPress: () => void) => (
+    <Pressable
+      key={key}
+      testID={`side.${key}`}
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      onHoverIn={() => setHover(key)}
+      onHoverOut={() => setHover((h) => (h === key ? '' : h))}
+      style={{ alignItems: 'center', justifyContent: 'center', gap: 3, height: 56, borderRadius: 14, backgroundColor: on ? p.fill : hover === key ? p.card : 'transparent' }}
+    >
+      <Icon name={icon} size={22} color={on ? p.accent : p.sub} width={on ? 2.1 : 1.8} />
+      <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: on ? '700' : '500', color: on ? p.text : p.sub }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
   const syncLine = !vault ? 'Not linked yet' : status?.needsLogin ? 'Sign in again' : status && !status.ok ? 'Sync needs a look' : status ? `Synced ${status.at.slice(11, 16)}` : 'Linked';
   const syncBad = !!vault && !!status && (!status.ok || !!status.needsLogin);
+  if (slim) {
+    return (
+      <View testID="web.side" style={{ width: SLIM, paddingHorizontal: 8, paddingTop: 18, paddingBottom: 14, gap: 10, alignItems: 'stretch' }}>
+        <Pressable onPress={() => go('/')} accessibilityRole="link" accessibilityLabel="Tijori, home" style={{ alignItems: 'center' }}>
+          <BrandMark size={40} />
+        </Pressable>
+        <Pressable
+          testID="side.add"
+          accessibilityRole="button"
+          accessibilityLabel="Add entry"
+          onPress={() => router.push('/add-log')}
+          style={{ alignSelf: 'center', width: 48, height: 48, borderRadius: 24, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}
+        >
+          <Icon name="plus" size={22} color={p.onAccent} width={2.4} />
+        </Pressable>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 2 }} showsVerticalScrollIndicator={false}>
+          {slimItem('search', 'Search', 'search', pathname === '/search', () => router.push('/search'))}
+          {TABS.map((t) => slimItem(t.key, t.label, t.icon, pathname === t.href, () => go(t.href)))}
+        </ScrollView>
+        <Pressable
+          testID="side.sync"
+          accessibilityRole="link"
+          accessibilityLabel={`Family sync, ${syncLine}`}
+          onPress={() => router.push('/cloud')}
+          style={{ alignSelf: 'center', width: 48, height: 48, borderRadius: 14, borderWidth: 1, borderColor: p.line, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="cloud" size={20} color={syncBad ? p.neg : p.accent} />
+        </Pressable>
+      </View>
+    );
+  }
   return (
     <View testID="web.side" style={{ width: SIDE, paddingHorizontal: 14, paddingTop: 22, paddingBottom: 16, gap: 14 }}>
       <Pressable onPress={() => go('/')} accessibilityRole="link" accessibilityLabel="Tijori, home" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 }}>

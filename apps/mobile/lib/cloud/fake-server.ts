@@ -110,6 +110,13 @@ export class FakeCloud {
         return reply(204, null);
       }
     }
+    if (path === 'vaults' && method === 'PATCH') {
+      const v = this.vaults.get(q('id'));
+      // like the database rule: only the owner's update touches a row
+      if (!v || this.role(v.id, me) !== 'owner') return reply(200, []);
+      Object.assign(v, body);
+      return reply(200, [v]);
+    }
     if (path === 'records' && method === 'GET') {
       const vault = q('vault_id');
       if (!this.role(vault, me)) return reply(200, []);

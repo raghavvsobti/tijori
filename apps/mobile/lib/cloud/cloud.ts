@@ -2,12 +2,12 @@ import type { CaptureStore, Settings, StoreSeed } from '@tijori/capture';
 import type { HttpFetch } from '../brokers';
 import { nowLocal } from '../clock';
 import { readJson, touch, writeJson } from '../persisted';
-import { canWrite, createVault, joinVault, myVaults, pullRows, pushRows, type Conn, type Role, type VaultInfo } from './api';
+import { canWrite, createVault, joinVault, setVaultLock, myVaults, pullRows, pushRows, type Conn, type Role, type VaultInfo } from './api';
 import { CloudError, exchangeCode, googleSignInUrl, newPkce, refreshSession, sessionStale, signOutRemote, type CloudConfig, type CloudSession } from './auth';
 import { SHARED_SETTINGS, applyChanges, snapshot, toSeed } from './local';
 import type { CryptoPort } from './port';
 import { MassDelete, freshState, runSync, type SyncState } from './sync';
-import { newVaultKey, openText, openVaultKey, sealText } from './vault-key';
+import { newVaultKey, openText, openVaultKey, relockVaultKey, sealText } from './vault-key';
 import { put } from '../backup';
 
 export const CONFIG_KEY = 'cloudConfig';
@@ -167,6 +167,14 @@ export async function openAndLink(env: CloudEnv, vault: VaultInfo, passphrase: s
   writeJson(env.settings, STATUS_KEY, status);
   env.refresh();
   return status;
+}
+
+/** Owner only: a new passphrase for the family Tijori. This phone holds the key, so it can lock it again. Phones already linked keep working. */
+export async function changePassphrase(env: Pick<CloudEnv, 'settings' | 'http' | 'nowSeconds' | 'port'>, passphrase: string): Promise<void> {
+  const vault = linkedVault(env.settings);
+  if (!vault) throw new Error('This phone is not linked to a family Tijori.');
+  const { conn } = await connect(env);
+  await setVaultLock(conn, vault.id, await relockVaultKey(env.port, vault.keyHex, passphrase));
 }
 
 /** Stops syncing on this phone. Data here and in the cloud both stay. */

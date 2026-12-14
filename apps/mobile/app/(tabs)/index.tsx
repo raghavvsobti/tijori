@@ -91,7 +91,7 @@ export default function Home() {
   // the weakest part that has something to do next
   const scoreTip = score?.parts.filter((x) => x.points !== null && x.tip).sort((x, y) => (x.points ?? 0) - (y.points ?? 0))[0]?.tip;
   const lasts = safeCode ? runway(netWorthByCurrency[safeCode] ?? 0, entries, safeCode, todayKey) : null;
-  const cardWidth = Math.min(width, 700) - 32;
+  const cardWidth = Math.min(width, 760) - 32;
   const warn = tone(p, 'orange');
   const ink = heroInk(p);
   // Christmas has its weather behind every page, so it needs no card of its own.

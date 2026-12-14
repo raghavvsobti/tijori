@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import { Switch, View, type KeyboardTypeOptions } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, Switch, View, type KeyboardTypeOptions } from 'react-native';
 import { Text, TextInput } from './text';
-import { noOutline } from './ui';
+import { Icon, noOutline } from './ui';
 import { useTheme } from '../lib/theme';
 
 /** One labelled row in a grouped form card: label left, input or value right. */
@@ -39,7 +39,9 @@ export function FormInput({
   raw?: boolean;
 }) {
   const { p } = useTheme();
-  return (
+  // A secret can be shown while typing: a hidden typo is the usual reason a passphrase "does not work".
+  const [shown, setShown] = useState(false);
+  const input = (
     <TextInput
       testID={testID}
       value={value}
@@ -49,9 +51,18 @@ export function FormInput({
       keyboardType={keyboard}
       autoCapitalize={caps ? 'characters' : raw || secure ? 'none' : 'sentences'}
       autoCorrect={!(raw || secure)}
-      secureTextEntry={secure}
+      secureTextEntry={!!secure && !shown}
       style={{ ...noOutline, flex: 1, minWidth: 0, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
     />
+  );
+  if (!secure) return input;
+  return (
+    <>
+      {input}
+      <Pressable testID={testID ? `${testID}.show` : undefined} accessibilityRole="button" accessibilityLabel={shown ? 'Hide what you typed' : 'Show what you typed'} onPress={() => setShown(!shown)} hitSlop={10}>
+        <Icon name={shown ? 'eyeOff' : 'eye'} size={20} color={p.sub} />
+      </Pressable>
+    </>
   );
 }
 
