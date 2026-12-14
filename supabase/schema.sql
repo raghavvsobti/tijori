@@ -219,3 +219,183 @@ grant execute on function public.tj_role(uuid), public.tj_is_member(uuid), publi
 revoke all on function public.create_vault(text, text, text, integer), public.create_invite(uuid, text), public.join_vault(text), public.set_vault_lock(uuid, text, text, integer) from public, anon;
 grant execute on function public.create_vault(text, text, text, integer), public.create_invite(uuid, text), public.join_vault(text), public.set_vault_lock(uuid, text, text, integer) to authenticated;
 revoke all on function public.tj_stamp_record() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------
+-- Audit log: who did what, and when, in each family Tijori. The database writes it itself, from triggers, so
+-- no app (and no Claude session) can change data without leaving a line. Lines are only ever added.
+-- It records that a row changed, which row and who did it. It never holds what the row says: that stays sealed.
+-- ---------------------------------------------------------------------------------------------------------
+create table if not exists public.audit_log (
+  id bigint generated always as identity primary key,
+  vault_id uuid not null references public.vaults (id) on delete cascade,
+  user_id uuid,
+  -- The person's name as it was then, so the line still reads right after they leave.
+  actor text not null default '',
+  -- Where it came from: the phone app, the web app, or a Claude session through the Tijori MCP server.
+  via text not null default 'app' check (via in ('app', 'web', 'claude')),
+  action text not null check (length(action) between 1 and 60),
+  target_kind text not null default '',
+  target_id text not null default '',
+  -- How many rows one line stands for. A first upload of thousands of entries is one line, not thousands.
+  count integer not null default 1,
+  detail text not null default '' check (length(detail) <= 300),
+  at timestamptz not null default now()
+);
+create index if not exists audit_vault on public.audit_log (vault_id, id desc);
+create index if not exists audit_vault_user on public.audit_log (vault_id, user_id, id desc);
+
+-- Which app is asking. The apps say so in the X-Client-Info header. Anything unknown counts as the phone app.
+create or replace function public.tj_via() returns text
+language plpgsql stable set search_path = public as $$
+declare
+  h text;
+begin
+  begin
+    h := lower(coalesce(current_setting('request.headers', true)::json ->> 'x-client-info', ''));
+  exception when others then
+    h := '';
+  end;
+  if h like '%claude%' then return 'claude'; end if;
+  if h like '%web%' then return 'web'; end if;
+  return 'app';
+end
+$$;
+
+create or replace function public.tj_actor(v uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce(nullif(m.name, ''), nullif(m.email, ''), '') from public.vault_members m where m.vault_id = v and m.user_id = auth.uid()
+$$;
+
+-- Rows added. More than 20 in one save becomes one line per kind.
+create or replace function public.tj_audit_rows_added() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  n integer;
+begin
+  select count(*) into n from added;
+  if n = 0 then return null; end if;
+  if n > 20 then
+    insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind, count)
+    select a.vault_id, auth.uid(), coalesce(public.tj_actor(a.vault_id), ''), public.tj_via(), 'bulk.add', a.kind, count(*) from added a group by a.vault_id, a.kind;
+  else
+    insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind, target_id)
+    select a.vault_id, auth.uid(), coalesce(public.tj_actor(a.vault_id), ''), public.tj_via(), a.kind || case when a.deleted then '.delete' else '.add' end, a.kind, a.id from added a;
+  end if;
+  return null;
+end
+$$;
+
+-- Rows changed, deleted or brought back.
+create or replace function public.tj_audit_rows_changed() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  n integer;
+begin
+  select count(*) into n from after_rows;
+  if n = 0 then return null; end if;
+  if n > 20 then
+    insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind, count)
+    select a.vault_id, auth.uid(), coalesce(public.tj_actor(a.vault_id), ''), public.tj_via(),
+      case when a.deleted and not b.deleted then 'bulk.delete' when b.deleted and not a.deleted then 'bulk.restore' else 'bulk.change' end, a.kind, count(*)
+    from after_rows a join before_rows b on b.vault_id = a.vault_id and b.kind = a.kind and b.id = a.id
+    group by 1, 5, a.kind;
+  else
+    insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind, target_id)
+    select a.vault_id, auth.uid(), coalesce(public.tj_actor(a.vault_id), ''), public.tj_via(),
+      a.kind || case when a.deleted and not b.deleted then '.delete' when b.deleted and not a.deleted then '.restore' else '.change' end, a.kind, a.id
+    from after_rows a join before_rows b on b.vault_id = a.vault_id and b.kind = a.kind and b.id = a.id;
+  end if;
+  return null;
+end
+$$;
+
+drop trigger if exists records_audit_added on public.records;
+create trigger records_audit_added after insert on public.records
+referencing new table as added for each statement execute function public.tj_audit_rows_added();
+drop trigger if exists records_audit_changed on public.records;
+create trigger records_audit_changed after update on public.records
+referencing old table as before_rows new table as after_rows for each statement execute function public.tj_audit_rows_changed();
+
+-- Family matters: someone joins, leaves, is removed or changes role. An invite is made. The passphrase or the name changes.
+create or replace function public.tj_audit_member() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  who text;
+begin
+  if tg_op = 'INSERT' then
+    insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind, target_id, detail)
+    values (new.vault_id, new.user_id, coalesce(nullif(new.name, ''), nullif(new.email, ''), ''), public.tj_via(), case when new.role = 'owner' then 'vault.create' else 'member.join' end, 'member', new.user_id::text, new.role);
+    return null;
+  end if;
+  -- when the whole Tijori is deleted its members go with it, and there is no log left to write to
+  if not exists (select 1 from public.vaults where id = old.vault_id) then return null; end if;
+  who := coalesce(nullif(old.name, ''), nullif(old.email, ''), '');
+  if tg_op = 'DELETE' then
+    insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind, target_id, detail)
+    values (old.vault_id, auth.uid(), case when auth.uid() = old.user_id then who else coalesce(public.tj_actor(old.vault_id), '') end, public.tj_via(), case when auth.uid() = old.user_id then 'member.leave' else 'member.remove' end, 'member', old.user_id::text, who);
+  elsif new.role is distinct from old.role then
+    insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind, target_id, detail)
+    values (old.vault_id, auth.uid(), coalesce(public.tj_actor(old.vault_id), ''), public.tj_via(), 'member.role', 'member', old.user_id::text, left(who || ': ' || new.role, 300));
+  end if;
+  return null;
+end
+$$;
+drop trigger if exists members_audit on public.vault_members;
+create trigger members_audit after insert or update or delete on public.vault_members
+for each row execute function public.tj_audit_member();
+
+create or replace function public.tj_audit_invite() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind, detail)
+  values (new.vault_id, auth.uid(), coalesce(public.tj_actor(new.vault_id), ''), public.tj_via(), 'invite.create', 'invite', new.role);
+  return null;
+end
+$$;
+drop trigger if exists invites_audit on public.vault_invites;
+create trigger invites_audit after insert on public.vault_invites
+for each row execute function public.tj_audit_invite();
+
+create or replace function public.tj_audit_vault() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.key_wrap is distinct from old.key_wrap then
+    insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind)
+    values (new.id, auth.uid(), coalesce(public.tj_actor(new.id), ''), public.tj_via(), 'passphrase.change', 'vault');
+  end if;
+  if new.name is distinct from old.name then
+    insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind, detail)
+    values (new.id, auth.uid(), coalesce(public.tj_actor(new.id), ''), public.tj_via(), 'vault.rename', 'vault', left(new.name, 300));
+  end if;
+  return null;
+end
+$$;
+drop trigger if exists vaults_audit on public.vaults;
+create trigger vaults_audit after update on public.vaults
+for each row execute function public.tj_audit_vault();
+
+-- Things only the app knows happened: a device opened the Tijori, someone signed out, a Claude session connected
+-- or read something. Members only, and only these actions: an app cannot write a made-up line about data.
+create or replace function public.log_event(p_vault uuid, p_action text, p_detail text default '') returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.tj_is_member(p_vault) then
+    raise exception 'You are not in this Tijori.' using errcode = '42501';
+  end if;
+  if p_action not in ('device.open', 'device.signout', 'claude.connect', 'claude.read') then
+    raise exception 'That is not something the log takes.';
+  end if;
+  insert into public.audit_log (vault_id, user_id, actor, via, action, target_kind, detail)
+  values (p_vault, auth.uid(), coalesce(public.tj_actor(p_vault), ''), public.tj_via(), p_action, 'event', left(coalesce(p_detail, ''), 300));
+end
+$$;
+
+alter table public.audit_log enable row level security;
+-- Everyone in the family reads the family's log. Nobody writes, changes or deletes a line by hand.
+drop policy if exists audit_read on public.audit_log;
+create policy audit_read on public.audit_log for select to authenticated using (public.tj_is_member(vault_id));
+revoke all on public.audit_log from anon, authenticated;
+grant select on public.audit_log to authenticated;
+revoke all on function public.tj_audit_rows_added(), public.tj_audit_rows_changed(), public.tj_audit_member(), public.tj_audit_invite(), public.tj_audit_vault() from public, anon, authenticated;
+revoke all on function public.tj_actor(uuid), public.log_event(uuid, text, text) from public, anon;
+grant execute on function public.tj_actor(uuid), public.log_event(uuid, text, text), public.tj_via() to authenticated;

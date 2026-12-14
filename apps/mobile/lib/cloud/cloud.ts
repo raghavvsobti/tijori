@@ -1,3 +1,4 @@
+import { logEvent } from './audit';
 import type { CaptureStore, Settings, StoreSeed } from '@tijori/capture';
 import type { HttpFetch } from '../brokers';
 import { nowLocal } from '../clock';
@@ -142,6 +143,8 @@ export async function createAndLink(env: CloudEnv, name: string, passphrase: str
 export async function openAndLink(env: CloudEnv, vault: VaultInfo, passphrase: string): Promise<CloudStatus> {
   const keyHex = await openVaultKey(env.port, passphrase, vault.lock);
   const { conn } = await connect(env);
+  // the family sees that a device opened their Tijori
+  void logEvent(conn, vault.id, 'device.open');
   const rows = await pullRows(conn, vault.id, 0);
   const out = await runSync({ local: [], state: freshState(), canWrite: false, pull: async () => rows, push: async () => undefined, seal: (p) => sealText(env.port, keyHex, p), open: (s) => openText(env.port, keyHex, s) });
   const link: LinkedVault = { id: vault.id, name: vault.name, role: vault.role, keyHex };
@@ -186,6 +189,8 @@ export function unlink(settings: Settings): void {
 export async function signOut(env: Pick<CloudEnv, 'settings' | 'http'>): Promise<void> {
   const config = cloudConfig(env.settings);
   const session = cloudSession(env.settings);
+  const vault = linkedVault(env.settings);
+  if (config && session && vault) await logEvent({ config, token: session.accessToken, http: env.http }, vault.id, 'device.signout');
   unlink(env.settings);
   for (const k of [SESSION_KEY, PENDING_KEY]) clear(env.settings, k);
   if (config && session) await signOutRemote(config, session, env.http);

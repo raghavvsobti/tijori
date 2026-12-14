@@ -12,7 +12,9 @@ import { SHARED_SETTINGS } from './local';
 import { expoPort } from './port-expo';
 
 /** Wrapped, never stored bare: a browser refuses fetch called as a method of another object. */
-const http: HttpFetch = (url, init) => (fetch as unknown as HttpFetch)(url, init);
+// Every call says which app it is, so the family's audit log can tell the phone from the web.
+const CLIENT = Platform.OS === 'web' ? 'tijori-web' : 'tijori-app';
+const http: HttpFetch = (url, init) => (fetch as unknown as HttpFetch)(url, { ...init, headers: { ...(init?.headers ?? {}), 'X-Client-Info': CLIENT } });
 const shared = new Set<string>([...SHARED_SETTINGS, VAULT_KEY, WATCH_KEY]);
 
 /** What cloud sync needs, built from the app's state. The store is read fresh each time, since joining a family swaps it. */

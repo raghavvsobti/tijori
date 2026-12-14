@@ -105,6 +105,7 @@ export default function Settings() {
       {session ? (
         <Card testID="settings.account">
           <SettingRow testID="settings.account.who" icon="family" iconTone="blue" label={session.name || session.email} hint={session.name ? session.email : 'Signed in with Google'} onPress={() => router.push('/cloud')} />
+          <SettingRow testID="settings.audit" icon="doc" iconTone="purple" label="Audit log" hint="Who changed what, and when. Every person, every device" onPress={() => router.push('/audit')} />
           <SettingRow
             testID="settings.signout"
             icon="logout"
