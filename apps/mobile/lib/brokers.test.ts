@@ -98,7 +98,10 @@ describe('Groww errors say which step failed and why', () => {
     (status: number, text: string): HttpFetch =>
     async () => ({ ok: false, status, json: async () => JSON.parse(text), text: async () => text });
   it('shows Groww code and message from a refused TOTP login, with what to check', async () => {
-    const err = (await growwTotpToken('T', 'GEZDGNBVGY3TQOJQ', 1, raw(403, '{"status":"FAILURE","error":{"code":"GA005","message":"User not authorised"}}')).then(() => null, (e: unknown) => e)) as BrokerError;
+    const err = (await growwTotpToken('T', 'GEZDGNBVGY3TQOJQ', 1, raw(403, '{"status":"FAILURE","error":{"code":"GA005","message":"User not authorised"}}')).then(
+      () => null,
+      (e: unknown) => e,
+    )) as BrokerError;
     expect(err).toBeInstanceOf(BrokerError);
     expect(err.message).toBe(
       'Groww login: HTTP 403, GA005 User not authorised. Check that the Trading API subscription is active, that you pasted the TOTP token (not the API key) with its own secret, and that the phone sets its time automatically',
@@ -106,19 +109,31 @@ describe('Groww errors say which step failed and why', () => {
     expect(err.needsLogin).toBe(true);
   });
   it('reads a firewall page that is not JSON', async () => {
-    const err = (await growwTotpToken('T', 'GEZDGNBVGY3TQOJQ', 1, raw(403, '<html><head><style>x{}</style></head><body><h1>403 Forbidden</h1> Request blocked.</body></html>')).then(() => null, (e: unknown) => e)) as Error;
+    const err = (await growwTotpToken('T', 'GEZDGNBVGY3TQOJQ', 1, raw(403, '<html><head><style>x{}</style></head><body><h1>403 Forbidden</h1> Request blocked.</body></html>')).then(
+      () => null,
+      (e: unknown) => e,
+    )) as Error;
     expect(err.message).toMatch(/^Groww login: HTTP 403, 403 Forbidden Request blocked\. Check that/);
   });
   it('points the daily-approval way at the approval', async () => {
-    const err = (await growwToken('K', 'S', 1, raw(403, '')).then(() => null, (e: unknown) => e)) as Error;
+    const err = (await growwToken('K', 'S', 1, raw(403, '')).then(
+      () => null,
+      (e: unknown) => e,
+    )) as Error;
     expect(err.message).toBe('Groww login: HTTP 403. Approve this key today on the Groww API keys page, or switch to Automatic with a TOTP token');
   });
   it('tells a refused holdings read apart from a refused login', async () => {
-    const err = (await growwHoldings('GT', raw(403, '{"message":"Forbidden"}')).then(() => null, (e: unknown) => e)) as Error;
+    const err = (await growwHoldings('GT', raw(403, '{"message":"Forbidden"}')).then(
+      () => null,
+      (e: unknown) => e,
+    )) as Error;
     expect(err.message).toBe('Groww holdings: HTTP 403, Forbidden. Groww let Tijori log in but not read holdings. Check that the Trading API subscription is active');
   });
   it('leaves other errors without a hint', async () => {
-    const err = (await growwHoldings('GT', raw(500, '{"message":"down"}')).then(() => null, (e: unknown) => e)) as Error;
+    const err = (await growwHoldings('GT', raw(500, '{"message":"down"}')).then(
+      () => null,
+      (e: unknown) => e,
+    )) as Error;
     expect(err.message).toBe('Groww holdings: HTTP 500, down');
   });
 });

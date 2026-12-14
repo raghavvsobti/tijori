@@ -1,3 +1,8 @@
+import { Alert } from 'react-native';
+import { signOutHere } from '../../lib/cloud/leave';
+import { SESSION_KEY } from '../../lib/cloud/cloud';
+import type { CloudSession } from '../../lib/cloud/auth';
+import { useCloudEnv } from '../../lib/cloud/use-cloud';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BLOCK_SHOTS_KEY, LOCK_AFTER_KEY, lockAfterLabel, nextLockAfter } from '../../lib/lock-look';
 import { findTransferFixes } from '@tijori/core';
@@ -59,6 +64,17 @@ function AlertsRow() {
   );
 }
 
+/** Asks before signing out: a browser's own box on the web, the phone's on a phone. */
+function confirmLeave(): Promise<boolean> {
+  if (Platform.OS === 'web') return Promise.resolve(typeof window !== 'undefined' && window.confirm('Sign out of Tijori?'));
+  return new Promise((resolve) =>
+    Alert.alert('Sign out?', 'Sync stops on this phone. Your data stays here.', [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Sign out', style: 'destructive', onPress: () => resolve(true) },
+    ]),
+  );
+}
+
 export default function Settings() {
   const router = useRouter();
   const { p, appearance, setAppearance, demo, setDemo, hidden, setHidden } = useTheme();
@@ -74,6 +90,9 @@ export default function Settings() {
   const [lockSound, setLockSound] = usePersisted<boolean>(settings, UNLOCK_SOUND_KEY, true);
   const [lockable, setLockable] = useState(false);
   const [simple, setSimple] = usePersisted<boolean>(settings, 'simpleMode', false);
+  const [session] = usePersisted<CloudSession | null>(settings, SESSION_KEY, null);
+  const [webDoor, setWebDoor] = usePersisted<boolean>(settings, 'webDoor', true);
+  const env = useCloudEnv();
   const [celebrate, setCelebrate] = usePersisted<boolean>(settings, CELEBRATE_KEY, true);
   useEffect(() => {
     void canLock().then(setLockable);
@@ -83,6 +102,20 @@ export default function Settings() {
 
   return (
     <Screen title="Settings">
+      {session ? (
+        <Card testID="settings.account">
+          <SettingRow testID="settings.account.who" icon="family" iconTone="blue" label={session.name || session.email} hint={session.name ? session.email : 'Signed in with Google'} onPress={() => router.push('/cloud')} />
+          <SettingRow
+            testID="settings.signout"
+            icon="logout"
+            iconTone="red"
+            label="Sign out"
+            hint={Platform.OS === 'web' ? 'This browser forgets your data. It stays in your family Tijori' : 'Stops sync on this phone. Your data stays here'}
+            onPress={() => void confirmLeave().then((yes) => (yes ? signOutHere(env).catch(() => undefined) : undefined))}
+            last
+          />
+        </Card>
+      ) : null}
       <Card>
         <SettingRow testID="settings.guide" icon="book" iconTone="blue" label="Guide" hint="Short steps for every feature" onPress={() => router.push('/guide')} />
         <SettingRow testID="settings.tour" icon="gift" iconTone="pink" label="App tour" hint="Ten cards, one minute" onPress={() => router.push('/tour')} last />
@@ -190,6 +223,9 @@ export default function Settings() {
         ) : null}
         {lockable && lockOn ? (
           <SettingRow testID="settings.lockSound" icon="music" iconTone="purple" label="Unlock sound" hint="The safe opens with a click and a clunk. Silent when the phone is on silent" switchValue={lockSound} onSwitch={setLockSound} />
+        ) : null}
+        {Platform.OS === 'web' ? (
+          <SettingRow testID="settings.webDoor" icon="lock" iconTone="purple" label="Vault door" hint="The safe door stands in front each time you open Tijori here. The wheel opens it" switchValue={webDoor} onSwitch={setWebDoor} />
         ) : null}
         <SettingRow testID="settings.hide" icon="eyeOff" iconTone="gray" label="Hide amounts" hint="Shows •••• instead of numbers. The eye on Home does the same" switchValue={hidden} onSwitch={setHidden} />
         <SettingRow

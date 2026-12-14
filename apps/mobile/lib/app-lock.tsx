@@ -1,3 +1,4 @@
+import { doorShutting } from './lock-hold';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/text';
@@ -94,6 +95,7 @@ export function AppLock({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener('change', (s) => {
       // The phone PIN screen and the camera also send Tijori to the background: don't lock for those.
       const lockNow = () => {
+        doorShutting();
         setLocked(true);
         open.stopAnimation();
         open.setValue(0);
@@ -172,7 +174,13 @@ export function LockView({
   canUnlock,
   onUnlock,
   open,
+  size,
+  click,
 }: {
+  /** The web app draws the door across the whole browser window, which its pages never see the true size of. */
+  size?: { width: number; height: number } | undefined;
+  /** True where the door opens with a click, not a fingerprint: the web app. */
+  click?: boolean | undefined;
   failed: boolean;
   /** True while the phone's own fingerprint sheet is up. It covers the lower half, so the mark shows the wait. */
   scanning?: boolean;
@@ -183,12 +191,13 @@ export function LockView({
 }) {
   const { p, design } = useTheme();
   const look = lockLook(p.modern ? design : 'basic');
-  const { height } = useWindowDimensions();
+  const win = useWindowDimensions();
+  const height = size?.height ?? win.height;
   const insets = useSafeAreaInsets();
   const wall = p.modern ? p.hero[0] : p.bg;
   const ink = p.modern ? p.onHero : p.text;
   const sub = p.modern ? mix(p.onHero, p.hero[0], 0.25) : p.sub;
-  const { width } = useWindowDimensions();
+  const width = size?.width ?? win.width;
   // The rings behind turn with the dial. Then a small jolt as the lever drops, and the door swings away on its left hinges.
   const spin = open?.interpolate({ inputRange: [0, OPEN.zoom, OPEN.turnA, OPEN.turnB, 1], outputRange: ['0deg', '0deg', '-60deg', '-20deg', '-20deg'], easing: Easing.inOut(Easing.quad) });
   // The door first comes off its seal and stands a hand's width open, then swings wide, a touch too far, and settles.
@@ -294,7 +303,7 @@ export function LockView({
         ...(open ? { opacity: doorOpacity, transform: [{ perspective: 1400 }, { translateX: jolt! }, { translateY: drop! }, { rotateY: swing! }] } : {}),
       }}
     >
-      <LockBackdrop ink={ink} fill={wall} spin={spin} idle={idle} />
+      <LockBackdrop ink={ink} fill={wall} spin={spin} idle={idle} size={size} />
       {p.modern && HAS_LOCK_FX ? <DoorSteel width={width} height={height} ink={ink} idle={idle} /> : null}
       {p.modern && HAS_LOCK_FX && idle ? <DoorAura width={width} height={height} cx={door.cx} cy={door.dialY} r={door.dial / 2} ink={ink} idle={idle} look={look} /> : null}
       {p.modern ? <DoorFittings open={open} width={width} height={height} /> : null}
@@ -333,7 +342,7 @@ export function LockView({
         <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase', color: sub }}>{greeting}</Text>
         <Text style={{ fontSize: small ? 22 : 25, fontWeight: '800', letterSpacing: -0.5, color: ink }}>Tijori is locked</Text>
         <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, color: failed ? (p.modern ? p.heroBar : p.neg) : sub, textAlign: 'center', paddingHorizontal: 28 }}>
-          {failed ? 'That did not match. Try the wheel again.' : scanning ? 'Waiting for your fingerprint' : canUnlock ? look.line : 'Checking this phone’s lock'}
+          {failed ? 'That did not match. Try the wheel again.' : scanning ? 'Waiting for your fingerprint' : click ? 'Turn the wheel to open. Click it, or press Enter.' : canUnlock ? look.line : 'Checking this phone’s lock'}
         </Text>
       </Animated.View>
       {/* the wheel is the button: its hub carries the fingerprint */}
@@ -344,7 +353,7 @@ export function LockView({
           onPressIn={() => Animated.spring(press, { toValue: 0.94, useNativeDriver: native, speed: 40, bounciness: 0 }).start()}
           onPressOut={() => Animated.spring(press, { toValue: 1, useNativeDriver: native, speed: 16, bounciness: 12 }).start()}
           accessibilityRole="button"
-          accessibilityLabel="Unlock with fingerprint"
+          accessibilityLabel={click ? 'Open Tijori' : 'Unlock with fingerprint'}
           style={{ position: 'absolute', left: door.cx - door.wheel / 2, top: door.wheelY - door.wheel / 2, width: door.wheel, height: door.wheel, borderRadius: door.wheel / 2 }}
         />
       ) : null}
@@ -357,7 +366,48 @@ export function LockView({
         </Animated.View>
       ) : null}
       {open ? <DoorEdge open={open} /> : null}
+      {open ? <DoorDust open={open} cx={door.cx} cy={door.wheelY} reach={Math.min(width, height) * 0.46} colors={[look.seam, '#F6DC8A', '#D9A93A', '#FFF3C4']} /> : null}
     </Animated.View>
+  );
+}
+
+// Where each grain of the burst flies: a fixed scatter, so the opening looks the same every time and costs nothing to work out.
+const DUST = Array.from({ length: 30 }, (_, i) => {
+  const a = (i / 30) * Math.PI * 2 + (i % 3) * 0.21;
+  const far = 0.45 + ((i * 37) % 55) / 100;
+  return { dx: Math.cos(a) * far, dy: Math.sin(a) * far, s: 3 + (i % 4), late: ((i * 13) % 10) / 100, c: i % 4 };
+});
+
+/** As the bolts let go, a puff of gold dust leaves the wheel, flies outward, sinks a little and is gone. */
+function DoorDust({ open, cx, cy, reach, colors }: { open: Animated.Value; cx: number; cy: number; reach: number; colors: string[] }) {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+      {DUST.map((d, i) => {
+        const from = OPEN.turnC + d.late;
+        const to = Math.min(0.97, from + 0.34);
+        const range = [0, from, to, 1];
+        const x = open.interpolate({ inputRange: range, outputRange: [0, 0, d.dx * reach, d.dx * reach], easing: Easing.out(Easing.cubic) });
+        const y = open.interpolate({ inputRange: range, outputRange: [0, 0, d.dy * reach + reach * 0.18, d.dy * reach + reach * 0.18], easing: Easing.out(Easing.quad) });
+        const fade = open.interpolate({ inputRange: [0, from, from + 0.03, to - 0.08, to, 1], outputRange: [0, 0, 1, 0.9, 0, 0] });
+        const grow = open.interpolate({ inputRange: range, outputRange: [0.4, 0.4, 1, 1] });
+        return (
+          <Animated.View
+            key={i}
+            style={{
+              position: 'absolute',
+              left: cx - d.s / 2,
+              top: cy - d.s / 2,
+              width: d.s,
+              height: d.s,
+              borderRadius: d.s / 2,
+              backgroundColor: colors[d.c % colors.length],
+              opacity: fade,
+              transform: [{ translateX: x }, { translateY: y }, { scale: grow }],
+            }}
+          />
+        );
+      })}
+    </View>
   );
 }
 

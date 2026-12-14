@@ -219,7 +219,7 @@ export function SheetScreen({
               <Text numberOfLines={1} style={{ flex: 1, fontSize: 19, fontWeight: '700', letterSpacing: -0.2, color: p.text }}>
                 {title}
               </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 {left}
                 {right}
               </View>
@@ -252,6 +252,21 @@ export function SheetScreen({
 
 export function NavLink({ label, onPress, testID, color, bold }: { label: string; onPress: () => void; testID?: string; color?: string; bold?: boolean }) {
   const { p } = useTheme();
+  const wide = useWide();
+  // A phone's nav bar has text links. A desktop dialog has buttons: the main action filled, the other one quiet.
+  if (wide) {
+    const danger = !!color && color === p.neg;
+    return (
+      <Pressable
+        testID={testID}
+        onPress={onPress}
+        accessibilityRole="button"
+        style={{ height: 36, paddingHorizontal: 16, borderRadius: 10, justifyContent: 'center', backgroundColor: bold && !danger ? p.accent : 'transparent', borderWidth: bold && !danger ? 0 : 1, borderColor: danger ? p.neg : p.line }}
+      >
+        <Text style={{ fontSize: 14, fontWeight: '700', color: danger ? p.neg : bold ? p.onAccent : p.text }}>{label}</Text>
+      </Pressable>
+    );
+  }
   return (
     <Pressable testID={testID} onPress={onPress} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}>
       <Text style={{ fontSize: 17, color: color ?? p.link, fontWeight: bold ? '600' : '400' }}>{label}</Text>

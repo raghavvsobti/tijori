@@ -11,13 +11,17 @@ export function LockBackdrop({
   fill,
   spin,
   idle,
+  size,
 }: {
+  /** The door's true size, where it is not the window the page sees. */ size?: { width: number; height: number } | undefined;
   ink: string;
   fill: string;
   /** True while the door stands locked: the tick ring creeps round, one tick every few seconds. */ idle?: boolean;
   /** Turns the tick ring like a dial, as a rotation such as '-140deg'. */ spin?: Animated.AnimatedInterpolation<string> | undefined;
 }) {
-  const { width: w, height: h } = useWindowDimensions();
+  const win = useWindowDimensions();
+  const w = size?.width ?? win.width;
+  const h = size?.height ?? win.height;
   const creep = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!idle) return;

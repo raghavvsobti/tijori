@@ -59,6 +59,14 @@ export function SandFx({ p }: { p: Palette }) {
         add(e.clientX, e.clientY, Math.cos(a) * v, Math.sin(a) * v - 1.6);
       }
     };
+    // the vault door opening throws gold from the middle of the window
+    const burst = () => {
+      for (let i = 0; i < 160; i++) {
+        const a2 = Math.random() * Math.PI * 2;
+        const v = 2 + Math.random() * 9;
+        add(W / 2, H * 0.62, Math.cos(a2) * v, Math.sin(a2) * v - 3);
+      }
+    };
     let raf = 0;
     let idle = 0;
     const tick = () => {
@@ -114,12 +122,14 @@ export function SandFx({ p }: { p: Palette }) {
     window.addEventListener('resize', size);
     window.addEventListener('pointermove', move, { passive: true });
     window.addEventListener('pointerdown', down, { passive: true });
+    window.addEventListener('tijori-sand-burst', burst);
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', size);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerdown', down);
+      window.removeEventListener('tijori-sand-burst', burst);
     };
   }, []);
 

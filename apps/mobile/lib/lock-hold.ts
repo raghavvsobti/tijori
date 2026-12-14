@@ -16,3 +16,19 @@ export async function withoutLock<T>(fn: () => Promise<T>): Promise<T> {
     }, 1500);
   }
 }
+
+// A sheet or drawer is drawn above everything, the lock screen too. So when the door shuts, they close first.
+const closers = new Set<() => void>();
+
+/** Called by the lock as the door shuts: closes every open sheet and drawer, so none stands in front of it. */
+export function doorShutting(): void {
+  for (const close of [...closers]) close();
+}
+
+/** Registers a sheet's close. Returns the way to take it off again. */
+export function closeWhenLocked(close: () => void): () => void {
+  closers.add(close);
+  return () => {
+    closers.delete(close);
+  };
+}

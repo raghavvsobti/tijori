@@ -1,3 +1,4 @@
+import { useCloseOnLock } from '../../lib/use-close-on-lock';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Modal, PanResponder, Pressable, View, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/text';
@@ -115,6 +116,7 @@ export default function TabsLayout() {
         <BillMatcher />
       </Animated.View>
       <WidgetSync />
+      <LockCloses open={drawer !== null} close={() => setDrawer(null)} />
       <MarketDrawer open={drawer !== null} side={drawer ?? drawerSide} onClose={() => setDrawer(null)} />
       <View
         testID="tab"
@@ -201,6 +203,12 @@ export default function TabsLayout() {
  * Every page that is not in the dock, as a sheet over the app. Tap a page to open it. Tap its pin to keep it in the dock.
  * The pages already in the dock sit in a row at the bottom, so a pin can be taken off again.
  */
+/** Shuts the markets drawer when the app locks: a drawer is drawn above everything, the lock screen too. */
+function LockCloses({ open, close }: { open: boolean; close: () => void }) {
+  useCloseOnLock(open, close);
+  return null;
+}
+
 function MoreSheet({
   open,
   onClose,
@@ -226,6 +234,7 @@ function MoreSheet({
   bottom: number;
 }) {
   const { p } = useTheme();
+  useCloseOnLock(open, onClose);
   const rise = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!open) return;

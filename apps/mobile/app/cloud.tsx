@@ -1,3 +1,4 @@
+import { signOutHere } from '../lib/cloud/leave';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Share, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -35,17 +36,7 @@ import { freshState } from '../lib/cloud/sync';
 import { MIN_PASSPHRASE, WrongPassphrase } from '../lib/cloud/vault-key';
 import { openInBrowser, useCloudEnv } from '../lib/cloud/use-cloud';
 import { appRedirect, builtInConfig, isLiveWeb } from '../lib/cloud/where';
-import { clearBrowser } from '../lib/web-storage';
 import { WATCH_KEY, WATCH_STATE_KEY, addWatch, removeWatch, syncWatched, type Watched } from '../lib/cloud/watch';
-
-/** Signs out. A browser may be shared, so the web app also forgets everything it kept and starts over. */
-async function signOutHere(env: Parameters<typeof signOut>[0]): Promise<void> {
-  await signOut(env);
-  if (isLiveWeb() && typeof window !== 'undefined') {
-    clearBrowser(window.localStorage);
-    window.location.replace('/');
-  }
-}
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', member: 'Can edit', viewer: 'Can view' };
 
@@ -695,7 +686,7 @@ function LinkedStep({ vault, config, session, status, busy, run, setMsg }: { vau
 
       <FollowSection busy={busy} run={run} />
 
-      <GroupLabel>This phone</GroupLabel>
+      <GroupLabel>{Platform.OS === 'web' ? 'This browser' : 'This phone'}</GroupLabel>
       <Card>
         <SettingRow testID="cloud.another-phone" icon="phone" iconTone="blue" label="Add another phone of yours" hint="A code with the project. Sign in with the same Google account there" onPress={() => void share(makePhoneCode(config))} />
         <SettingRow

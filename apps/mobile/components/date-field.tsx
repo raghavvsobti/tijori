@@ -1,3 +1,4 @@
+import { useCloseOnLock } from '../lib/use-close-on-lock';
 import { useWide } from '../lib/web-frame';
 import { useState } from 'react';
 import { Modal, Pressable, View } from 'react-native';
@@ -47,6 +48,7 @@ export function DateField({
   const day = value.slice(0, 10);
   const has = isIso(day);
   const [open, setOpen] = useState(false);
+  useCloseOnLock(open, () => setOpen(false));
   const [view, setView] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) - 1 }));
   const [years, setYears] = useState(false);
   const [draft, setDraft] = useState('');

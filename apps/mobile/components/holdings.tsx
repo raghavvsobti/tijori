@@ -1,3 +1,4 @@
+import { useCloseOnLock } from '../lib/use-close-on-lock';
 import { useWide } from '../lib/web-frame';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
@@ -26,6 +27,7 @@ export function HoldingsView({ rows, currency, sub, onRow, testID, title = 'Hold
   const [filter, setFilter] = useState<RowFilter>('all');
   const wide = useWide();
   const [sheet, setSheet] = useState(false);
+  useCloseOnLock(sheet, () => setSheet(false));
   const fmt = (m: number) => (hidden ? '••••' : formatMoney(money(m, currency)));
   const signed = (m: number) => (hidden ? '••••' : `${m > 0 ? '+' : m < 0 ? '−' : ''}${formatMoney(money(Math.abs(m), currency))}`);
   const s = summarize(rows);

@@ -128,6 +128,16 @@ h2{font-size:clamp(34px,4.4vw,58px);line-height:1.06;max-width:16em}
 .never li{display:flex;gap:16px;align-items:baseline;padding:15px 0;border-bottom:1px solid rgba(28,26,21,.22);font-size:19px}
 .never li s{flex:none;font:400 22px/1 Rozha,serif;color:var(--red);text-decoration:none}
 
+/* questions */
+.faq{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;align-items:start}
+.faq details{border-bottom:1px solid rgba(28,26,21,.22)}
+.faq details:first-of-type{border-top:2px solid var(--ink)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:18px;padding:17px 0;font:400 23px/1.25 Rozha,serif}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font:400 26px/1 Rozha,serif;color:var(--red);flex:none}
+.faq details[open] summary::after{content:"\2212"}
+.faq summary:hover{color:var(--red)}
+.faq details p{padding:0 40px 20px 0;color:var(--ink-2);font-size:17px}
 /* get it */
 .get{background:var(--green);color:var(--paper)}
 .get .sub{color:rgba(243,234,211,.8)}
@@ -164,7 +174,7 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
   .rows button{grid-template-columns:1fr;gap:4px}
   .rows button[aria-selected=true]::before{display:none}
   .rows button[aria-selected=true] img{display:block;width:min(260px,74%);margin:16px auto 6px;border-radius:26px;border:8px solid #0b1512}
-  .family .wrap,.never{grid-template-columns:1fr;gap:36px}
+  .family .wrap,.never,.faq{grid-template-columns:1fr;gap:36px}
   .ways{grid-template-columns:1fr}
   .ways>div+div{padding-left:0;border-left:0;border-top:1px solid rgba(243,234,211,.28)}
 }
@@ -181,6 +191,7 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
       <a href="#how">How it works</a>
       <a href="#book">What it keeps</a>
       <a href="#family">Family</a>
+      <a href="#faq">Questions</a>
       <a href="#get">Get it</a>
     </nav>
     <a class="btn btn-brass btn-small" href="/sign-in">Open Tijori</a>
@@ -287,6 +298,23 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
       <li><s>✕</s><span>Stop working without internet. The ledger lives on your phone.</span></li>
       <li><s>✕</s><span>Hold your data hostage. Back it up or export it whenever you like.</span></li>
     </ul>
+  </div>
+</section>
+
+<section id="faq" style="padding-top:10px">
+  <div class="wrap faq">
+    <div>
+      <h2>Fair questions.</h2>
+      <p class="sub">Short answers. If yours is missing, the code and the issue tracker are on GitHub.</p>
+    </div>
+    <div>
+      <details open><summary>How does it know my balance without my bank login?</summary><p>Your bank puts the balance at the end of most messages: "Avl bal AED 20,760.20". Tijori reads that line. You type an opening balance once for accounts whose bank does not say.</p></details>
+      <details><summary>Which banks work?</summary><p>Banks in India and the UAE that send a text for each transaction. If a message is not understood, you teach it once from the app and it is read from then on.</p></details>
+      <details><summary>What if I pay in cash, or my bank sent no text?</summary><p>Add it by hand in two taps. Cash has its own wallet: a withdrawal fills it, and cash spends come out of it.</p></details>
+      <details><summary>What happens if I lose my phone?</summary><p>With family sync on, sign in on the new phone and type your passphrase. Everything comes back. Without sync, keep a backup file: the app makes one whenever you ask.</p></details>
+      <details><summary>What if I forget the passphrase?</summary><p>The owner sets a new one from any phone that is already linked. Nobody else can, and that includes us: the server never sees the passphrase.</p></details>
+      <details><summary>Is there a lock on the app?</summary><p>Yes. The phone app opens with your fingerprint, face or phone PIN, behind a vault door. On the web the same door stands in front, and Sign out clears the browser.</p></details>
+    </div>
   </div>
 </section>
 </div>

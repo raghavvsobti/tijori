@@ -1,3 +1,4 @@
+import { useCloseOnLock } from '../lib/use-close-on-lock';
 import { useWide } from '../lib/web-frame';
 import { fitFont } from '../lib/fit-font';
 import { useMemo, useState } from 'react';
@@ -307,6 +308,7 @@ function DaySheet({
     onClose();
   };
   const wide = useWide();
+  useCloseOnLock(!!day, done);
   return (
     <Modal visible={!!day} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={done}>
       <Pressable onPress={done} style={{ flex: 1, backgroundColor: p.scrim, justifyContent: wide ? 'center' : 'flex-end', alignItems: wide ? 'center' : 'stretch' }}>
