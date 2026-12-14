@@ -307,7 +307,7 @@ function Sidebar({ slim, fx, setFx }: { slim: boolean; fx: boolean; setFx: (v: b
       onPress={onPress}
       onHoverIn={() => setHover(key)}
       onHoverOut={() => setHover((h) => (h === key ? '' : h))}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: on ? p.fill : hover === key ? p.card : 'transparent' }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 38, paddingHorizontal: 12, borderRadius: 12, backgroundColor: on ? p.fill : hover === key ? p.card : 'transparent' }}
     >
       <Icon name={icon} size={20} color={on ? p.accent : p.sub} width={on ? 2.1 : 1.8} />
       <Text numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: on ? '700' : '500', color: on ? p.text : p.sub }}>

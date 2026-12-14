@@ -283,7 +283,7 @@ function MoreSheet({
                 </Animated.View>
               ))}
             </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {LINKS.map((l) => (
                 <Pressable
                   key={l.key}
@@ -291,7 +291,7 @@ function MoreSheet({
                   accessibilityRole="button"
                   accessibilityLabel={l.label}
                   onPress={() => onOpen(l.href)}
-                  style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 12, borderRadius: 18, backgroundColor: p.fill }}
+                  style={{ flexGrow: 1, flexBasis: '45%', alignItems: 'center', gap: 6, paddingVertical: 12, borderRadius: 18, backgroundColor: p.fill }}
                 >
                   <Icon name={l.icon} size={22} color={p.modern ? p.text : p.accent} width={1.9} />
                   <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: p.text }}>

@@ -20,5 +20,6 @@ export const TABS: { key: TabKey; label: string; href: string; icon: IconName; h
 export const LINKS: { key: string; label: string; href: string; icon: IconName; hint: string }[] = [
   { key: 'give-take', label: 'Give & Take', href: '/give-take', icon: 'givetake', hint: 'Money you lent or owe' },
   { key: 'cash', label: 'Cash wallet', href: '/cash', icon: 'cash', hint: 'Withdrawals and cash spends' },
+  { key: 'invoices', label: 'Invoices', href: '/invoices', icon: 'doc', hint: 'Bill your clients, send a PDF' },
   { key: 'bills', label: 'Bills', href: '/bills', icon: 'bills', hint: 'What is due and when' },
 ];

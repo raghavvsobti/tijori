@@ -43,6 +43,10 @@ export default function RootLayout() {
             <Stack.Screen name="prompt" options={{ presentation: 'modal' }} />
             <Stack.Screen name="notif-open" options={{ animation: 'none' }} />
             <Stack.Screen name="add-log" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="invoices" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="invoice" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="invoice-edit" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="invoice-profile" options={{ presentation: 'modal' }} />
             <Stack.Screen name="cash" options={{ presentation: 'modal' }} />
             <Stack.Screen name="give-take" options={{ presentation: 'modal' }} />
             <Stack.Screen name="byaaz-loan" options={{ presentation: 'modal' }} />

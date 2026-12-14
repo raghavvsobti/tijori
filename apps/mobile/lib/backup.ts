@@ -23,6 +23,8 @@ export const KNOWN_SETTING_KEYS = [
   'billSplits',
   'byaazLoans',
   'byaazInvoiceNo',
+  'invoices',
+  'invoiceProfile',
   'bills',
   'cardSettings',
   'categoryRules',
