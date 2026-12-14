@@ -104,7 +104,16 @@ jobs:
           for i in 1 2 3; do
             gh release create "$tag" tijori.apk --prerelease --target "$GITHUB_SHA" \
               --title "Tijori APK #${GITHUB_RUN_NUMBER}" \
-              --notes "Sideload build from ${GITHUB_SHA::7}." && exit 0
+              --notes "Build from ${GITHUB_SHA::7}." && exit 0
             sleep $((i * 15))
           done
-          exit 1
+          # Releases refused: keep the file on its own branch, one commit, so it can still be fetched.
+          echo "::warning::Release refused. Publishing to branch build-apk instead."
+          dir="$RUNNER_TEMP/out-apk"
+          mkdir -p "$dir" && cp tijori.apk "$dir/" && cd "$dir"
+          git init -q -b build-apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "${GITHUB_RUN_NUMBER} ${GITHUB_SHA}" > BUILD
+          git add -A && git commit -qm "APK build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-apk

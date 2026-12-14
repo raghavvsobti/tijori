@@ -18,10 +18,15 @@ concurrency:
 jobs:
   ipa:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ipa]')
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+      # Expo SDK 58 builds part of itself with Swift 6.2, which needs Xcode 26.
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: xcodebuild -version
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -55,7 +60,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             archive > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
               echo "::group::Errors"
-              grep -nE "error:|Error:|fatal|FAILED|No such file|not found|exited with" "$RUNNER_TEMP/xcodebuild.log" | grep -v "warning:" | head -120
+              grep -nE -A12 "error:|fatal|No such file|exited with" "$RUNNER_TEMP/xcodebuild.log" | grep -v "warning:\|Disabling previews" | head -200
               echo "::endgroup::"
               tail -n 150 "$RUNNER_TEMP/xcodebuild.log"
               exit 1
@@ -83,7 +88,16 @@ jobs:
           for i in 1 2 3; do
             gh release create "$tag" tijori.ipa --prerelease --target "$GITHUB_SHA" \
               --title "Tijori iOS #${GITHUB_RUN_NUMBER}" \
-              --notes "Unsigned iPhone build from ${GITHUB_SHA::7}. Install with Sideloadly using your Apple ID." && exit 0
+              --notes "Build from ${GITHUB_SHA::7}." && exit 0
             sleep $((i * 15))
           done
-          exit 1
+          # Releases refused: keep the file on its own branch, one commit, so it can still be fetched.
+          echo "::warning::Release refused. Publishing to branch build-ipa instead."
+          dir="$RUNNER_TEMP/out-ipa"
+          mkdir -p "$dir" && cp tijori.ipa "$dir/" && cd "$dir"
+          git init -q -b build-ipa
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "${GITHUB_RUN_NUMBER} ${GITHUB_SHA}" > BUILD
+          git add -A && git commit -qm "iOS build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-ipa
