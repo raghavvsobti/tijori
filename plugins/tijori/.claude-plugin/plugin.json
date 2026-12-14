@@ -1,0 +1,8 @@
+{
+  "name": "tijori",
+  "version": "0.1.0",
+  "description": "Read and update your family Tijori money ledger from Claude: balances, spending, budgets, entries and invoices. Signs in with Google and your family passphrase on a page on your own computer.",
+  "author": { "name": "Raghav Sobti" },
+  "repository": "https://github.com/raghavvsobti/tijori",
+  "keywords": ["money", "budget", "ledger", "invoices", "tijori"]
+}

@@ -94,9 +94,26 @@ describe('signing a Claude session in', () => {
     // the page is gone once it has done its job
     await expect(fetch(`${f.base}/`)).rejects.toThrow();
   });
-  it('says what is missing when it is not set up', async () => {
-    const s = new Session({ env: {}, openBrowser: false });
-    expect(await s.connect(10)).toContain('TIJORI_SUPABASE_URL');
+  it('with nothing set up, asks once for the project on its own page, refuses a secret key, and remembers', async () => {
+    const { server } = await family();
+    const dir = await import('node:fs').then((fs) => fs.mkdtempSync('/tmp/tj-'));
+    const savedPath = `${dir}/p.json`;
+    const port = nextPort++;
+    const s = new Session({ env: { TIJORI_MCP_PORT: String(port) }, http: server.http, openBrowser: false, savedPath });
+    open = s;
+    expect(s.status()).toContain('Not set up yet');
+    void s.connect(3000);
+    await new Promise((r) => setTimeout(r, 60));
+    const base = `http://127.0.0.1:${port}`;
+    const first = await (await fetch(`${base}/`)).text();
+    expect(first).toContain('Connect to your Tijori project');
+    const token = /name="token" value="([0-9a-f]+)"/.exec(first)![1]!;
+    const post = (url: string, key: string) => fetch(`${base}/setup`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token, url, key }).toString() });
+    expect(await (await post(CONFIG.url, 'sb_secret_abcdefghijklmnopqrstuvwx')).text()).toContain('That is a secret key');
+    expect((await post(`${CONFIG.url}/rest/v1/`, CONFIG.anonKey)).status).toBe(302);
+    expect(await (await fetch(`${base}/`)).text()).toContain('Continue with Google');
+    const again = new Session({ env: {}, openBrowser: false, savedPath });
+    expect(again.status()).toContain('Not signed in');
   });
   it('forgets everything on disconnect', async () => {
     const { server } = await family();

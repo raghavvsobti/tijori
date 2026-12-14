@@ -1,9 +1,12 @@
 import { createServer, type Server } from 'node:http';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { myVaults, pullRows, pushRows, type Conn, type VaultInfo } from '../../../apps/mobile/lib/cloud/api';
 import { logEvent } from '../../../apps/mobile/lib/cloud/audit';
-import { cleanConfig, exchangeCode, googleSignInUrl, newPkce, refreshSession, sessionStale, type CloudConfig, type CloudSession } from '../../../apps/mobile/lib/cloud/auth';
+import { cleanConfig, isSecretKey, exchangeCode, googleSignInUrl, newPkce, refreshSession, sessionStale, type CloudConfig, type CloudSession } from '../../../apps/mobile/lib/cloud/auth';
 import { subtlePort } from '../../../apps/mobile/lib/cloud/port-subtle';
 import { WrongPassphrase, openText, openVaultKey, sealText } from '../../../apps/mobile/lib/cloud/vault-key';
 import type { HttpFetch } from '../../../apps/mobile/lib/brokers';
@@ -11,6 +14,20 @@ import { Book, type Rec } from './book';
 import type { Live } from './tools';
 
 export const DEFAULT_PORT = 8787;
+
+/**
+ * Where the project address and publishable key are kept between sessions, when they were typed on the setup page.
+ * Both are public: the apps carry them too. The passphrase and the session are never written here or anywhere.
+ */
+export const savedConfigPath = (home = homedir()): string => join(home, '.tijori', 'mcp-project.json');
+function readSaved(path: string): { url: string; key: string } | null {
+  try {
+    const o = JSON.parse(readFileSync(path, 'utf8')) as { url?: unknown; key?: unknown };
+    return typeof o.url === 'string' && typeof o.key === 'string' ? { url: o.url, key: o.key } : null;
+  } catch {
+    return null;
+  }
+}
 
 // Every call says it comes from a Claude session, so the family's audit log shows it as such.
 const tagged: HttpFetch = (url, init) => fetch(url, { ...init, headers: { ...(init?.headers ?? {}), 'X-Client-Info': 'tijori-claude' } }) as unknown as ReturnType<HttpFetch>;
@@ -48,9 +65,14 @@ export class Session implements Live {
   readonly port: number;
   private openBrowser: boolean;
 
-  constructor(o: { env?: Record<string, string | undefined>; http?: HttpFetch; openBrowser?: boolean } = {}) {
+  private savedPath: string;
+
+  constructor(o: { env?: Record<string, string | undefined>; http?: HttpFetch; openBrowser?: boolean; savedPath?: string } = {}) {
     const env = o.env ?? process.env;
-    this.config = cleanConfig(env.TIJORI_SUPABASE_URL ?? '', env.TIJORI_SUPABASE_KEY ?? '');
+    this.savedPath = o.savedPath ?? savedConfigPath();
+    // the settings win; otherwise what the setup page saved last time
+    const saved = readSaved(this.savedPath);
+    this.config = cleanConfig(env.TIJORI_SUPABASE_URL ?? '', env.TIJORI_SUPABASE_KEY ?? '') ?? (saved ? cleanConfig(saved.url, saved.key) : null);
     this.port = Number(env.TIJORI_MCP_PORT ?? DEFAULT_PORT);
     this.http = o.http ?? tagged;
     this.openBrowser = o.openBrowser ?? true;
@@ -64,7 +86,7 @@ export class Session implements Live {
     return !!this.keyHex && !!this.vault;
   }
   status(): string {
-    if (!this.config) return 'Not set up. The MCP server needs TIJORI_SUPABASE_URL and TIJORI_SUPABASE_KEY (the publishable key) in its settings.';
+    if (!this.config) return `Not set up yet. Call tijori_connect: a page on this computer asks once for the Supabase project URL and publishable key.`;
     if (!this.ready) return `Not signed in. Call tijori_connect, then sign in and type the passphrase at http://127.0.0.1:${this.port}/`;
     return `Signed in as ${this.auth?.email ?? 'someone'}. Open: ${this.vault!.name} (${this.vault!.role}). ${this.data.entries().length} entries in memory. Nothing is saved on this computer.`;
   }
@@ -77,7 +99,6 @@ export class Session implements Live {
 
   /** Starts the sign-in page on this computer and waits for the person to finish there. */
   async connect(waitMs = 170_000): Promise<string> {
-    if (!this.config) return this.status();
     if (this.ready) return this.status();
     await this.listen();
     const url = `http://127.0.0.1:${this.port}/`;
@@ -126,7 +147,8 @@ export class Session implements Live {
 
   private async handle(rawUrl: string, method: string, req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse): Promise<void> {
     const url = new URL(rawUrl, `http://127.0.0.1:${this.port}`);
-    const config = this.config!;
+    if (!this.config) return this.setup(url, method, req, res);
+    const config = this.config;
     if (this.ready) return this.send(res, 200, page('Tijori is open for Claude', '<p>Go back to Claude and ask away. Close this tab.</p><p>When this Claude session ends, it forgets the passphrase and the data.</p>'));
     if (url.pathname === '/' && !this.auth) {
       return this.send(
@@ -183,6 +205,32 @@ export class Session implements Live {
       return;
     }
     return this.send(res, 404, page('Nothing here', '<a class="b" href="/">Start again</a>'));
+  }
+
+  /** First time only: the project address and publishable key, the same two the Tijori app uses. */
+  private async setup(url: URL, method: string, req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse): Promise<void> {
+    const form = (error: string) =>
+      page(
+        'Connect to your Tijori project',
+        `<p>Once only. Paste the Supabase project URL and publishable key, the same two you put in the Tijori app. Both are public. Never paste the secret or service_role key.</p>${error ? `<p class="e">${esc(error)}</p>` : ''}<form method="post" action="/setup"><input type="hidden" name="token" value="${this.formToken}"><input name="url" placeholder="https://your-project.supabase.co" autocomplete="off" required><input name="key" placeholder="sb_publishable_..." autocomplete="off" required><button>Save</button></form>`,
+      );
+    if (url.pathname !== '/setup' || method !== 'POST') return this.send(res, 200, form(''));
+    const body = new URLSearchParams(
+      await new Promise<string>((ok) => {
+        let s = '';
+        req.on('data', (c: Buffer) => (s += c.toString('utf8').slice(0, 4096 - s.length)));
+        req.on('end', () => ok(s));
+      }),
+    );
+    if (body.get('token') !== this.formToken) return this.send(res, 403, page('Not from this page', '<a class="b" href="/">Start again</a>'));
+    const key = (body.get('key') ?? '').trim();
+    if (isSecretKey(key)) return this.send(res, 200, form('That is a secret key. It gives full access to the database and must never leave Supabase. Use the publishable key.'));
+    const config = cleanConfig(body.get('url') ?? '', key);
+    if (!config) return this.send(res, 200, form('Check the project URL (https://something.supabase.co) and the publishable key.'));
+    mkdirSync(join(this.savedPath, '..'), { recursive: true, mode: 0o700 });
+    writeFileSync(this.savedPath, JSON.stringify({ url: config.url, key: config.anonKey }), { mode: 0o600 });
+    this.config = config;
+    return this.send(res, 302, '', { Location: '/' });
   }
 
   private form(error: string): string {
