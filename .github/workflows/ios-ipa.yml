@@ -53,12 +53,24 @@ jobs:
           xcodebuild -workspace Tijori.xcworkspace -scheme Tijori -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Tijori.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            archive | tail -n 60
+            archive > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              echo "::group::Errors"
+              grep -nE "error:|Error:|fatal|FAILED|No such file|not found|exited with" "$RUNNER_TEMP/xcodebuild.log" | grep -v "warning:" | head -120
+              echo "::endgroup::"
+              tail -n 150 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+          tail -n 20 "$RUNNER_TEMP/xcodebuild.log"
       - name: Pack the IPA
         run: |
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$RUNNER_TEMP/Tijori.xcarchive/Products/Applications/Tijori.app" "$RUNNER_TEMP/ipa/Payload/"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/tijori.ipa" Payload)
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
       - uses: actions/upload-artifact@v4
         with:
           name: tijori-ipa
