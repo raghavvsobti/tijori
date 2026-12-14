@@ -156,71 +156,70 @@ export function SnowFx({ p }: { p: Palette }) {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const CELL = 6;
     const MAX = 20;
-    // Near flakes are six-armed crystals that turn as they fall. Far ones are soft specks. k picks the crystal's pattern.
+    // Real snow is not little stars. It is soft white clumps: specks far off, tufts in the middle, and big blurred ones
+    // close to the eye. k picks the clump's shape, or is -1 for a far speck.
     type Flake = { x: number; y: number; r: number; vy: number; vx: number; ph: number; k: number; spin: number };
-    // Each crystal pattern is drawn once, then stamped: three patterns, in the ink for a pale page and for a dark one.
-    const stamp = (k: number, ink: string): HTMLCanvasElement => {
+    // Each clump is drawn once, then stamped. On a pale page white snow needs a soft shadow under it, like cut paper lying on the page.
+    const CLUMPS = [
+      [
+        [0, 0, 0.62],
+        [0.34, -0.22, 0.42],
+        [-0.36, 0.2, 0.44],
+        [0.12, 0.38, 0.36],
+        [-0.2, -0.36, 0.34],
+      ],
+      [
+        [0, 0, 0.56],
+        [0.42, 0.12, 0.4],
+        [-0.3, -0.3, 0.42],
+        [-0.28, 0.34, 0.34],
+      ],
+      [
+        [0.05, 0, 0.6],
+        [-0.4, -0.06, 0.38],
+        [0.3, 0.34, 0.4],
+        [0.26, -0.38, 0.32],
+        [-0.14, 0.42, 0.3],
+      ],
+    ];
+    const stamp = (k: number, pale: boolean, soft: boolean): HTMLCanvasElement => {
       const c = document.createElement('canvas');
-      const S = 48;
+      const S = 72;
       c.width = S;
       c.height = S;
       const g = c.getContext('2d')!;
       g.translate(S / 2, S / 2);
-      g.strokeStyle = ink;
-      g.lineCap = 'round';
-      const R = S / 2 - 3;
-      for (let a = 0; a < 6; a++) {
-        g.save();
-        g.rotate((a * Math.PI) / 3);
-        g.lineWidth = 2.4;
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(0, -R);
-        g.stroke();
-        g.lineWidth = 1.9;
-        // side branches: where they sit and how long they are is what tells one crystal from another
-        const twigs =
-          k === 0
-            ? [
-                [0.45, 0.34],
-                [0.72, 0.24],
-              ]
-            : k === 1
-              ? [[0.6, 0.42]]
-              : [
-                  [0.32, 0.22],
-                  [0.55, 0.3],
-                  [0.8, 0.18],
-                ];
-        for (const [at, len] of twigs) {
-          for (const side of [-1, 1]) {
-            g.beginPath();
-            g.moveTo(0, -R * at!);
-            g.lineTo(side * R * len! * 0.87, -R * at! - R * len! * 0.5);
-            g.stroke();
-          }
-        }
-        if (k === 1) {
-          g.beginPath();
-          g.arc(0, -R, 1.8, 0, 6.3);
-          g.fillStyle = ink;
-          g.fill();
-        }
-        g.restore();
+      const R = S / 2 - 14;
+      if (soft) g.filter = 'blur(3.5px)';
+      if (pale) {
+        g.shadowColor = 'rgba(64,92,130,0.5)';
+        g.shadowBlur = soft ? 10 : 6;
+        g.shadowOffsetY = 2;
+      } else {
+        g.shadowColor = 'rgba(255,255,255,0.55)';
+        g.shadowBlur = soft ? 10 : 5;
       }
+      g.fillStyle = '#FFFFFF';
+      g.beginPath();
+      for (const [x, y, r] of CLUMPS[k]!) {
+        g.moveTo(x! * R + r! * R, y! * R);
+        g.arc(x! * R, y! * R, r! * R, 0, 6.3);
+      }
+      g.fill();
       return c;
     };
-    const INK = { pale: '#7FA9D4', dark: '#FFFFFF' };
-    const stamps = { pale: [0, 1, 2].map((k) => stamp(k, INK.pale)), dark: [0, 1, 2].map((k) => stamp(k, INK.dark)) };
+    const make = (pale: boolean) => ({ crisp: [0, 1, 2].map((k) => stamp(k, pale, false)), soft: [0, 1, 2].map((k) => stamp(k, pale, true)) });
+    const stamps = { pale: make(true), dark: make(false) };
     let W = 0;
     let H = 0;
     let heap: number[] = [];
     let flakes: Flake[] = [];
     const flake = (y: number): Flake => {
-      // one in three is close enough to see its arms
-      const near = Math.random() < 0.34;
-      const r = near ? 6 + Math.random() * 7 : 1 + Math.random() * 1.6;
-      return { x: Math.random() * W, y, r, vy: near ? 0.7 + Math.random() * 0.8 : 0.35 + Math.random() * 0.6, vx: 0, ph: Math.random() * 6.28, k: near ? (Math.random() * 3) | 0 : -1, spin: (Math.random() - 0.5) * 0.0012 };
+      // most snow is far away. A few flakes pass close to the eye, big and out of focus
+      const d = Math.random();
+      const r = d < 0.5 ? 1 + Math.random() * 1.2 : d < 0.9 ? 3 + Math.random() * 3 : 9 + Math.random() * 8;
+      const vy = d < 0.5 ? 0.3 + Math.random() * 0.4 : d < 0.9 ? 0.6 + Math.random() * 0.6 : 1.1 + Math.random() * 0.7;
+      return { x: Math.random() * W, y, r, vy, vx: 0, ph: Math.random() * 6.28, k: d < 0.5 ? -1 : (Math.random() * 3) | 0, spin: (Math.random() - 0.5) * 0.0009 };
     };
     const size = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -240,7 +239,7 @@ export function SnowFx({ p }: { p: Palette }) {
         flakes.push({
           x: e.clientX,
           y: e.clientY,
-          r: i % 3 ? 1 + Math.random() * 1.6 : 5 + Math.random() * 4,
+          r: i % 3 ? 1 + Math.random() * 1.4 : 3 + Math.random() * 3,
           vy: Math.sin(a) * v - 0.8,
           vx: Math.cos(a) * v,
           ph: Math.random() * 6.28,
@@ -289,35 +288,39 @@ export function SnowFx({ p }: { p: Palette }) {
       cx.clearRect(0, 0, W, H);
       const wind = Math.sin(t / 5200) * 0.35;
       const set = dark.current ? stamps.dark : stamps.pale;
-      cx.fillStyle = dark.current ? INK.dark : INK.pale;
+      const speck = dark.current ? '#FFFFFF' : '#9DB7D6';
       const cap = Math.min(200, Math.round((W * H) / 9000));
       for (let i = flakes.length - 1; i >= 0; i--) {
         const f = flakes[i]!;
+        const near = f.r > 8;
         f.vx *= 0.97;
-        f.vy = Math.min(f.vy + 0.01, f.k < 0 ? 1 : 1.6);
-        // a crystal is light for its size: it swings wider than a speck
-        f.x += f.vx + wind + Math.sin(t / (f.k < 0 ? 900 : 1300) + f.ph) * (f.k < 0 ? 0.3 : 0.7);
+        f.vy = Math.min(f.vy + 0.01, near ? 2 : f.k < 0 ? 0.8 : 1.3);
+        // a flake has almost no weight: it drifts on every small breath of air, the big ones most
+        f.x += f.vx + wind * (near ? 1.6 : 1) + Math.sin(t / (near ? 1500 : 1000) + f.ph) * (f.k < 0 ? 0.25 : near ? 0.9 : 0.5);
         f.y += f.vy;
-        if (f.x < -16) f.x = W + 16;
-        if (f.x > W + 16) f.x = -16;
+        if (f.x < -24) f.x = W + 24;
+        if (f.x > W + 24) f.x = -24;
         const col = Math.max(0, Math.min(heap.length - 1, Math.round(f.x / CELL)));
         if (f.y >= H - base(col) - heap[col]!) {
-          if (heap[col]! < MAX) heap[col]! += f.k < 0 ? 0.3 : 0.9;
+          if (heap[col]! < MAX) heap[col]! += f.k < 0 ? 0.25 : near ? 1.2 : 0.7;
           if (flakes.length > cap) flakes.splice(i, 1);
-          else flakes[i] = flake(-16);
+          else flakes[i] = flake(-24);
           continue;
         }
         if (f.k < 0) {
-          cx.globalAlpha = 0.45 + f.r * 0.2;
+          cx.globalAlpha = 0.75;
+          cx.fillStyle = speck;
           cx.beginPath();
           cx.arc(f.x, f.y, f.r, 0, 6.3);
           cx.fill();
         } else {
-          cx.globalAlpha = 0.55 + (f.r - 6) * 0.06;
+          // the stamp has room round the clump for its shadow, so it is drawn larger than the flake
+          const half = f.r * 1.9;
+          cx.globalAlpha = near ? 0.6 : 0.95;
           cx.save();
           cx.translate(f.x, f.y);
           cx.rotate(f.ph + t * f.spin);
-          cx.drawImage(set[f.k]!, -f.r, -f.r, f.r * 2, f.r * 2);
+          cx.drawImage((near ? set.soft : set.crisp)[f.k]!, -half, -half, half * 2, half * 2);
           cx.restore();
         }
       }
