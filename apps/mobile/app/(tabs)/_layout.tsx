@@ -15,21 +15,8 @@ import { onMarketsRequest } from '../../lib/market-open';
 import { DOCK_PAGES, countVisit, dockPages, togglePin, type TabUse } from '../../lib/dock';
 import { useTheme, type IconName } from '../../lib/theme';
 import { tapHaptic } from '../../lib/haptic';
-
-type TabKey = 'home' | 'activity' | 'flow' | 'budgets' | 'invest' | 'wealth' | 'byaaz' | 'insights' | 'docs' | 'settings';
-
-const TABS: { key: TabKey; label: string; href: string; icon: IconName; hint?: string }[] = [
-  { key: 'home', label: 'Home', href: '/', icon: 'home' },
-  { key: 'activity', label: 'Activity', href: '/activity', icon: 'activity', hint: 'Every entry, newest first' },
-  { key: 'flow', label: 'Cash flow', href: '/flow', icon: 'transfer', hint: 'Money in and out, month by month' },
-  { key: 'budgets', label: 'Budgets', href: '/budgets', icon: 'budget', hint: 'Limits for each kind of spending' },
-  { key: 'invest', label: 'Invest', href: '/invest', icon: 'income', hint: 'SIPs, deposits, gold and shares' },
-  { key: 'wealth', label: 'Net worth', href: '/wealth', icon: 'wealth', hint: 'Everything you own and owe' },
-  { key: 'byaaz', label: 'Byaaz', href: '/byaaz', icon: 'givetake', hint: 'Money lent at interest' },
-  { key: 'insights', label: 'Insights', href: '/insights', icon: 'insights', hint: 'Where the money went' },
-  { key: 'docs', label: 'Docs', href: '/docs', icon: 'doc', hint: 'Papers, policies and IDs' },
-  { key: 'settings', label: 'Settings', href: '/settings', icon: 'settings', hint: 'Theme, lock, backup and more' },
-];
+import { TABS, type TabKey } from '../../lib/nav';
+import { useWide } from '../../lib/web-frame';
 
 const PAGES = TABS.filter((t) => t.key !== 'home').map((t) => t.key);
 
@@ -49,6 +36,8 @@ export default function TabsLayout() {
     if (simple) router.replace('/simple');
   }, [simple, router]);
   const { width } = useWindowDimensions();
+  // The wide web app has a side menu: no dock, no swipe between pages.
+  const wide = useWide();
   const [pins, setPins] = usePersisted<string[]>(settings, 'dockPins', []);
   // Use is read once, when the app opens: the dock must not reshuffle under the thumb in the middle of a visit.
   const [use] = useState<TabUse>(() => readJson<TabUse>(settings, 'tabUse', {}));
@@ -120,7 +109,7 @@ export default function TabsLayout() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <Animated.View style={{ flex: 1, overflow: 'hidden', transform: [{ translateX: shift }] }} {...pan.panHandlers}>
+      <Animated.View style={{ flex: 1, overflow: 'hidden', transform: [{ translateX: shift }] }} {...(wide ? {} : pan.panHandlers)}>
         <Slot />
         <NetWorthSnapshot />
         <BillMatcher />
@@ -131,6 +120,7 @@ export default function TabsLayout() {
         testID="tab"
         accessibilityRole="tablist"
         style={{
+          display: wide ? 'none' : 'flex',
           position: 'absolute',
           alignSelf: 'center',
           width: PILL_W,

@@ -1,3 +1,4 @@
+import { useWide } from '../lib/web-frame';
 import { PersonSwitch } from './person-switch';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { emptyIcon } from '../lib/empty-icon';
@@ -46,6 +47,8 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const kb = useKeyboardRoom();
+  // The wide web app has the mark in its side menu.
+  const wide = useWide();
   const { width, height } = useWindowDimensions();
   // The Christmas theme has weather behind every page: a ridge with a sleigh in a band under the header.
   const wintry = HAS_WEATHER && design === 'christmas';
@@ -61,11 +64,13 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
       {wintry ? <WeatherBackdrop width={width} height={height} top={title ? headerEnd : insets.top} mode={weather} band={!!title} /> : null}
       {title ? (
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, minHeight: insets.top + 8 + 44 + 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.modern ? 'transparent' : p.bg }}>
-          <Pressable onPress={() => (pathname === '/' ? requestMarkets() : router.navigate('/'))} accessibilityRole="button" accessibilityLabel={pathname === '/' ? 'Markets' : 'Home'} hitSlop={8}>
-            <Animated.View style={{ transform: [{ scale: markScale }] }}>
-              <BrandMark size={36} />
-            </Animated.View>
-          </Pressable>
+          {wide ? null : (
+            <Pressable onPress={() => (pathname === '/' ? requestMarkets() : router.navigate('/'))} accessibilityRole="button" accessibilityLabel={pathname === '/' ? 'Markets' : 'Home'} hitSlop={8}>
+              <Animated.View style={{ transform: [{ scale: markScale }] }}>
+                <BrandMark size={36} />
+              </Animated.View>
+            </Pressable>
+          )}
           <View style={{ flex: 1, minWidth: 0 }}>
             {eyebrow ? (
               <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.sub, textTransform: 'uppercase', letterSpacing: 0.3 }}>

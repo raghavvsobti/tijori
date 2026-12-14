@@ -4,3 +4,6 @@ import type { ReactNode } from 'react';
 export function PhoneFrame({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
+
+/** True on a wide browser window, where the web app shows its side menu. Never on a phone. */
+export const useWide = (): boolean => false;
