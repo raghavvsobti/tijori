@@ -43,7 +43,7 @@ export function BrandMark({ size = 34 }: { size?: number }) {
 /** A tab screen: a fixed header (Tijori mark, title, round action buttons) over scrolling content.
  *  Content runs under the floating tab bar, so the bottom padding clears it. */
 export function Screen({ title, eyebrow, actions, children, testID, bottomInset = 100, footer }: { title?: string; eyebrow?: string; actions?: ReactNode; children: ReactNode; testID?: string; bottomInset?: number; footer?: ReactNode }) {
-  const { p, design } = useTheme();
+  const { p, design, hidden, setHidden } = useTheme();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const kb = useKeyboardRoom();
@@ -86,7 +86,11 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
               </Text>
             )}
           </View>
-          {actions ? <View style={{ flexDirection: 'row', gap: 8 }}>{actions}</View> : null}
+          {/* The eye is on every page: one press hides every amount, wherever you are. Home has its own, among its buttons. */}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {pathname === '/' ? null : <CircleButton testID="screen.hide" icon={hidden ? 'eyeOff' : 'eye'} label={hidden ? 'Show amounts' : 'Hide amounts'} onPress={() => setHidden(!hidden)} />}
+            {actions}
+          </View>
         </View>
       ) : null}
       {wintry && title ? <View style={{ height: 72 }} /> : null}

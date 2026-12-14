@@ -76,6 +76,7 @@ function WebGate() {
             <Text style={{ fontSize: 16, lineHeight: 23, color: p.sub }}>Sign in with the Google account you use on your phone. Then type your family passphrase.</Text>
             {button}
             {sealed}
+            <Text style={{ marginTop: 18, fontSize: 13, color: p.sub }}>Built with love by Raghav Sobti</Text>
           </View>
         </View>
       </View>

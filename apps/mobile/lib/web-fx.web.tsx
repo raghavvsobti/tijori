@@ -135,3 +135,148 @@ export function SandFx({ p }: { p: Palette }) {
 
   return <canvas ref={ref} aria-hidden style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 9999 }} />;
 }
+
+const BULBS = ['#E5383B', '#2FA36B', '#F2C14E', '#4EA8DE', '#F08A5D'];
+
+/**
+ * Christmas on the web: snow falls over the whole window, every page, and settles in a low drift along the bottom.
+ * A string of lights hangs across the top and twinkles. A click shakes loose a puff of snow.
+ * One canvas above everything, which lets every click through.
+ */
+export function SnowFx({ p }: { p: Palette }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  const dark = useRef(p.dark);
+  dark.current = p.dark;
+
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const cx = cv.getContext('2d');
+    if (!cx) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const CELL = 6;
+    const MAX = 20;
+    type Flake = { x: number; y: number; r: number; vy: number; vx: number; ph: number };
+    let W = 0;
+    let H = 0;
+    let heap: number[] = [];
+    let flakes: Flake[] = [];
+    const flake = (y: number): Flake => ({ x: Math.random() * W, y, r: 1 + Math.random() * 2.4, vy: 0.5 + Math.random() * 1.2, vx: 0, ph: Math.random() * 6.28 });
+    const size = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      cv.width = W * dpr;
+      cv.height = H * dpr;
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      heap = Array.from({ length: Math.ceil(W / CELL) + 1 }, (_, i) => heap[i] ?? 0);
+      const want = Math.min(260, Math.round((W * H) / 7000));
+      flakes = Array.from({ length: want }, (_, i) => flakes[i] ?? flake(Math.random() * H));
+    };
+    const down = (e: PointerEvent) => {
+      for (let i = 0; i < 18; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 0.6 + Math.random() * 2.6;
+        flakes.push({ x: e.clientX, y: e.clientY, r: 1 + Math.random() * 2, vy: Math.sin(a) * v - 0.8, vx: Math.cos(a) * v, ph: Math.random() * 6.28 });
+      }
+    };
+    // the drift's own gentle shape, so the bottom edge is never a ruler line
+    const base = (i: number) => 5 + 3 * Math.sin(i * 0.05) + 2 * Math.sin(i * 0.013 + 1.7);
+    const lights = (t: number) => {
+      const span = 132;
+      const n = Math.ceil(W / span);
+      cx.lineWidth = 1.4;
+      cx.strokeStyle = dark.current ? 'rgba(255,255,255,0.28)' : 'rgba(40,60,45,0.45)';
+      cx.beginPath();
+      for (let k = 0; k < n; k++) {
+        cx.moveTo(k * span, 0);
+        cx.quadraticCurveTo(k * span + span / 2, 26, (k + 1) * span, 0);
+      }
+      cx.stroke();
+      let b = 0;
+      for (let k = 0; k < n; k++)
+        for (const u of [0.2, 0.5, 0.8]) {
+          // a point on the sagging wire, and the bulb hanging just under it
+          const x = k * span + span * u;
+          const y = 2 * (1 - u) * u * 26 + 5;
+          const glow = 0.55 + 0.45 * Math.sin(t / 520 + b * 1.9);
+          const c = BULBS[b % BULBS.length]!;
+          cx.globalAlpha = 0.22 * glow;
+          cx.fillStyle = c;
+          cx.beginPath();
+          cx.arc(x, y, 9, 0, 6.3);
+          cx.fill();
+          cx.globalAlpha = 0.5 + 0.5 * glow;
+          cx.beginPath();
+          cx.ellipse(x, y, 3.2, 4.4, 0, 0, 6.3);
+          cx.fill();
+          b++;
+        }
+      cx.globalAlpha = 1;
+    };
+    let raf = 0;
+    const tick = (t: number) => {
+      if (!still) raf = requestAnimationFrame(tick);
+      cx.clearRect(0, 0, W, H);
+      const wind = Math.sin(t / 5200) * 0.35;
+      cx.fillStyle = dark.current ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.96)';
+      cx.strokeStyle = 'rgba(110,140,170,0.55)';
+      cx.lineWidth = 0.8;
+      for (let i = flakes.length - 1; i >= 0; i--) {
+        const f = flakes[i]!;
+        f.vx *= 0.97;
+        f.vy = Math.min(f.vy + 0.012, 0.5 + f.r * 0.5);
+        f.x += f.vx + wind + Math.sin(t / 900 + f.ph) * 0.35;
+        f.y += f.vy;
+        if (f.x < -6) f.x = W + 6;
+        if (f.x > W + 6) f.x = -6;
+        const col = Math.max(0, Math.min(heap.length - 1, Math.round(f.x / CELL)));
+        if (f.y >= H - base(col) - heap[col]!) {
+          if (heap[col]! < MAX) heap[col]! += 0.5;
+          if (flakes.length > Math.min(260, Math.round((W * H) / 7000))) flakes.splice(i, 1);
+          else flakes[i] = flake(-6);
+          continue;
+        }
+        cx.beginPath();
+        cx.arc(f.x, f.y, f.r, 0, 6.3);
+        cx.fill();
+        // on a pale page a white flake needs an edge to be seen
+        if (!dark.current) cx.stroke();
+      }
+      for (let i = 1; i < heap.length; i++) {
+        const d = heap[i]! - heap[i - 1]!;
+        if (Math.abs(d) > 1.6) {
+          heap[i]! -= d * 0.25;
+          heap[i - 1]! += d * 0.25;
+        }
+        heap[i] = Math.max(0, heap[i]! - 0.004);
+      }
+      cx.beginPath();
+      cx.moveTo(0, H);
+      for (let i = 0; i < heap.length; i++) cx.lineTo(i * CELL, H - base(i) - heap[i]!);
+      cx.lineTo(W, H);
+      cx.closePath();
+      cx.fillStyle = '#FFFFFF';
+      cx.fill();
+      if (!dark.current) {
+        cx.beginPath();
+        for (let i = 0; i < heap.length; i++) cx[i ? 'lineTo' : 'moveTo'](i * CELL, H - base(i) - heap[i]!);
+        cx.strokeStyle = 'rgba(110,140,170,0.5)';
+        cx.lineWidth = 1;
+        cx.stroke();
+      }
+      lights(t);
+    };
+    size();
+    window.addEventListener('resize', size);
+    window.addEventListener('pointerdown', down, { passive: true });
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', size);
+      window.removeEventListener('pointerdown', down);
+    };
+  }, []);
+
+  return <canvas ref={ref} aria-hidden style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 9999 }} />;
+}

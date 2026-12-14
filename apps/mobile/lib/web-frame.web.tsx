@@ -20,7 +20,7 @@ import { entryMeta, entryTitle, localDate, monthName, spentThisMonth } from './p
 import { shortDate } from './bills';
 import { categoryLook, useTheme, type IconName } from './theme';
 import { useNetWorth } from './use-networth';
-import { SandFx } from './web-fx.web';
+import { SandFx, SnowFx } from './web-fx.web';
 import { useUpcoming } from './use-upcoming';
 
 /** On a narrow window the web app is a phone-wide column, so every page looks as it does on the phone. */
@@ -116,7 +116,7 @@ export const useSplit = (): boolean => useRealWidth() >= SPLIT_FROM;
 
 /** The web app's frame. Narrow window: a phone-wide column. Wide window: side menu, page, summary. */
 export function PhoneFrame({ children }: { children: ReactNode }) {
-  const { p } = useTheme();
+  const { p, design } = useTheme();
   const real = useRealWidth();
   const pathname = usePathname();
   const router = useRouter();
@@ -168,6 +168,8 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   if (real >= SPLIT_FROM && pathname === '/sign-in' && isLiveWeb()) return <View style={{ flex: 1, backgroundColor: p.bg }}>{children}</View>;
 
   const door = !bare ? <WebDoor /> : null;
+  // Christmas snows over the whole window, on every page. Every other theme has sand.
+  const effects = !fx ? null : design === 'christmas' ? <SnowFx p={p} /> : <SandFx p={p} />;
   if (!shell) {
     // Before the app proper (setup, the tour, linking the family Tijori): one panel. On a wide window it floats in the middle.
     return (
@@ -186,6 +188,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
           {children}
         </View>
         {door}
+        {!bare && fx && design === 'christmas' ? <SnowFx p={p} /> : null}
       </View>
     );
   }
@@ -197,7 +200,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   return (
     <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', backgroundColor: p.bg }}>
       {door}
-      {fx ? <SandFx p={p} /> : null}
+      {effects}
       <Sidebar slim={real < FULL_FROM} fx={fx} setFx={setFx} />
       <View ref={main as never} testID="web.main" style={{ width: mainW, overflow: 'hidden', backgroundColor: p.bg, borderLeftWidth: 1, borderRightWidth: 1, borderColor: p.line }}>
         {children}
@@ -445,14 +448,14 @@ function Sidebar({ slim, fx, setFx }: { slim: boolean; fx: boolean; setFx: (v: b
         testID="side.fx"
         accessibilityRole="switch"
         accessibilityState={{ checked: fx }}
-        accessibilityLabel="Sand effects"
+        accessibilityLabel="Effects"
         onPress={() => setFx(!fx)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 36 }}
       >
         <View style={{ width: 34, height: 20, borderRadius: 10, padding: 2, backgroundColor: fx ? p.accent : p.fill, alignItems: fx ? 'flex-end' : 'flex-start' }}>
           <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: fx ? p.onAccent : p.sub }} />
         </View>
-        <Text style={{ fontSize: 13, color: p.sub }}>Sand effects</Text>
+        <Text style={{ fontSize: 13, color: p.sub }}>Effects</Text>
       </Pressable>
       <Pressable
         testID="side.sync"

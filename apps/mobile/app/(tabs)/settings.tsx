@@ -260,6 +260,9 @@ export default function Settings() {
         value={appearance}
         onChange={setAppearance}
       />
+      <Text testID="settings.credit" style={{ marginTop: 14, marginBottom: 6, textAlign: 'center', fontSize: 13, color: p.sub }}>
+        Built with love by Raghav Sobti
+      </Text>
     </Screen>
   );
 }
