@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Text } from './text';
 import { AcceptWave, DoorRipples, DoorSteel, HAS_LOCK_FX } from './lock-fx';
 import { OPEN, OPEN_MS } from './lock-door';
@@ -40,15 +40,20 @@ export function slideLayout(width: number, height: number, top = 0, bottom = 0) 
   const small = height < 700;
   const col = Math.min(width, 440);
   const cx = width / 2;
-  const railY = top + (small ? 12 : 18);
-  const cell = Math.max(40, Math.min(66, (col - 64 - 3 * 8 - 20) / 4));
-  const cellH = Math.round(cell * 1.34);
-  const drumsY = railY + (small ? 74 : Math.max(96, height * 0.15));
-  const plate = Math.max(96, Math.min(132, Math.min(width, height) * 0.3));
-  const plateY = Math.min(height - bottom - plate / 2 - (small ? 64 : 92), drumsY + cellH + (small ? 190 : Math.max(250, height * 0.36)));
-  const wordsY = (drumsY + cellH + 34 + plateY - plate / 2) / 2;
+  const wheelR = 16;
+  const railY = top + (small ? 14 : 20);
+  const cell = Math.max(40, Math.min(62, (col - 76 - 3 * 6 - 18 - 24) / 4));
+  const cellH = Math.round(cell * 1.36);
+  const drumsY = railY + (small ? 82 : Math.max(104, height * 0.16));
+  const kick = small ? 40 : 48;
+  const kickY = height - bottom - kick - 12;
+  const bayY = railY + 40;
+  const bayH = drumsY + cellH + 50 - bayY;
+  const plate = Math.max(116, Math.min(156, Math.min(width, height) * 0.36));
+  const plateY = Math.min(kickY - plate * 0.62 - 34, bayY + bayH + (small ? 176 : Math.max(230, height * 0.3)));
+  const wordsY = (bayY + bayH + 10 + plateY - plate * 0.62) / 2;
   const reach = Math.min(width * 0.3, 250);
-  return { small, cx, railY, cell, cellH, drumsY, plate, plateY, wordsY, wheels: [cx - reach, cx + reach], wheelR: 13, travel: width + 96 };
+  return { small, cx, railY, cell, cellH, drumsY, plate, plateY, wordsY, kick, kickY, bayY, bayH, wheels: [cx - reach, cx + reach], wheelR, travel: width + 130 };
 }
 
 /** One number drum behind its little window. The strip inside rolls up: first to the time, then to its letter. */
@@ -62,37 +67,61 @@ function Drum({ w, h, face, letter, index, intro, open }: { w: number; h: number
   const size = Math.round(h * 0.6);
   const cells = [...Array.from({ length: BEFORE }, (_, n) => roll(index, n)), face, ...Array.from({ length: AFTER }, (_, n) => roll(index + 4, n)), letter];
   return (
-    <View style={{ width: w + 6, height: h + 6, borderRadius: 9, overflow: 'hidden' }}>
-      <Svg width={w + 6} height={h + 6} style={{ position: 'absolute' }}>
+    <View style={{ width: w, height: h, borderRadius: 5, overflow: 'hidden', backgroundColor: FACE }}>
+      <Animated.View style={{ transform: [{ translateY: outY ? Animated.add(inY, outY) : inY }] }}>
+        {cells.map((c, n) => (
+          <View key={n} style={{ width: w, height: h, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: size, lineHeight: size * 1.12, fontWeight: '600', letterSpacing: -0.5, color: n === cells.length - 1 ? '#F6DC8A' : '#F1ECDD', fontVariant: ['tabular-nums'] }}>{c}</Text>
+          </View>
+        ))}
+      </Animated.View>
+      {/* the drum is round: dark at the top and the foot of the window, with a hairline where the two halves meet */}
+      <Svg width={w} height={h} style={{ position: 'absolute' }} pointerEvents="none">
         <Defs>
-          <Brass id={`slideDrum${index}`} />
+          <LinearGradient id={`slideCurve${index}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000000" stopOpacity={0.85} />
+            <Stop offset="0.3" stopColor="#000000" stopOpacity={0} />
+            <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.05} />
+            <Stop offset="0.7" stopColor="#000000" stopOpacity={0} />
+            <Stop offset="1" stopColor="#000000" stopOpacity={0.85} />
+          </LinearGradient>
         </Defs>
-        <Rect width={w + 6} height={h + 6} rx={9} fill={`url(#slideDrum${index})`} />
+        <Rect width={w} height={h} fill={`url(#slideCurve${index})`} />
+        <Rect y={h / 2 - 0.5} width={w} height={1} fill="#000000" fillOpacity={0.55} />
       </Svg>
-      <View style={{ position: 'absolute', left: 3, top: 3, width: w, height: h, borderRadius: 6, overflow: 'hidden', backgroundColor: FACE }}>
-        <Animated.View style={{ transform: [{ translateY: outY ? Animated.add(inY, outY) : inY }] }}>
-          {cells.map((c, n) => (
-            <View key={n} style={{ width: w, height: h, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: size, lineHeight: size * 1.12, fontWeight: '700', color: n === cells.length - 1 ? '#F6DC8A' : '#F3F0E6', fontVariant: ['tabular-nums'] }}>{c}</Text>
-            </View>
-          ))}
-        </Animated.View>
-        {/* the drum is round: dark at the top and the foot of the window */}
-        <Svg width={w} height={h} style={{ position: 'absolute' }} pointerEvents="none">
-          <Defs>
-            <LinearGradient id={`slideCurve${index}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#000000" stopOpacity={0.78} />
-              <Stop offset="0.28" stopColor="#000000" stopOpacity={0} />
-              <Stop offset="0.72" stopColor="#000000" stopOpacity={0} />
-              <Stop offset="1" stopColor="#000000" stopOpacity={0.78} />
-            </LinearGradient>
-          </Defs>
-          <Rect width={w} height={h} fill={`url(#slideCurve${index})`} />
-          <Rect y={h / 2 - 0.5} width={w} height={1} fill="#FFFFFF" fillOpacity={0.07} />
-        </Svg>
-        {glow ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#F6DC8A', opacity: Animated.multiply(glow, 0.1) }} /> : null}
-      </View>
+      {glow ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#F6DC8A', opacity: Animated.multiply(glow, 0.12) }} /> : null}
     </View>
+  );
+}
+
+/** The brass case the four drums sit in, under one pane of glass. */
+function DrumCase({ w, h }: { w: number; h: number }) {
+  return (
+    <Svg width={w} height={h} style={{ position: 'absolute' }}>
+      <Defs>
+        <Brass id="slideCase" />
+        <LinearGradient id="slideCaseIn" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#000000" />
+          <Stop offset="1" stopColor="#1B1C1F" />
+        </LinearGradient>
+      </Defs>
+      <Rect x={1} y={3} width={w - 2} height={h - 2} rx={16} fill="#000000" fillOpacity={0.35} />
+      <Rect width={w} height={h - 2} rx={16} fill="url(#slideCase)" />
+      <Rect x={0.5} y={0.5} width={w - 1} height={h - 3} rx={15.5} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={1} />
+      <Rect x={3} y={3} width={w - 6} height={h - 8} rx={13} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={1} />
+      <Rect x={8} y={8} width={w - 16} height={h - 18} rx={9} fill="url(#slideCaseIn)" />
+      <Rect x={8} y={8} width={w - 16} height={h - 18} rx={9} fill="none" stroke="#5A3F08" strokeOpacity={0.8} strokeWidth={1} />
+    </Svg>
+  );
+}
+
+/** One pane of glass over the drums: a slant of light across it. */
+function Glass({ w, h }: { w: number; h: number }) {
+  return (
+    <Svg width={w} height={h} style={{ position: 'absolute', left: 8, top: 8 }} pointerEvents="none">
+      <Path d={`M0 0H${w * 0.46}L${w * 0.2} ${h}H0Z`} fill="#FFFFFF" fillOpacity={0.055} />
+      <Path d={`M${w * 0.52} 0H${w * 0.6}L${w * 0.34} ${h}H${w * 0.26}Z`} fill="#FFFFFF" fillOpacity={0.035} />
+    </Svg>
   );
 }
 
@@ -103,57 +132,177 @@ function Trolley({ r }: { r: number }) {
       <Defs>
         <Brass id="slideWheel" />
       </Defs>
-      <Circle cx={50} cy={50} r={48} fill="url(#slideWheel)" />
-      <Circle cx={50} cy={50} r={48} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={3} />
-      <Circle cx={50} cy={50} r={30} fill="#2A2C2F" />
-      {/* spokes, so the rolling shows */}
-      <Path d="M50 22V78M22 50H78M30 30L70 70M70 30L30 70" stroke="#D9A93A" strokeWidth={7} strokeLinecap="round" />
-      <Circle cx={50} cy={50} r={11} fill="url(#slideWheel)" />
+      <Circle cx={50} cy={50} r={49} fill="url(#slideWheel)" />
+      <Circle cx={50} cy={50} r={49} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={2} />
+      <Circle cx={50} cy={50} r={40} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={1.5} />
+      <Circle cx={50} cy={50} r={33} fill="#1E2022" />
+      {/* five spokes, so the rolling shows */}
+      {[0, 72, 144, 216, 288].map((a) => (
+        <Path key={a} d="M50 50V19" stroke="#D9A93A" strokeWidth={8} strokeLinecap="round" transform={`rotate(${a} 50 50)`} />
+      ))}
+      <Circle cx={50} cy={50} r={13} fill="url(#slideWheel)" />
+      <Circle cx={50} cy={50} r={13} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={1.5} />
+      <Circle cx={50} cy={50} r={4} fill="#5A3F08" />
     </Svg>
   );
 }
 
-/** The plate the thumb goes on: brass, dished, with the fingerprint cut into it. */
-function Plate({ size }: { size: number }) {
+/** The strap that hangs the door from a wheel: brass, two screws. */
+function Hanger({ r }: { r: number }) {
+  const w = r * 1.5;
+  const h = r * 3.4;
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
+    <Svg width={w} height={h} style={{ position: 'absolute', left: r - w / 2, top: r - 4 }}>
       <Defs>
-        <Brass id="slidePlate" />
-        <Brass id="slidePlateIn" across />
+        <Brass id="slideHanger" across />
       </Defs>
-      <Circle cx={50} cy={52} r={47} fill="#000000" fillOpacity={0.28} />
-      <Circle cx={50} cy={50} r={47} fill="url(#slidePlate)" />
-      <Circle cx={50} cy={50} r={47} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={1} />
-      <Circle cx={50} cy={50} r={38.5} fill="#2A2C2F" />
-      <Circle cx={50} cy={50} r={35.5} fill="url(#slidePlateIn)" />
-      <Circle cx={50} cy={50} r={35.5} fill="none" stroke="#5A3F08" strokeOpacity={0.5} strokeWidth={1} />
-      <Path d="M22 40A30 30 0 0 1 58 21" fill="none" stroke="#FFFFFF" strokeOpacity={0.3} strokeWidth={4} strokeLinecap="round" />
-      {/* four screws */}
-      {[45, 135, 225, 315].map((a) => (
-        <Circle key={a} cx={50 + Math.cos((a * Math.PI) / 180) * 42.7} cy={50 + Math.sin((a * Math.PI) / 180) * 42.7} r={1.7} fill="#5A3F08" fillOpacity={0.7} />
+      <Path d={`M${w * 0.28} 0H${w * 0.72}L${w} ${h * 0.5}V${h - 6}Q${w} ${h} ${w - 6} ${h}H6Q0 ${h} 0 ${h - 6}V${h * 0.5}Z`} fill="#000000" fillOpacity={0.3} transform="translate(1 2)" />
+      <Path d={`M${w * 0.28} 0H${w * 0.72}L${w} ${h * 0.5}V${h - 6}Q${w} ${h} ${w - 6} ${h}H6Q0 ${h} 0 ${h - 6}V${h * 0.5}Z`} fill="url(#slideHanger)" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={1} />
+      {[0.62, 0.84].map((f) => (
+        <Circle key={f} cx={w / 2} cy={h * f} r={2.6} fill="#5A3F08" fillOpacity={0.75} />
       ))}
     </Svg>
   );
 }
 
-/** A locking bolt: a steel bar with a brass collar, shot into the frame on the right. */
+/** The plate the thumb goes on: a knurled brass bezel round a dished, machined face with the fingerprint cut into it. */
+function Plate({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Defs>
+        <Brass id="slidePlate" />
+        <RadialGradient id="slideDish" cx="42%" cy="36%" r="70%">
+          <Stop offset="0" stopColor="#FFF6D2" />
+          <Stop offset="0.45" stopColor="#E7C35E" />
+          <Stop offset="1" stopColor="#A27616" />
+        </RadialGradient>
+        <RadialGradient id="slideDrop" cx="50%" cy="50%" r="50%">
+          <Stop offset="0.78" stopColor="#000000" stopOpacity={0.5} />
+          <Stop offset="1" stopColor="#000000" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={50} cy={53} r={50} fill="url(#slideDrop)" />
+      <Circle cx={50} cy={50} r={45} fill="url(#slidePlate)" />
+      <Circle cx={50} cy={50} r={45} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={0.8} />
+      {/* knurling round the rim */}
+      <Circle cx={50} cy={50} r={42.2} fill="none" stroke="#5A3F08" strokeOpacity={0.5} strokeWidth={3.4} strokeDasharray="0.9 1.3" />
+      <Circle cx={50} cy={50} r={39.6} fill="none" stroke="#FFFFFF" strokeOpacity={0.4} strokeWidth={0.6} />
+      <Circle cx={50} cy={50} r={38} fill="#17181A" />
+      <Circle cx={50} cy={50} r={35.6} fill="url(#slideDish)" />
+      <Circle cx={50} cy={50} r={35.6} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={0.8} />
+      {/* turned on a lathe: fine rings in the face */}
+      {[31.5, 27.5, 23.5].map((r) => (
+        <Circle key={r} cx={50} cy={50} r={r} fill="none" stroke="#6B4A0C" strokeOpacity={0.16} strokeWidth={0.5} />
+      ))}
+      <Path d="M24 38A29 29 0 0 1 60 22.5" fill="none" stroke="#FFFFFF" strokeOpacity={0.4} strokeWidth={2.6} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/** A locking bolt: a polished steel bar that slides through its brass block into the frame on the right. */
 function Bolt({ length, thick }: { length: number; thick: number }) {
   return (
     <Svg width={length} height={thick} viewBox={`0 0 ${length} ${thick}`}>
       <Defs>
         <LinearGradient id="slideBolt" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#F4F4F0" />
-          <Stop offset="0.45" stopColor="#A9ACA8" />
-          <Stop offset="1" stopColor="#5C5F5E" />
-        </LinearGradient>
-        <LinearGradient id="slideCollar" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#FFF3C4" />
-          <Stop offset="0.5" stopColor="#D9A93A" />
-          <Stop offset="1" stopColor="#8A6212" />
+          <Stop offset="0" stopColor="#8E9190" />
+          <Stop offset="0.22" stopColor="#FDFDFB" />
+          <Stop offset="0.55" stopColor="#B9BCB8" />
+          <Stop offset="1" stopColor="#4E5150" />
         </LinearGradient>
       </Defs>
-      <Rect x={thick * 0.6} y={thick * 0.2} width={length - thick * 0.6} height={thick * 0.6} rx={thick * 0.18} fill="url(#slideBolt)" />
-      <Rect x={0} y={0} width={thick * 1.1} height={thick} rx={thick * 0.25} fill="url(#slideCollar)" />
+      <Rect x={0} y={0} width={length} height={thick} rx={thick * 0.3} fill="url(#slideBolt)" />
+      <Rect x={0.5} y={0.5} width={length - 1} height={thick - 1} rx={thick * 0.3} fill="none" stroke="#000000" strokeOpacity={0.35} strokeWidth={1} />
+    </Svg>
+  );
+}
+
+/** The block a bolt runs through, screwed to the door. */
+function Block({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size + 3}>
+      <Defs>
+        <Brass id="slideBlock" />
+      </Defs>
+      <Rect x={1} y={3} width={size - 1} height={size} rx={5} fill="#000000" fillOpacity={0.35} />
+      <Rect width={size} height={size} rx={5} fill="url(#slideBlock)" />
+      <Rect x={0.5} y={0.5} width={size - 1} height={size - 1} rx={4.5} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={1} />
+      <Rect x={2} y={2} width={size - 4} height={size - 4} rx={3.5} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={0.8} />
+      <Circle cx={size / 2} cy={5.5} r={1.6} fill="#5A3F08" fillOpacity={0.8} />
+      <Circle cx={size / 2} cy={size - 5.5} r={1.6} fill="#5A3F08" fillOpacity={0.8} />
+    </Svg>
+  );
+}
+
+/**
+ * The door's own surface, drawn once: light falling from the top left, a sunk bay for the drums, a raised field below,
+ * rivets, a brass strike plate down the bolt side and a brass kick plate along the foot.
+ */
+function Slab({ width, height, wall, L }: { width: number; height: number; wall: string; L: ReturnType<typeof slideLayout> }) {
+  const x = 12;
+  const w = width - 24;
+  const low = L.bayY + L.bayH + 10;
+  const lowH = L.kickY - 10 - low;
+  const rivets: [number, number][] = [];
+  for (const yy of [L.bayY + 12, L.bayY + L.bayH - 12, low + 12, low + lowH / 2, low + lowH - 12]) rivets.push([x + 11, yy], [x + w - 11, yy]);
+  return (
+    <Svg width={width} height={height} style={{ position: 'absolute' }} pointerEvents="none">
+      <Defs>
+        <LinearGradient id="slideLit" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.14} />
+          <Stop offset="0.45" stopColor="#FFFFFF" stopOpacity={0} />
+          <Stop offset="1" stopColor="#000000" stopOpacity={0.34} />
+        </LinearGradient>
+        <LinearGradient id="slideSunk" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#000000" stopOpacity={0.42} />
+          <Stop offset="0.22" stopColor="#000000" stopOpacity={0.2} />
+          <Stop offset="1" stopColor="#000000" stopOpacity={0.14} />
+        </LinearGradient>
+        <LinearGradient id="slideField" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.07} />
+          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id="slideKick" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFF3C4" />
+          <Stop offset="0.18" stopColor="#E2BC5A" />
+          <Stop offset="0.7" stopColor="#C9982F" />
+          <Stop offset="1" stopColor="#8A6212" />
+        </LinearGradient>
+        <LinearGradient id="slideStrike" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor="#8A6212" />
+          <Stop offset="0.35" stopColor="#F6DC8A" />
+          <Stop offset="1" stopColor="#B88A22" />
+        </LinearGradient>
+      </Defs>
+      <Rect width={width} height={height} fill={wall} />
+      <Rect width={width} height={height} fill="url(#slideLit)" />
+      {/* the bay the drums sit in is pressed into the door */}
+      <Rect x={x} y={L.bayY} width={w} height={L.bayH} rx={16} fill="url(#slideSunk)" />
+      <Rect x={x} y={L.bayY} width={w} height={L.bayH} rx={16} fill="none" stroke="#000000" strokeOpacity={0.4} strokeWidth={1.5} />
+      <Rect x={x - 1} y={L.bayY + 1} width={w + 2} height={L.bayH + 1} rx={17} fill="none" stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth={1} />
+      {/* the field below stands proud */}
+      <Rect x={x} y={low} width={w} height={lowH} rx={16} fill="url(#slideField)" />
+      <Rect x={x + 1} y={low + 1.5} width={w - 2} height={lowH - 2} rx={15} fill="none" stroke="#000000" strokeOpacity={0.3} strokeWidth={1.5} />
+      <Rect x={x} y={low} width={w} height={lowH} rx={16} fill="none" stroke="#FFFFFF" strokeOpacity={0.2} strokeWidth={1} />
+      {rivets.map(([rx, ry], i) => (
+        <G key={i}>
+          <Circle cx={rx + 0.6} cy={ry + 1.2} r={4} fill="#000000" fillOpacity={0.35} />
+          <Circle cx={rx} cy={ry} r={3.6} fill={wall} />
+          <Circle cx={rx} cy={ry} r={3.6} fill="#FFFFFF" fillOpacity={0.2} />
+          <Circle cx={rx - 1} cy={ry - 1.1} r={1.3} fill="#FFFFFF" fillOpacity={0.5} />
+        </G>
+      ))}
+      {/* strike plate: where the bolts pass into the frame */}
+      <Rect x={width - 9} y={L.plateY - L.plate * 0.62 - 26} width={9} height={L.plate * 1.24 + 52} fill="url(#slideStrike)" />
+      <Rect x={width - 9.5} y={L.plateY - L.plate * 0.62 - 26} width={1} height={L.plate * 1.24 + 52} fill="#000000" fillOpacity={0.4} />
+      {/* kick plate */}
+      <Rect x={x} y={L.kickY + 2} width={w} height={L.kick} rx={8} fill="#000000" fillOpacity={0.35} />
+      <Rect x={x} y={L.kickY} width={w} height={L.kick} rx={8} fill="url(#slideKick)" />
+      <Rect x={x + 0.5} y={L.kickY + 0.5} width={w - 1} height={L.kick - 1} rx={7.5} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={1} />
+      <Rect x={x + 3} y={L.kickY + 3} width={w - 6} height={L.kick - 6} rx={5.5} fill="none" stroke="#FFFFFF" strokeOpacity={0.3} strokeWidth={0.8} />
+      {[x + 12, x + w - 12].map((sx) => (
+        <Circle key={sx} cx={sx} cy={L.kickY + L.kick / 2} r={2.4} fill="#5A3F08" fillOpacity={0.75} />
+      ))}
     </Svg>
   );
 }
@@ -185,10 +334,12 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
   const shake = useRef(new Animated.Value(0)).current;
   const press = useRef(new Animated.Value(1)).current;
   const scan = useRef(new Animated.Value(0)).current;
+  const glint = useRef(new Animated.Value(0)).current;
   const [tap, setTap] = useState<{ x: number; y: number; n: number } | null>(null);
   useEffect(() => {
     if (!idle) return;
     let loop: Animated.CompositeAnimation | null = null;
+    let loop2: Animated.CompositeAnimation | null = null;
     let alive = true;
     const run = (reduce: boolean) => {
       if (!alive) return;
@@ -197,13 +348,16 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
       Animated.timing(intro, { toValue: 1, duration: 1300, easing: Easing.linear, useNativeDriver: native }).start();
       loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 2600, easing: Easing.out(Easing.quad), useNativeDriver: native }));
       loop.start();
+      loop2 = Animated.loop(Animated.timing(glint, { toValue: 1, duration: 7000, easing: Easing.linear, useNativeDriver: native }));
+      loop2.start();
     };
     AccessibilityInfo.isReduceMotionEnabled().then(run, () => run(false));
     return () => {
       alive = false;
       loop?.stop();
+      loop2?.stop();
     };
-  }, [idle, intro, pulse, native]);
+  }, [idle, intro, pulse, glint, native]);
   useEffect(() => {
     if (!scanning || !idle) return;
     scan.setValue(0);
@@ -250,9 +404,16 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
     transform: [{ scale: pulse.interpolate({ inputRange: [0, from, Math.min(0.99, from + 0.55), 1], outputRange: [1, 1, 1.5, 1.5] }) }],
   });
   const scanTurn = scan.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const drumsW = L.cell * 4 + 24 + 3 * 8 + 20;
-  const boltLen = Math.max(54, Math.min(92, width * 0.16));
+  const caseW = L.cell * 4 + 3 * 6 + 18 + 24;
+  const caseH = L.cellH + 26;
+  const boltLen = Math.max(58, Math.min(96, width * 0.17));
   const bolts = [L.plateY - L.plate * 0.62, L.plateY, L.plateY + L.plate * 0.62];
+  const tieX = width - boltLen - 6;
+  const pullX = Math.max(34, L.cx - L.plate / 2 - Math.min(104, width * 0.2));
+  const pullH = L.plate * 1.24;
+  // a band of light crosses the door now and then while it stands locked
+  const sheen = glint.interpolate({ inputRange: [0, 0.72, 1], outputRange: [-width * 0.7, -width * 0.7, width * 1.3], easing: Easing.inOut(Easing.quad) });
+  const halo = pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.55, 1, 0.55] });
   const line = failed
     ? 'That did not match. Press the plate again.'
     : scanning
@@ -277,27 +438,18 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
     >
       {/* the door: everything in here rolls away together */}
       <Animated.View style={{ ...fill, ...(open ? { transform: [{ translateX: slide! }, { translateY: knock! }] } : {}) }}>
-        <View style={{ ...fill, backgroundColor: wall }} />
+        <Slab width={width} height={height} wall={wall} L={L} />
         {p.modern && HAS_LOCK_FX ? <DoorSteel width={width} height={height} ink={ink} idle={idle} /> : null}
-        {/* plates and rivets pressed into the steel, in the door's own ink */}
-        <View pointerEvents="none" style={{ ...fill, opacity: 0.2 }}>
-          <View style={{ position: 'absolute', left: 12, right: 12, top: L.railY + 34, bottom: insets.bottom + 14, borderRadius: 14, borderWidth: 1.5, borderColor: ink }} />
-          <View style={{ position: 'absolute', left: 12, right: 12, top: L.wordsY - 64, height: 1.5, backgroundColor: ink }} />
-          {[0.14, 0.3, 0.46, 0.62, 0.78, 0.94].map((f) => (
-            <View key={f} style={{ position: 'absolute', left: 21, top: L.railY + 34 + (height - L.railY - 60) * f, width: 7, height: 7, borderRadius: 4, backgroundColor: ink }} />
-          ))}
-          {[0.14, 0.3, 0.46].map((f) => (
-            <View key={f} style={{ position: 'absolute', right: 21, top: L.railY + 34 + (height - L.railY - 60) * f, width: 7, height: 7, borderRadius: 4, backgroundColor: ink }} />
-          ))}
-        </View>
+        {idle && !HAS_LOCK_FX ? (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -40, bottom: -40, left: 0, width: width * 0.34, backgroundColor: '#FFFFFF', opacity: 0.045, transform: [{ translateX: sheen }, { skewX: '-18deg' }] }} />
+        ) : null}
         {p.modern && HAS_LOCK_FX && idle ? <DoorRipples width={width} height={height} tap={tap} color={look.seam} /> : null}
         {p.modern && HAS_LOCK_FX && open ? <AcceptWave width={width} height={height} cx={L.cx} cy={L.plateY} ms={OPEN_MS * OPEN.turnA} look={look} /> : null}
 
         {/* hangers and trolley wheels: the door hangs from the rail */}
         {L.wheels.map((x, i) => (
           <View key={i} pointerEvents="none" style={{ position: 'absolute', left: x - L.wheelR, top: L.railY - L.wheelR + 2 }}>
-            <View style={{ position: 'absolute', left: L.wheelR - 7, top: L.wheelR, width: 14, height: 40, borderBottomLeftRadius: 5, borderBottomRightRadius: 5, backgroundColor: '#9A6E14' }} />
-            <View style={{ position: 'absolute', left: L.wheelR - 3, top: L.wheelR + 28, width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFF3C4' }} />
+            <Hanger r={L.wheelR} />
             <Animated.View style={turn ? { transform: [{ rotate: turn }] } : undefined}>
               <Trolley r={L.wheelR} />
             </Animated.View>
@@ -315,7 +467,7 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
                   style={{
                     position: 'absolute',
                     left: L.wheels[k.wheel]! + L.wheelR - 2,
-                    top: L.railY + 2,
+                    top: L.railY + 4,
                     width: k.size,
                     height: k.size,
                     borderRadius: k.size,
@@ -331,21 +483,25 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
             })
           : null}
 
-        {/* the drums: the time while locked, OPEN once the fingerprint matches */}
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.drumsY - 30, alignItems: 'center', ...(wordsOut ? { opacity: wordsOut } : { opacity: wordsFade }) }}>
+        {/* the drums in their case: the time while locked, OPEN once the fingerprint matches */}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.drumsY - 36, alignItems: 'center', ...(wordsOut ? { opacity: wordsOut } : { opacity: wordsFade }) }}>
           <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase', color: sub }}>{greeting}</Text>
         </Animated.View>
-        <View pointerEvents="none" style={{ position: 'absolute', left: L.cx - drumsW / 2, top: L.drumsY, width: drumsW, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Drum w={L.cell} h={L.cellH} face={faces[0]} letter={WORD[0]!} index={0} intro={intro} open={open} />
-          <Drum w={L.cell} h={L.cellH} face={faces[1]} letter={WORD[1]!} index={1} intro={intro} open={open} />
-          <Animated.View style={{ width: 4, gap: 12, alignItems: 'center', opacity: wordsOut ?? blink }}>
-            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: ink }} />
-            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: ink }} />
-          </Animated.View>
-          <Drum w={L.cell} h={L.cellH} face={faces[2]} letter={WORD[2]!} index={2} intro={intro} open={open} />
-          <Drum w={L.cell} h={L.cellH} face={faces[3]} letter={WORD[3]!} index={3} intro={intro} open={open} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: L.cx - caseW / 2, top: L.drumsY - 13, width: caseW, height: caseH }}>
+          <DrumCase w={caseW} h={caseH} />
+          <View style={{ position: 'absolute', left: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Drum w={L.cell} h={L.cellH} face={faces[0]} letter={WORD[0]!} index={0} intro={intro} open={open} />
+            <Drum w={L.cell} h={L.cellH} face={faces[1]} letter={WORD[1]!} index={1} intro={intro} open={open} />
+            <Animated.View style={{ width: 6, gap: 12, alignItems: 'center', opacity: wordsOut ?? blink }}>
+              <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#E2BC5A' }} />
+              <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#E2BC5A' }} />
+            </Animated.View>
+            <Drum w={L.cell} h={L.cellH} face={faces[2]} letter={WORD[2]!} index={2} intro={intro} open={open} />
+            <Drum w={L.cell} h={L.cellH} face={faces[3]} letter={WORD[3]!} index={3} intro={intro} open={open} />
+          </View>
+          <Glass w={caseW - 16} h={caseH - 18} />
         </View>
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.drumsY + L.cellH + 16, alignItems: 'center', ...(wordsOut ? { opacity: wordsOut } : { opacity: wordsFade }) }}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.drumsY + L.cellH + 22, alignItems: 'center', ...(wordsOut ? { opacity: wordsOut } : { opacity: wordsFade }) }}>
           <Text testID="lock.clock" style={{ fontSize: 13, fontWeight: '600', letterSpacing: 0.3, color: sub }}>
             {clock ? `${clock.time} ${clock.half}, ${clock.date}` : ' '}
           </Text>
@@ -371,36 +527,71 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
           </Text>
         </Animated.View>
 
-        {/* three bolts into the frame on the right, and the bar that ties them to the plate */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: L.cx, right: boltLen - 8, top: L.plateY - 2, height: 4, borderRadius: 2, backgroundColor: ink, opacity: 0.22 }} />
-        <View pointerEvents="none" style={{ position: 'absolute', right: boltLen - 10, top: bolts[0]!, width: 4, height: bolts[2]! - bolts[0]!, borderRadius: 2, backgroundColor: ink, opacity: 0.22 }} />
+        {/* the works: a steel rod from the plate to a brass tie bar, and three bolts through their blocks into the frame */}
+        <Svg pointerEvents="none" width={width} height={height} style={{ position: 'absolute' }}>
+          <Defs>
+            <LinearGradient id="slideRod" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#7E8180" />
+              <Stop offset="0.3" stopColor="#F4F4F0" />
+              <Stop offset="1" stopColor="#4E5150" />
+            </LinearGradient>
+            <LinearGradient id="slideTie" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor="#8A6212" />
+              <Stop offset="0.35" stopColor="#FFF0B8" />
+              <Stop offset="1" stopColor="#9A6E14" />
+            </LinearGradient>
+          </Defs>
+          <Rect x={L.cx} y={L.plateY - 1} width={tieX - L.cx} height={8} rx={4} fill="#000000" fillOpacity={0.3} />
+          <Rect x={L.cx} y={L.plateY - 3.5} width={tieX - L.cx} height={7} rx={3.5} fill="url(#slideRod)" />
+          <Rect x={tieX - 3} y={bolts[0]! - 8} width={10} height={bolts[2]! - bolts[0]! + 19} rx={5} fill="#000000" fillOpacity={0.3} />
+          <Rect x={tieX - 5} y={bolts[0]! - 10} width={10} height={bolts[2]! - bolts[0]! + 20} rx={5} fill="url(#slideTie)" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={1} />
+        </Svg>
         {bolts.map((y, i) => {
           const from = SLIDE.bolts + i * 0.02;
-          const pull = open?.interpolate({ inputRange: [0, from, SLIDE.stops[3], 1], outputRange: [0, 0, -(boltLen * 0.42), -(boltLen * 0.42)], easing: Easing.in(Easing.quad) });
-          const home = intro.interpolate({ inputRange: [0, 0.5 + i * 0.08, Math.min(0.99, 0.66 + i * 0.08), 1], outputRange: [-(boltLen * 0.42), -(boltLen * 0.42), 0, 0], easing: Easing.out(Easing.cubic) });
+          const pull = open?.interpolate({ inputRange: [0, from, SLIDE.stops[3], 1], outputRange: [0, 0, -(boltLen * 0.4), -(boltLen * 0.4)], easing: Easing.in(Easing.quad) });
+          const home = intro.interpolate({ inputRange: [0, 0.5 + i * 0.08, Math.min(0.99, 0.66 + i * 0.08), 1], outputRange: [-(boltLen * 0.4), -(boltLen * 0.4), 0, 0], easing: Easing.out(Easing.cubic) });
           return (
-            <Animated.View key={i} pointerEvents="none" style={{ position: 'absolute', right: -6, top: y - 9, transform: [{ translateX: pull ?? home }] }}>
-              <Bolt length={boltLen} thick={18} />
-            </Animated.View>
+            <View key={i} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: y - 15, height: 34 }}>
+              <Animated.View style={{ position: 'absolute', right: -8, top: 7, transform: [{ translateX: pull ?? home }] }}>
+                <Bolt length={boltLen + 4} thick={16} />
+              </Animated.View>
+              <View style={{ position: 'absolute', right: boltLen * 0.36, top: 0 }}>
+                <Block size={30} />
+              </View>
+            </View>
           );
         })}
 
-        {/* the pull handle on the left: the side the door goes */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(30, L.cx - L.plate / 2 - Math.min(96, width * 0.2)), top: L.plateY - L.plate * 0.62 }}>
-          <Svg width={16} height={L.plate * 1.24} viewBox={`0 0 16 ${L.plate * 1.24}`}>
+        {/* the pull on the left, sunk into the door: the side it goes */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: pullX - 9, top: L.plateY - pullH / 2 }}>
+          <Svg width={30} height={pullH}>
             <Defs>
               <Brass id="slideHandle" across />
+              <LinearGradient id="slidePocket" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor="#000000" stopOpacity={0.6} />
+                <Stop offset="1" stopColor="#000000" stopOpacity={0.25} />
+              </LinearGradient>
             </Defs>
-            <Rect x={2} y={3} width={12} height={L.plate * 1.24 - 4} rx={6} fill="#000000" fillOpacity={0.25} />
-            <Rect x={0} y={0} width={12} height={L.plate * 1.24 - 4} rx={6} fill="url(#slideHandle)" />
-            <Rect x={0} y={0} width={12} height={L.plate * 1.24 - 4} rx={6} fill="none" stroke="#5A3F08" strokeOpacity={0.5} strokeWidth={1} />
-            <Rect x={-1} y={10} width={14} height={7} rx={2} fill="#9A6E14" />
-            <Rect x={-1} y={L.plate * 1.24 - 21} width={14} height={7} rx={2} fill="#9A6E14" />
+            <Rect x={0} y={0} width={30} height={pullH} rx={15} fill="url(#slidePocket)" />
+            <Rect x={0.5} y={0.5} width={29} height={pullH - 1} rx={14.5} fill="none" stroke="#FFFFFF" strokeOpacity={0.16} strokeWidth={1} />
+            <Rect x={11} y={13} width={11} height={pullH - 24} rx={5.5} fill="#000000" fillOpacity={0.4} />
+            <Rect x={9} y={11} width={11} height={pullH - 24} rx={5.5} fill="url(#slideHandle)" stroke="#5A3F08" strokeOpacity={0.5} strokeWidth={0.8} />
           </Svg>
         </View>
 
         {/* the plate is the button */}
         <View pointerEvents="none" style={{ position: 'absolute', left: L.cx - L.plate / 2, top: L.plateY - L.plate / 2, width: L.plate, height: L.plate }}>
+          <Animated.View style={{ position: 'absolute', left: -L.plate * 0.3, top: -L.plate * 0.3, opacity: open ? 1 : halo }}>
+            <Svg width={L.plate * 1.6} height={L.plate * 1.6} viewBox="0 0 100 100">
+              <Defs>
+                <RadialGradient id="slideHalo" cx="50%" cy="50%" r="50%">
+                  <Stop offset="0.45" stopColor={`rgb(${look.halo})`} stopOpacity={0.4} />
+                  <Stop offset="1" stopColor={`rgb(${look.halo})`} stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Circle cx={50} cy={50} r={50} fill="url(#slideHalo)" />
+            </Svg>
+          </Animated.View>
           {idle && canUnlock && !scanning ? [0.05, 0.4].map((f) => <Animated.View key={f} style={{ ...fill, borderRadius: L.plate / 2, borderWidth: 1.5, borderColor: look.seam, ...ring(f) }} />) : null}
           {scanning && idle ? (
             <Animated.View style={{ position: 'absolute', left: -10, top: -10, transform: [{ rotate: scanTurn }] }}>
@@ -413,23 +604,26 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
             <Plate size={L.plate} />
             <View style={{ ...fill, alignItems: 'center', justifyContent: 'center' }}>
               <Animated.View style={{ position: 'absolute', opacity: lamp ? lamp.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) : 1 }}>
-                <Svg width={L.plate * 0.4} height={L.plate * 0.4} viewBox="0 0 24 24" fill="none" stroke="#4A3206" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                <Svg width={L.plate * 0.36} height={L.plate * 0.36} viewBox="0 0 24 24" fill="none" stroke="#4A3206" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
                   <Path d={ICONS.fingerprint} />
                 </Svg>
               </Animated.View>
               {lamp ? (
                 <Animated.View style={{ position: 'absolute', opacity: lamp, transform: [{ scale: lamp.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
-                  <Svg width={L.plate * 0.4} height={L.plate * 0.4} viewBox="0 0 24 24" fill="none" stroke="#1F6B3A" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+                  <Svg width={L.plate * 0.38} height={L.plate * 0.38} viewBox="0 0 24 24" fill="none" stroke="#1F6B3A" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
                     <Path d={ICONS.check} />
                   </Svg>
                 </Animated.View>
               ) : null}
             </View>
           </Animated.View>
-          {/* the lamp over the plate: red while locked, green once the fingerprint matches */}
-          <View style={{ position: 'absolute', left: L.plate / 2 - 5, top: -22, width: 10, height: 10, borderRadius: 5, backgroundColor: '#3A1512', borderWidth: 1, borderColor: '#00000055' }}>
-            <Animated.View style={{ ...fill, borderRadius: 5, backgroundColor: failed ? '#FF4A3D' : '#E0483C', opacity: lamp ? 0 : scanning ? blink : 0.9 }} />
-            {lamp ? <Animated.View style={{ ...fill, borderRadius: 5, backgroundColor: '#3DDC84', opacity: lamp }} /> : null}
+          {/* the jewel over the plate: red while locked, green once the fingerprint matches */}
+          <View style={{ position: 'absolute', left: L.plate / 2 - 8, top: -26, width: 16, height: 16, borderRadius: 8, backgroundColor: '#C9982F', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3A1512', overflow: 'hidden' }}>
+              <Animated.View style={{ ...fill, backgroundColor: failed ? '#FF4A3D' : '#E0483C', opacity: lamp ? 0 : scanning ? blink : 0.95 }} />
+              {lamp ? <Animated.View style={{ ...fill, backgroundColor: '#3DDC84', opacity: lamp }} /> : null}
+              <View style={{ position: 'absolute', left: 2, top: 1.5, width: 3, height: 3, borderRadius: 2, backgroundColor: '#FFFFFF', opacity: 0.6 }} />
+            </View>
           </View>
         </View>
         {canUnlock && idle && !still ? (
@@ -444,44 +638,61 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
           />
         ) : null}
 
-        {/* the maker's plate at the foot of the door */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + (L.small ? 22 : 34), alignItems: 'center', opacity: 0.5 }}>
-          <View style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 4, borderWidth: 1, borderColor: ink }}>
-            <Text style={{ fontSize: 9.5, fontWeight: '700', letterSpacing: 1.8, color: ink }}>TIJORI STRONGROOM No. 2</Text>
-          </View>
+        {/* the name, cut into the kick plate */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.kickY, height: L.kick, alignItems: 'center', justifyContent: 'center', gap: 1 }}>
+          <Text style={{ fontSize: L.small ? 13 : 15, fontWeight: '800', letterSpacing: 5, color: '#4A3206' }}>TIJORI</Text>
+          <Text style={{ fontSize: 8, fontWeight: '700', letterSpacing: 2.2, color: '#4A3206', opacity: 0.75 }}>STRONGROOM No. 2</Text>
         </View>
 
         <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: p.neg, opacity: redFlash }} />
-        {/* the door has thickness: its edge, a line of light down it, and the shadow it throws on what is behind */}
+        {/* the door has thickness: a brass-trimmed edge, light from inside along it, and the shadow it throws on what is behind */}
         {open ? (
           <>
-            <View pointerEvents="none" style={{ position: 'absolute', left: width, top: 0, bottom: 0, width: 14, backgroundColor: mix(wall, '#000000', 0.45) }} />
-            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: width - 1, top: 0, bottom: 0, width: 3, backgroundColor: look.seam, opacity: seam! }} />
-            <Svg pointerEvents="none" width={70} height={height} style={{ position: 'absolute', left: width + 14, top: 0 }}>
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: width - 120, top: 0, bottom: 0, width: 120, opacity: seam! }}>
+              <Svg width={120} height={height}>
+                <Defs>
+                  <LinearGradient id="slideSpill" x1="0" y1="0" x2="1" y2="0">
+                    <Stop offset="0" stopColor={look.seam} stopOpacity={0} />
+                    <Stop offset="1" stopColor={look.seam} stopOpacity={0.34} />
+                  </LinearGradient>
+                </Defs>
+                <Rect width={120} height={height} fill="url(#slideSpill)" />
+              </Svg>
+            </Animated.View>
+            <Svg pointerEvents="none" width={104} height={height} style={{ position: 'absolute', left: width, top: 0 }}>
               <Defs>
+                <LinearGradient id="slideEdge" x1="0" y1="0" x2="1" y2="0">
+                  <Stop offset="0" stopColor="#FFF3C4" />
+                  <Stop offset="0.12" stopColor="#D9A93A" />
+                  <Stop offset="0.2" stopColor={mix(wall, '#000000', 0.35)} />
+                  <Stop offset="1" stopColor={mix(wall, '#000000', 0.7)} />
+                </LinearGradient>
                 <LinearGradient id="slideShadow" x1="0" y1="0" x2="1" y2="0">
-                  <Stop offset="0" stopColor="#000000" stopOpacity={0.42} />
+                  <Stop offset="0" stopColor="#000000" stopOpacity={0.5} />
+                  <Stop offset="0.35" stopColor="#000000" stopOpacity={0.18} />
                   <Stop offset="1" stopColor="#000000" stopOpacity={0} />
                 </LinearGradient>
               </Defs>
-              <Rect width={70} height={height} fill="url(#slideShadow)" />
+              <Rect width={20} height={height} fill="url(#slideEdge)" />
+              <Rect x={20} width={84} height={height} fill="url(#slideShadow)" />
             </Svg>
           </>
         ) : null}
       </Animated.View>
 
-      {/* the rail and its buffers belong to the wall: they stay while the door rolls, then go */}
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.railY, height: 20, ...(railOut ? { opacity: railOut } : {}) }}>
-        <Svg width={width} height={20}>
+      {/* the rail belongs to the wall: it stays while the door rolls, then goes */}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.railY, height: 34, ...(railOut ? { opacity: railOut } : {}) }}>
+        <Svg width={width} height={34}>
           <Defs>
             <LinearGradient id="slideRail" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#E9EAE6" />
-              <Stop offset="0.4" stopColor="#8D908D" />
+              <Stop offset="0" stopColor="#8E9190" />
+              <Stop offset="0.25" stopColor="#FDFDFB" />
+              <Stop offset="0.6" stopColor="#9DA09D" />
               <Stop offset="1" stopColor="#3D4040" />
             </LinearGradient>
           </Defs>
-          <Rect y={L.wheelR + 1} width={width} height={5} fill="url(#slideRail)" />
-          <Rect y={L.wheelR + 6} width={width} height={2} fill="#000000" fillOpacity={0.25} />
+          <Rect y={L.wheelR + 9} width={width} height={5} fill="#000000" fillOpacity={0.28} />
+          <Rect y={L.wheelR + 2} width={width} height={8} fill="url(#slideRail)" />
         </Svg>
       </Animated.View>
     </View>
