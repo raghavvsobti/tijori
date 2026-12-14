@@ -15,3 +15,10 @@ export const TABS: { key: TabKey; label: string; href: string; icon: IconName; h
   { key: 'docs', label: 'Docs', href: '/docs', icon: 'doc', hint: 'Papers, policies and IDs' },
   { key: 'settings', label: 'Settings', href: '/settings', icon: 'settings', hint: 'Theme, lock, backup and more' },
 ];
+
+/** Pages that are not tabs but are opened often enough to sit in the menu. They open over the current page. */
+export const LINKS: { key: string; label: string; href: string; icon: IconName; hint: string }[] = [
+  { key: 'give-take', label: 'Give & Take', href: '/give-take', icon: 'givetake', hint: 'Money you lent or owe' },
+  { key: 'cash', label: 'Cash wallet', href: '/cash', icon: 'cash', hint: 'Withdrawals and cash spends' },
+  { key: 'bills', label: 'Bills', href: '/bills', icon: 'bills', hint: 'What is due and when' },
+];

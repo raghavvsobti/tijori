@@ -15,7 +15,7 @@ import { onMarketsRequest } from '../../lib/market-open';
 import { DOCK_PAGES, countVisit, dockPages, togglePin, type TabUse } from '../../lib/dock';
 import { useTheme, type IconName } from '../../lib/theme';
 import { tapHaptic } from '../../lib/haptic';
-import { TABS, type TabKey } from '../../lib/nav';
+import { LINKS, TABS, type TabKey } from '../../lib/nav';
 import { useWide } from '../../lib/web-frame';
 
 const PAGES = TABS.filter((t) => t.key !== 'home').map((t) => t.key);
@@ -187,6 +187,10 @@ export default function TabsLayout() {
           setMore(false);
           router.replace(href as never);
         }}
+        onOpen={(href) => {
+          setMore(false);
+          router.push(href as never);
+        }}
         bottom={Math.max(insets.bottom, 10)}
       />
     </View>
@@ -206,6 +210,7 @@ function MoreSheet({
   active,
   onPin,
   onGo,
+  onOpen,
   bottom,
 }: {
   open: boolean;
@@ -216,6 +221,8 @@ function MoreSheet({
   active: TabKey;
   onPin: (key: string) => void;
   onGo: (href: string) => void;
+  /** Opens a page over the current one, for the quick links. */
+  onOpen: (href: string) => void;
   bottom: number;
 }) {
   const { p } = useTheme();
@@ -265,6 +272,23 @@ function MoreSheet({
                     </Pressable>
                   </View>
                 </Animated.View>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {LINKS.map((l) => (
+                <Pressable
+                  key={l.key}
+                  testID={`more.link.${l.key}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={l.label}
+                  onPress={() => onOpen(l.href)}
+                  style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 12, borderRadius: 18, backgroundColor: p.fill }}
+                >
+                  <Icon name={l.icon} size={22} color={p.modern ? p.text : p.accent} width={1.9} />
+                  <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: p.text }}>
+                    {l.label}
+                  </Text>
+                </Pressable>
               ))}
             </View>
             <View style={{ height: 0.5, backgroundColor: p.line }} />

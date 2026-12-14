@@ -8,7 +8,7 @@ import { useAppState } from './app-state';
 import { STATUS_KEY, VAULT_KEY, type CloudStatus, type LinkedVault } from './cloud/cloud';
 import { isLiveWeb } from './cloud/where';
 import { formatSigned } from './format';
-import { TABS } from './nav';
+import { LINKS, TABS } from './nav';
 import { usePersisted } from './persisted';
 import { entryMeta, entryTitle, localDate, monthName, spentThisMonth } from './present';
 import { shortDate } from './bills';
@@ -198,6 +198,8 @@ function Sidebar({ slim }: { slim: boolean }) {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 2 }} showsVerticalScrollIndicator={false}>
           {slimItem('search', 'Search', 'search', pathname === '/search', () => router.push('/search'))}
           {TABS.map((t) => slimItem(t.key, t.label, t.icon, pathname === t.href, () => go(t.href)))}
+          <View style={{ height: 1, marginVertical: 6, marginHorizontal: 12, backgroundColor: p.line }} />
+          {LINKS.map((l) => slimItem(l.key, l.label.replace(' wallet', ''), l.icon, pathname === l.href, () => router.push(l.href as never)))}
         </ScrollView>
         <Pressable
           testID="side.sync"
@@ -239,6 +241,8 @@ function Sidebar({ slim }: { slim: boolean }) {
       </Pressable>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 2 }} showsVerticalScrollIndicator={false}>
         {TABS.map((t) => item(t.key, t.label, t.icon, pathname === t.href, () => go(t.href)))}
+        <Text style={{ marginTop: 14, marginBottom: 4, paddingHorizontal: 12, fontSize: 11, fontWeight: '700', letterSpacing: 1.1, textTransform: 'uppercase', color: p.sub }}>Quick</Text>
+        {LINKS.map((l) => item(l.key, l.label, l.icon, pathname === l.href, () => router.push(l.href as never)))}
       </ScrollView>
       <Pressable
         testID="side.sync"
