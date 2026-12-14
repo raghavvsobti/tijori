@@ -1,6 +1,6 @@
 ---
 name: tijori
-description: Answers questions about the user's own money from their Tijori ledger and makes small changes there. Use when the user asks about their spending, balances, accounts, budgets, bills, invoices or Tijori, for example "how much did I spend on fuel this month", "what's my balance", "add 45 dirhams at the car wash", "make an invoice for Acme", "mark INV-2026-003 paid".
+description: Answers questions about the user's own money from their Tijori ledger and makes small changes there. Use when the user asks about their spending, balances, accounts, budgets, bills, invoices, fixed deposits, investments, net worth, loans or Tijori, for example "how much did I spend on fuel this month", "what's my balance", "add 45 dirhams at the car wash", "make an invoice for Acme", "mark INV-2026-003 paid".
 ---
 
 # Tijori
@@ -20,6 +20,7 @@ Tijori is the user's personal money ledger. Its data is sealed with a family pas
 - Start broad questions with `tijori_summary`.
 - Use `tijori_spending` for totals by category, merchant, month or day. Pass dates as YYYY-MM-DD.
 - Use `tijori_list_entries` to find specific payments. It returns at most 200 at a time: use `offset` for more, and say when a list is cut short.
+- For wealth, use `tijori_net_worth` (net worth per currency and what it is made of), `tijori_list_deposits` (FDs and RDs with maturity), `tijori_list_investments` (mutual funds, SIPs, stocks), `tijori_list_assets` (property, gold and others), `tijori_list_loans` (EMIs) and `tijori_list_give_take` (money lent and borrowed).
 - Keep currencies apart. Never add amounts of different currencies together.
 - Amounts come back already formatted with their currency. Quote them as given.
 

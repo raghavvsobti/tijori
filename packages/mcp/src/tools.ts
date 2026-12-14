@@ -54,7 +54,7 @@ const read = (name: string, description: string, inputSchema: Schema, get: (b: B
 
 /** Everything Claude can do in a Tijori. There is no tool that deletes. */
 export const TOOLS: Tool[] = [
-  read('tijori_summary', 'A quick picture of the money: each account and its balance, what was spent and earned this month, budgets, and unpaid invoices. Start here.', obj({}), (b) => b.summary()),
+  read('tijori_summary', 'A quick picture of the money: each account and its balance, what was spent and earned this month, budgets, unpaid invoices and net worth. Start here.', obj({}), (b) => b.summary()),
   read('tijori_list_accounts', 'Every account (bank, card, cash) with its balance.', obj({}), (b) => b.listAccounts()),
   read(
     'tijori_list_entries',
@@ -77,6 +77,14 @@ export const TOOLS: Tool[] = [
     obj({ from: str(DATE), to: str(DATE), group_by: { type: 'string', enum: ['category', 'merchant', 'month', 'day'] } }),
     (b, a) => b.spending(a),
   ),
+  read('tijori_net_worth', 'Net worth for each currency, split into what is held (bank and cash, fixed deposits, mutual funds, stocks, property, gold, money lent) and what is owed (cards, loans, money borrowed).', obj({}), (b) =>
+    b.netWorth(),
+  ),
+  read('tijori_list_deposits', 'Fixed and recurring deposits: bank, amount, rate, term, maturity date, days left and maturity value.', obj({}), (b) => b.listDeposits()),
+  read('tijori_list_investments', 'Mutual funds and SIPs, and stocks: invested, value today, gain, and the next SIP date.', obj({}), (b) => b.listInvestments()),
+  read('tijori_list_assets', 'Property, gold, silver, PF, crypto, insurance and other assets with their values.', obj({}), (b) => b.listAssets()),
+  read('tijori_list_loans', 'Loans and card EMIs: instalment, what is left to pay, next EMI and end date.', obj({}), (b) => b.listLoans()),
+  read('tijori_list_give_take', 'Money lent to people and borrowed from them (Give and Take), with what is still left.', obj({}), (b) => b.listGiveTake()),
   read('tijori_list_budgets', 'Each monthly budget: its limit, what is spent this month and what is left.', obj({}), (b) => b.listBudgets()),
   read('tijori_list_categories', 'The categories entries can be filed under.', obj({}), (b) => b.categories().map((c) => ({ name: c.name, kind: c.kind }))),
   read('tijori_list_invoices', 'Invoices made in Tijori, newest first.', obj({ status: { type: 'string', enum: ['paid', 'unpaid'] } }), (b, a) => b.listInvoices(a)),

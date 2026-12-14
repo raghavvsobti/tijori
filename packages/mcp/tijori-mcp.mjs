@@ -1,5 +1,570 @@
 #!/usr/bin/env node
 
+// packages/core/src/money/money.ts
+var CurrencyMismatchError = class extends Error {
+  constructor(a, b) {
+    super(`Cannot combine ${a} with ${b}; each currency is its own ledger`);
+    this.name = "CurrencyMismatchError";
+  }
+};
+function money(minor, currency) {
+  if (!Number.isSafeInteger(minor)) throw new RangeError(`minor must be a safe integer, got ${minor}`);
+  return { minor, currency };
+}
+function same(a, b) {
+  if (a.currency !== b.currency) throw new CurrencyMismatchError(a.currency, b.currency);
+}
+var add = (a, b) => (same(a, b), money(a.minor + b.minor, a.currency));
+var subtract = (a, b) => (same(a, b), money(a.minor - b.minor, a.currency));
+function sum(items, currency) {
+  return items.reduce((acc, m) => add(acc, m), money(0, currency));
+}
+
+// packages/core/src/ledger/time.ts
+var toMs = (at) => Date.parse(at.length === 10 ? `${at}T00:00Z` : `${at}Z`);
+var daysBetween = (a, b) => Math.round((toMs(b) - toMs(a)) / 864e5);
+function addDays(d, n) {
+  return new Date(toMs(d) + n * 864e5).toISOString().slice(0, 10);
+}
+function addMonths(d, n) {
+  const [y, m, day] = d.split("-").map(Number);
+  const total = y * 12 + (m - 1) + n;
+  const ny = Math.floor(total / 12);
+  const nm = total % 12 + 1;
+  return `${ny}-${String(nm).padStart(2, "0")}-${String(Math.min(day, daysInMonth(ny, nm))).padStart(2, "0")}`;
+}
+var daysInMonth = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+// packages/core/src/ledger/transfers.ts
+var PAIR_MINUTES = 3 * 24 * 60;
+
+// packages/core/src/sms/profiles.ts
+var AMT = String.raw`(?<amount>[\d,]+(?:\.\d{1,2})?)`;
+var BANK_PROFILES = [
+  {
+    bank: "Emirates NBD",
+    senders: ["ENBD", "EmiratesNBD"],
+    currency: "AED",
+    otp: /\bOTP\b/i,
+    promo: /cashback|offer|T&C apply|win\b/i,
+    balance: new RegExp(String.raw`Avl bal AED (?<balance>[\d,]+\.\d{2})`, "i"),
+    patterns: [
+      { direction: "debit", isAtm: true, regex: new RegExp(String.raw`ATM withdrawal of AED ${AMT} with card ending (?<last4>\d{4})`, "i") },
+      { direction: "debit", regex: new RegExp(String.raw`Purchase of AED ${AMT} at (?:POS )?(?<merchant>.+?) with card ending (?<last4>\d{4})`, "i") },
+      { direction: "credit", merchant: "Salary", regex: new RegExp(String.raw`Salary credit of AED ${AMT} to account (?<last4>\d{4})`, "i") },
+      { direction: "credit", isRefund: true, regex: new RegExp(String.raw`Refund of AED ${AMT} from (?<merchant>.+?) to card (?<last4>\d{4})`, "i") }
+    ]
+  },
+  {
+    bank: "Mashreq",
+    senders: ["Mashreq", "MASHREQ"],
+    currency: "AED",
+    otp: /\bOTP\b/i,
+    promo: /cashback|offer|T&C/i,
+    patterns: [
+      { direction: "debit", regex: new RegExp(String.raw`Txn of ${AMT} AED done via Mashreq card xx(?<last4>\d{4}) at (?<merchant>.+?) on`, "i") }
+    ]
+  },
+  {
+    bank: "Chase",
+    senders: ["Chase", "CHASE"],
+    currency: "USD",
+    otp: /\b(OTP|one-time code)\b/i,
+    promo: /offer|rewards bonus/i,
+    balanceOnly: /available balance on account ending (?<last4>\d{4}) is \$(?<balance>[\d,]+\.\d{2})/i,
+    patterns: [
+      { direction: "debit", regex: new RegExp(String.raw`Chase: \$${AMT} transaction at (?<merchant>.+?) on card ending (?<last4>\d{4})`, "i") }
+    ]
+  },
+  {
+    bank: "HDFC",
+    senders: ["HDFCBK", "HDFCBANK"],
+    currency: "INR",
+    otp: /\bOTP\b/i,
+    promo: /offer|pre-approved|loan of/i,
+    balance: /Avl Bal Rs\.? ?(?<balance>[\d,]+\.\d{2})/i,
+    patterns: [
+      { direction: "debit", regex: new RegExp(String.raw`Rs\.? ?${AMT} debited from a\/c \*\*(?<last4>\d{4})`, "i") },
+      { direction: "credit", regex: new RegExp(String.raw`Rs\.? ?${AMT} credited to a\/c \*\*(?<last4>\d{4})`, "i") }
+    ]
+  },
+  {
+    bank: "ICICI",
+    senders: ["ICICIB", "ICICIBANK"],
+    currency: "INR",
+    otp: /\bOTP\b/i,
+    promo: /offer|pre-approved/i,
+    patterns: [
+      { direction: "credit", regex: new RegExp(String.raw`Rs\.? ?${AMT} credited to a\/c xx(?<last4>\d{4}) on .+? towards (?<merchant>.+?)\.?$`, "i") },
+      { direction: "debit", regex: new RegExp(String.raw`Rs\.? ?${AMT} debited from a\/c xx(?<last4>\d{4}) .*?for (?<merchant>.+?)\.?$`, "i") }
+    ]
+  }
+];
+
+// packages/core/src/sms/upi.ts
+var UPI_APPS = [
+  { app: "Google Pay", sender: "GPAY", packages: ["com.google.android.apps.nbu.paisa.user"] },
+  { app: "PhonePe", sender: "PHONEPE", packages: ["com.phonepe.app"] },
+  { app: "Paytm", sender: "PAYTM", packages: ["net.one97.paytm"] },
+  { app: "BHIM", sender: "BHIM", packages: ["in.org.npci.upiapp"] }
+];
+var UPI_SENDERS = UPI_APPS.map((a) => a.sender);
+var MONEY = String.raw`(?:₹|Rs\.?|INR)\s?(?<amount>\d[\d,]*(?:\.\d{1,2})?)`;
+var WHO = String.raw`(?<merchant>[A-Za-z0-9][A-Za-z0-9 &'.@_-]{0,40}?)`;
+var END = String.raw`(?=\s+(?:via|using|on|from|with|successfully|is|was)\b|\s*[.!,]|\s*$)`;
+var rx = (s) => new RegExp(s, "i");
+var patterns = [
+  // money in: "PUSHKAR SHARMA paid you ₹501.00", "Received ₹500 from Rahul", "₹500 received from Rahul"
+  { direction: "credit", regex: rx(String.raw`^\s*${WHO}\s+(?:has\s+)?(?:paid|sent)\s+you\s+${MONEY}`) },
+  { direction: "credit", regex: rx(String.raw`\breceived\s+${MONEY}\s+from\s+${WHO}${END}`) },
+  { direction: "credit", regex: rx(String.raw`${MONEY}\s+(?:received|credited)\s+from\s+${WHO}${END}`) },
+  // money out: "You paid ₹200 to Swiggy", "Paid ₹200 to Swiggy", "₹200 sent to Rahul", "Payment of ₹200 to Swiggy successful"
+  { direction: "debit", regex: rx(String.raw`\b(?:paid|sent)\s+${MONEY}\s+to\s+${WHO}${END}`) },
+  { direction: "debit", regex: rx(String.raw`${MONEY}\s+(?:paid|sent)\s+(?:successfully\s+)?to\s+${WHO}${END}`) },
+  { direction: "debit", regex: rx(String.raw`\bpayment\s+(?:of\s+)?${MONEY}\s+to\s+${WHO}${END}`) }
+];
+var UPI_PROFILES = UPI_APPS.map((a) => ({
+  bank: a.app,
+  senders: [a.sender],
+  currency: "INR",
+  otp: /\b(?:OTP|verification code)\b/i,
+  // Cashback, rewards and payment requests are not money that moved.
+  promo: /\b(?:cashback|reward|scratch card|offer|requested|request(?:ing)? money|collect request|bill (?:is )?due|recharge now|won)\b/i,
+  balance: /(?!)/,
+  patterns
+}));
+
+// packages/core/src/sms/generic.ts
+var CUR = String.raw`(?:AED|Dhs?\.?|INR|Rs\.?|₹|USD|US\$|\$)`;
+var AMT2 = String.raw`(?<amount>\d[\d,]*(?:\.\d{1,2})?)`;
+var MONEY2 = String.raw`${CUR}\s?${AMT2}`;
+var STOP = String.raw`(?=\s+(?:on|with|using|via|from|ref|refno|upi|avl|available|card|a\/c|acct|thru|by|dated|at\s+\d)\b|\s*[.,;(]|\s*$)`;
+var MERCHANT = String.raw`(?=(?:[\s\S]*?\b(?:at|to|towards|for|info:?|VPA)\s+(?<merchant>[A-Za-z][A-Za-z0-9 &'*@._-]{1,40}?)${STOP})?)`;
+var LAST4 = String.raw`(?=(?:[\s\S]*?(?:card|a\/c|acct|account|ac)\b[^\d]{0,18}(?<last4>\d{4})\b)?)`;
+var AHEAD = `^${LAST4}${MERCHANT}[\\s\\S]*?`;
+var DEBIT = String.raw`(?:debited|spent|withdrawn|deducted|paid|sent|purchase|payment|txn|transaction|withdrawal)`;
+var CREDIT = String.raw`(?:credited|received|deposited|refunded|reversed)`;
+var rx2 = (body2) => new RegExp(AHEAD + body2, "i");
+var GENERIC_PATTERNS = [
+  { direction: "debit", isAtm: true, regex: rx2(String.raw`${MONEY2}[\s\S]{0,60}?\b(?:ATM|cash withdrawal)\b`) },
+  { direction: "debit", isAtm: true, regex: rx2(String.raw`\b(?:ATM|cash withdrawal)\b[\s\S]{0,25}?${MONEY2}`) },
+  { direction: "credit", isRefund: true, regex: rx2(String.raw`\b(?:refund|reversal)\b[\s\S]{0,40}?${MONEY2}`) },
+  { direction: "credit", isRefund: true, regex: rx2(String.raw`${MONEY2}[\s\S]{0,60}?\b(?:refunded|reversed)\b`) },
+  // money first, then the verb: "Rs 450.00 debited from ...", "INR 5,000 credited to ..."
+  { direction: "credit", regex: rx2(String.raw`${MONEY2}(?:(?!${DEBIT})[\s\S]){0,60}?\b${CREDIT}\b`) },
+  { direction: "debit", regex: rx2(String.raw`${MONEY2}(?:(?!${CREDIT})[\s\S]){0,60}?\b${DEBIT}\b`) },
+  // verb first: "Purchase of AED 95.00 at ...", "credited with Rs 500"
+  { direction: "credit", regex: rx2(String.raw`\b${CREDIT}\b[\s\S]{0,40}?${MONEY2}`) },
+  { direction: "debit", regex: rx2(String.raw`\b${DEBIT}\b[\s\S]{0,40}?${MONEY2}`) }
+];
+
+// packages/core/src/rules/known-merchants.ts
+var KNOWN = {
+  fuel: ["ENOC", "EPPCO", "ADNOC", "EMARAT", "INDIAN OIL", "IOCL", "HPCL", "BPCL", "BHARAT PETROLEUM", "HP PETROL", "SHELL", "NAYARA", "PETROL", "FUEL STATION", "FILLING STATION"],
+  groceries: [
+    "CARREFOUR",
+    "LULU",
+    "SPINNEYS",
+    "WAITROSE",
+    "CHOITHRAMS",
+    "UNION COOP",
+    "VIVA SUPERMARKET",
+    "NESTO",
+    "KIBSONS",
+    "BIGBASKET",
+    "BLINKIT",
+    "ZEPTO",
+    "INSTAMART",
+    "DMART",
+    "D MART",
+    "RELIANCE FRESH",
+    "RELIANCE SMART",
+    "MORE SUPERMARKET",
+    "SPENCER",
+    "NATURES BASKET",
+    "GROFERS",
+    "SUPERMARKET",
+    "HYPERMARKET",
+    "KIRANA",
+    "GROCER"
+  ],
+  dining: [
+    "STARBUCKS",
+    "ZOMATO",
+    "SWIGGY",
+    "TALABAT",
+    "DELIVEROO",
+    "NOON FOOD",
+    "MCDONALD",
+    "KFC",
+    "DOMINOS",
+    "DOMINO'S",
+    "PIZZA HUT",
+    "SUBWAY",
+    "BURGER KING",
+    "COSTA",
+    "TIM HORTONS",
+    "CAFE COFFEE DAY",
+    "CHAAYOS",
+    "HALDIRAM",
+    "BARBEQUE NATION",
+    "EATCLUB",
+    "RESTAURANT",
+    "CAFE",
+    "BAKERY",
+    "DHABA",
+    "BIRYANI",
+    "PIZZA"
+  ],
+  shopping: [
+    "AMAZON",
+    "FLIPKART",
+    "MYNTRA",
+    "AJIO",
+    "NYKAA",
+    "MEESHO",
+    "NOON.COM",
+    "NOON",
+    "NAMSHI",
+    "SHEIN",
+    "IKEA",
+    "DECATHLON",
+    "H&M",
+    "ZARA",
+    "MAX FASHION",
+    "LIFESTYLE",
+    "CENTREPOINT",
+    "SHARAF DG",
+    "JUMBO ELECTRONICS",
+    "CROMA",
+    "RELIANCE DIGITAL",
+    "TATA CLIQ",
+    "WESTSIDE",
+    "PANTALOONS"
+  ],
+  transport: [
+    "UBER",
+    "OLA",
+    "RAPIDO",
+    "CAREEM",
+    "RTA",
+    "NOL",
+    "SALIK",
+    "DUBAI TAXI",
+    "HALA",
+    "IRCTC",
+    "REDBUS",
+    "METRO",
+    "FASTAG",
+    "INDIGO",
+    "AIR INDIA",
+    "VISTARA",
+    "AKASA",
+    "SPICEJET",
+    "EMIRATES AIR",
+    "FLYDUBAI",
+    "AIR ARABIA",
+    "MAKEMYTRIP",
+    "PARKING"
+  ],
+  bills: [
+    "DEWA",
+    "SEWA",
+    "ADDC",
+    "FEWA",
+    "ETISALAT",
+    "E&",
+    "DU TELECOM",
+    "EMPOWER",
+    "TABREED",
+    "AIRTEL",
+    "JIO",
+    "VODAFONE",
+    "VI PREPAID",
+    "BSNL",
+    "ACT FIBERNET",
+    "TATA POWER",
+    "ADANI ELECTRICITY",
+    "BESCOM",
+    "MSEDCL",
+    "BSES",
+    "ELECTRICITY",
+    "INDANE",
+    "HP GAS",
+    "BHARAT GAS",
+    "MAHANAGAR GAS",
+    "RECHARGE",
+    "BROADBAND",
+    "LIC OF INDIA"
+  ],
+  entertainment: [
+    "NETFLIX",
+    "SPOTIFY",
+    "HOTSTAR",
+    "DISNEY",
+    "PRIME VIDEO",
+    "YOUTUBE",
+    "SONYLIV",
+    "ZEE5",
+    "JIOCINEMA",
+    "BOOKMYSHOW",
+    "PVR",
+    "INOX",
+    "VOX CINEMA",
+    "REEL CINEMA",
+    "NOVO CINEMA",
+    "APPLE.COM/BILL",
+    "GOOGLE PLAY",
+    "PLAYSTATION",
+    "STEAM",
+    "OSN",
+    "SHAHID",
+    "ANGHAMI",
+    "GAANA"
+  ]
+};
+var words = (s) => ` ${s.toUpperCase().replace(/[^A-Z0-9&]+/g, " ").trim()} `;
+var LIST = Object.entries(KNOWN).flatMap(([categoryId, names]) => names.map((name) => ({ categoryId, key: words(name) }))).sort((a, b) => b.key.length - a.key.length);
+
+// packages/core/src/wealth/fd.ts
+var TDS_PCT = { NRE: 0, NRO: 31.2, Local: 10 };
+function fdMaturity(fd) {
+  const n = fd.compoundingPerYear;
+  const years = fd.termMonths / 12 + (fd.termDays ?? 0) / 365;
+  const value = Math.round(fd.principal.minor * (1 + fd.ratePct / 100 / n) ** (n * years));
+  const interest = value - fd.principal.minor;
+  const tds = Math.round(interest * TDS_PCT[fd.type] / 100);
+  const c = fd.principal.currency;
+  return {
+    maturesOn: addDays(addMonths(fd.startOn, fd.termMonths), fd.termDays ?? 0),
+    maturityValue: money(value, c),
+    interest: money(interest, c),
+    tds: money(tds, c),
+    netReturn: money(interest - tds, c)
+  };
+}
+function rdMaturity(rd) {
+  const c = rd.monthly.currency;
+  let value = 0;
+  for (let k = rd.termMonths; k >= 1; k--) value += rd.monthly.minor * (1 + rd.ratePct / 400) ** (4 * k / 12);
+  const total = Math.round(value);
+  const paid = rd.monthly.minor * rd.termMonths;
+  const interest = total - paid;
+  const tds = Math.round(interest * TDS_PCT[rd.type] / 100);
+  return { maturesOn: addMonths(rd.startOn, rd.termMonths), maturityValue: money(total, c), interest: money(interest, c), tds: money(tds, c), netReturn: money(interest - tds, c) };
+}
+
+// packages/core/src/wealth/invest.ts
+function holdingValue(h, price) {
+  const value = Math.round(h.units * price.minor);
+  const gain = value - h.invested.minor;
+  return {
+    value: money(value, price.currency),
+    gain: money(gain, price.currency),
+    gainPct: h.invested.minor ? gain / h.invested.minor * 100 : 0
+  };
+}
+
+// packages/core/src/wealth/iou.ts
+var outstanding = (iou) => subtract(iou.money, sum(iou.payments, iou.money.currency));
+
+// packages/core/src/tax/slabs.ts
+var L = 1e5 * 100;
+var NEW_REGIME = {
+  "2026-27": {
+    slabs: [
+      { upTo: 4 * L, ratePct: 0 },
+      { upTo: 8 * L, ratePct: 5 },
+      { upTo: 12 * L, ratePct: 10 },
+      { upTo: 16 * L, ratePct: 15 },
+      { upTo: 20 * L, ratePct: 20 },
+      { upTo: 24 * L, ratePct: 25 },
+      { upTo: Infinity, ratePct: 30 }
+    ],
+    cessPct: 4,
+    residentRebateUpTo: 12 * L
+  }
+};
+
+// apps/mobile/lib/investments.ts
+var DEPOSITS_KEY = "deposits";
+var SIPS_KEY = "sips";
+var STOCKS_KEY = "stocks";
+var MARKET_CURRENCY = { India: "INR", US: "USD", UAE: "AED" };
+var depositEnd = (d) => addDays(addMonths(d.startOn, d.termMonths), d.kind === "FD" ? d.termDays ?? 0 : 0);
+var splitMonths = (total) => ({ years: Math.floor(total / 12), months: total % 12 });
+function termLabel(d) {
+  const { years, months } = splitMonths(d.termMonths);
+  const days = d.termDays ?? 0;
+  const part = (n, w) => n ? `${n} ${w}${n === 1 ? "" : "s"}` : "";
+  return [part(years, "year"), part(months, "month"), part(days, "day")].filter(Boolean).join(" ") || "0 days";
+}
+function depositMaturity(d) {
+  return d.kind === "RD" ? rdMaturity({ monthly: money(d.amountMinor, d.currency), ratePct: d.ratePct, startOn: d.startOn, termMonths: d.termMonths, type: d.type }) : fdMaturity({ principal: money(d.amountMinor, d.currency), ratePct: d.ratePct, compoundingPerYear: 4, startOn: d.startOn, termMonths: d.termMonths, ...d.termDays ? { termDays: d.termDays } : {}, type: d.type });
+}
+function depositHeld(d, today2) {
+  if (d.kind === "FD") return d.amountMinor;
+  const months = Math.max(0, Math.min(d.termMonths, Math.floor(daysBetween(d.startOn, today2) / 30.44) + 1));
+  return d.amountMinor * months;
+}
+function depositNow(d, today2) {
+  let term = d;
+  let renewals = 0;
+  while (d.autoRenew && d.termMonths + (d.termDays ?? 0) > 0 && depositEnd(term) < today2 && renewals < 600) {
+    const next = depositEnd(term);
+    term = { ...term, startOn: next, ...d.kind === "FD" ? { amountMinor: depositMaturity(term).maturityValue.minor } : {} };
+    renewals++;
+  }
+  return { term, renewals };
+}
+function depositProgress(d, today2) {
+  const { term, renewals } = depositNow(d, today2);
+  const maturesOn = depositEnd(term);
+  const total = Math.max(1, daysBetween(term.startOn, maturesOn));
+  const done = Math.min(total, Math.max(0, daysBetween(term.startOn, today2)));
+  return { pct: Math.round(done / total * 100), daysLeft: daysBetween(today2, maturesOn), maturesOn, renewals };
+}
+function sipValue(s) {
+  const value = s.valueMinor ?? s.investedMinor;
+  const gain = value - s.investedMinor;
+  return { value, gain, gainPct: s.investedMinor ? gain / s.investedMinor * 100 : 0 };
+}
+function nextSipDate(s, today2) {
+  const ym = today2.slice(0, 8);
+  const day = String(Math.min(28, Math.max(1, s.day))).padStart(2, "0");
+  const thisMonth = `${ym}${day}`;
+  const first = thisMonth >= today2 ? thisMonth : addMonths(thisMonth, 1);
+  return first < s.startOn ? s.startOn : first;
+}
+function stockValue(s) {
+  return holdingValue({ units: s.units, invested: money(s.investedMinor, MARKET_CURRENCY[s.market]) }, money(s.priceMinor, MARKET_CURRENCY[s.market]));
+}
+
+// apps/mobile/lib/loans.ts
+var LOANS_KEY = "loans";
+var pad = (n) => String(n).padStart(2, "0");
+var dayOf = (l) => Math.min(28, Math.max(1, Math.round(l.day)));
+function datesBetween(day, after, until) {
+  const out = [];
+  let y = Number(after.slice(0, 4));
+  let m = Number(after.slice(5, 7));
+  for (let i = 0; i < 600; i++) {
+    const d = `${y}-${pad(m)}-${pad(day)}`;
+    if (d >= until) break;
+    if (d > after) out.push(d);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+function emisLeft(l, today2) {
+  return Math.max(0, l.left - datesBetween(dayOf(l), l.asOf, today2).length);
+}
+function outstandingMinor(l, today2) {
+  const left = emisLeft(l, today2);
+  const r = (l.ratePct ?? 0) / 1200;
+  if (!(left > 0)) return 0;
+  if (!(r > 0)) return left * l.emiMinor;
+  return Math.round(l.emiMinor * (1 - Math.pow(1 + r, -left)) / r);
+}
+function nextEmi(l, today2) {
+  if (emisLeft(l, today2) <= 0) return null;
+  const d = dayOf(l);
+  const y = Number(today2.slice(0, 4));
+  const m = Number(today2.slice(5, 7));
+  const here = `${y}-${pad(m)}-${pad(d)}`;
+  const first = here >= today2 ? here : m === 12 ? `${y + 1}-01-${pad(d)}` : `${y}-${pad(m + 1)}-${pad(d)}`;
+  return first > l.asOf ? first : datesBetween(d, l.asOf, "9999-12-31")[0] ?? null;
+}
+function endsOn(l, today2) {
+  const left = emisLeft(l, today2);
+  const next = nextEmi(l, today2);
+  if (!left || !next) return null;
+  let y = Number(next.slice(0, 4));
+  let m = Number(next.slice(5, 7)) + (left - 1);
+  y += Math.floor((m - 1) / 12);
+  m = (m - 1) % 12 + 1;
+  return `${y}-${pad(m)}-${pad(dayOf(l))}`;
+}
+
+// apps/mobile/lib/assets.ts
+var PROPERTIES_KEY = "properties";
+var ASSETS_KEY = "otherAssets";
+var isMetal = (k) => k === "Gold" || k === "Silver";
+function breakdown(currency, accountsMinor, h, today2, cardsOwedMinor = 0) {
+  const sum2 = (list, f) => list.reduce((s, x) => s + f(x), 0);
+  const mine = (list) => list.filter((x) => x.currency === currency);
+  const deposits = mine(h.deposits).filter((d) => depositProgress(d, today2).daysLeft >= 0 || d.autoRenew);
+  const assets = [
+    { key: "accounts", label: "Bank and cash", minor: accountsMinor, tone: "blue" },
+    { key: "deposits", label: "Fixed deposits", minor: sum2(deposits, (d) => depositHeld(d, today2)), tone: "teal" },
+    { key: "sips", label: "Mutual funds", minor: sum2(mine(h.sips), (s) => sipValue(s).value), tone: "green" },
+    {
+      key: "stocks",
+      label: "Stocks",
+      minor: sum2(
+        h.stocks.filter((s) => MARKET_CURRENCY[s.market] === currency),
+        (s) => stockValue(s).value.minor
+      ),
+      tone: "purple"
+    },
+    { key: "property", label: "Property", minor: sum2(mine(h.properties), (p) => p.valueMinor), tone: "orange" },
+    {
+      key: "metals",
+      label: "Gold and silver",
+      minor: sum2(
+        mine(h.assets).filter((a) => isMetal(a.kind)),
+        (a) => a.valueMinor
+      ),
+      tone: "pink"
+    },
+    {
+      key: "other",
+      label: "Other assets",
+      minor: sum2(
+        mine(h.assets).filter((a) => !isMetal(a.kind)),
+        (a) => a.valueMinor
+      ),
+      tone: "gray"
+    },
+    {
+      key: "lent",
+      label: "Lent to others",
+      minor: sum2(
+        h.people.filter((p) => p.direction === "give" && p.money.currency === currency),
+        (p) => outstanding(p).minor
+      ),
+      tone: "gray"
+    }
+  ].filter((p) => p.minor !== 0);
+  const liabilities = [
+    { key: "emis", label: "Card loans", minor: sum2(mine(h.loans ?? []), (l) => outstandingMinor(l, today2)), tone: "red" },
+    { key: "cards", label: "Credit cards", minor: cardsOwedMinor, tone: "red" },
+    { key: "loans", label: "Property loans", minor: sum2(mine(h.properties), (p) => p.loanMinor ?? 0), tone: "red" },
+    {
+      key: "owed",
+      label: "You owe",
+      minor: sum2(
+        h.people.filter((p) => p.direction === "take" && p.money.currency === currency),
+        (p) => outstanding(p).minor
+      ),
+      tone: "red"
+    }
+  ].filter((p) => p.minor > 0);
+  const assetsMinor = sum2(assets, (p) => p.minor);
+  const liabilitiesMinor = sum2(liabilities, (p) => p.minor);
+  return { currency, assets, liabilities, assetsMinor, liabilitiesMinor, total: assetsMinor - liabilitiesMinor };
+}
+function currenciesHeld(accountCurrencies, h) {
+  const all = new Set(accountCurrencies);
+  [...h.deposits, ...h.sips, ...h.properties, ...h.assets].forEach((x) => all.add(x.currency));
+  h.stocks.forEach((s) => all.add(MARKET_CURRENCY[s.market]));
+  return [...all];
+}
+
 // apps/mobile/lib/invoice/model.ts
 var COUNTRIES = [
   { code: "AE", name: "United Arab Emirates", currency: "AED", taxName: "VAT", rate: 5, idLabel: "TRN" },
@@ -55,7 +620,7 @@ function formatAmount(minor, currency) {
   const grouped = currency === "INR" && whole.length > 3 ? `${whole.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${whole.slice(-3)}` : whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return `${neg ? "-" : ""}${currency} ${grouped}.${frac}`;
 }
-function parseAmount(text3, currency) {
+function parseAmount2(text3, currency) {
   const n = Number(text3.replace(/[, ]/g, ""));
   return Number.isFinite(n) ? Math.round(n * 10 ** decimalsOf(currency)) : 0;
 }
@@ -105,7 +670,7 @@ var parse = (json, fallback) => {
 var two = (n) => String(n).padStart(2, "0");
 var today = (d = /* @__PURE__ */ new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 var nowStamp = (d = /* @__PURE__ */ new Date()) => `${today(d)}T${two(d.getHours())}:${two(d.getMinutes())}`;
-var money = (minor, currency) => formatAmount(minor, currency);
+var money2 = (minor, currency) => formatAmount(minor, currency);
 var label = (a) => `${a.institution}${a.last4 ? ` \u2022\u2022${a.last4}` : ""}`;
 var BookError = class extends Error {
 };
@@ -154,7 +719,7 @@ var Book = class {
   listAccounts() {
     const last = /* @__PURE__ */ new Map();
     for (const e of this.entries()) last.set(e.accountId, (last.get(e.accountId) ?? 0) + e.money.minor);
-    return this.accounts().map((a) => ({ id: a.id, name: label(a), kind: a.kind, currency: a.currency, balance: money(last.get(a.id) ?? 0, a.currency) }));
+    return this.accounts().map((a) => ({ id: a.id, name: label(a), kind: a.kind, currency: a.currency, balance: money2(last.get(a.id) ?? 0, a.currency) }));
   }
   listEntries(f) {
     const acct = f.account ? this.findAccount(f.account).id : null;
@@ -172,7 +737,7 @@ var Book = class {
         id: e.id,
         date: e.occurredAt,
         kind: e.kind,
-        amount: money(e.money.minor, e.money.currency),
+        amount: money2(e.money.minor, e.money.currency),
         merchant: e.merchant ?? "",
         category: this.catName(e.categoryId),
         account: accounts.get(e.accountId) ?? e.accountId,
@@ -201,8 +766,8 @@ var Book = class {
       from,
       to,
       group_by: by,
-      totals: [...totalBy].map(([c, m]) => money(m, c)),
-      rows: [...sums.values()].sort((a, b) => by === "month" || by === "day" ? a.key.localeCompare(b.key) : b.minor - a.minor).map((r) => ({ [by]: r.key, spent: money(r.minor, r.currency), payments: r.count }))
+      totals: [...totalBy].map(([c, m]) => money2(m, c)),
+      rows: [...sums.values()].sort((a, b) => by === "month" || by === "day" ? a.key.localeCompare(b.key) : b.minor - a.minor).map((r) => ({ [by]: r.key, spent: money2(r.minor, r.currency), payments: r.count }))
     };
   }
   summary() {
@@ -221,9 +786,10 @@ var Book = class {
     return {
       month,
       accounts: this.listAccounts().map((a) => ({ name: a.name, balance: a.balance })),
-      this_month: [...flow].map(([c, f]) => ({ currency: c, spent: money(f.spent, c), money_in: money(f.earned, c) })),
+      this_month: [...flow].map(([c, f]) => ({ currency: c, spent: money2(f.spent, c), money_in: money2(f.earned, c) })),
       budgets: this.listBudgets(),
-      unpaid_invoices: [...owed].map(([c, m]) => money(m, c)),
+      net_worth: this.netWorth().map((n) => n.net_worth),
+      unpaid_invoices: [...owed].map(([c, m]) => money2(m, c)),
       entries_in_book: this.entries().length
     };
   }
@@ -231,11 +797,152 @@ var Book = class {
     const month = today().slice(0, 7);
     return this.setting("budgets", []).map((b) => {
       const spent = this.entries().filter((e) => e.kind === "expense" && e.categoryId === b.categoryId && e.money.currency === b.currency && e.occurredAt.startsWith(month)).reduce((s, e) => s + Math.abs(e.money.minor), 0);
-      return { category: this.catName(b.categoryId), limit: money(b.limitMinor, b.currency), spent: money(spent, b.currency), left: money(b.limitMinor - spent, b.currency) };
+      return { category: this.catName(b.categoryId), limit: money2(b.limitMinor, b.currency), spent: money2(spent, b.currency), left: money2(b.limitMinor - spent, b.currency) };
     });
   }
+  // ---- wealth: deposits, investments, property, loans, money lent and owed ----
+  holdings() {
+    return {
+      deposits: this.setting(DEPOSITS_KEY, []),
+      sips: this.setting(SIPS_KEY, []),
+      stocks: this.setting(STOCKS_KEY, []),
+      properties: this.setting(PROPERTIES_KEY, []),
+      assets: this.setting(ASSETS_KEY, []),
+      people: this.setting("giveTake", []),
+      loans: this.setting(LOANS_KEY, [])
+    };
+  }
+  balances() {
+    const bal = /* @__PURE__ */ new Map();
+    for (const e of this.entries()) bal.set(e.accountId, (bal.get(e.accountId) ?? 0) + e.money.minor);
+    return bal;
+  }
+  netWorth() {
+    const h = this.holdings();
+    const day = today();
+    const bal = this.balances();
+    const cash = /* @__PURE__ */ new Map();
+    const cards = /* @__PURE__ */ new Map();
+    for (const a of this.accounts()) {
+      const b = bal.get(a.id) ?? 0;
+      if (a.kind === "card") cards.set(a.currency, (cards.get(a.currency) ?? 0) + Math.max(0, -b));
+      else cash.set(a.currency, (cash.get(a.currency) ?? 0) + b);
+    }
+    const currencies = currenciesHeld([...new Set(this.accounts().map((a) => a.currency))], h);
+    return currencies.map((c) => {
+      const b = breakdown(c, cash.get(c) ?? 0, h, day, cards.get(c) ?? 0);
+      return {
+        currency: c,
+        net_worth: money2(b.total, c),
+        assets: Object.fromEntries(b.assets.map((p) => [p.label, money2(p.minor, c)])),
+        liabilities: Object.fromEntries(b.liabilities.map((p) => [p.label, money2(p.minor, c)]))
+      };
+    });
+  }
+  listDeposits() {
+    const day = today();
+    return this.setting(DEPOSITS_KEY, []).map((d) => {
+      const now2 = depositNow(d, day).term;
+      const p = depositProgress(d, day);
+      const m = depositMaturity(now2);
+      return {
+        bank: d.bank,
+        kind: d.kind,
+        ...d.ref ? { ref: d.ref } : {},
+        amount: money2(d.amountMinor, d.currency),
+        ...d.kind === "RD" ? { per: "month" } : {},
+        rate: `${d.ratePct}%`,
+        term: termLabel(d),
+        started: now2.startOn,
+        matures_on: p.maturesOn,
+        days_left: p.daysLeft,
+        maturity_value: money2(m.maturityValue.minor, d.currency),
+        interest: money2(m.interest.minor, d.currency),
+        auto_renew: d.autoRenew,
+        ...p.renewals ? { renewed_times: p.renewals } : {}
+      };
+    });
+  }
+  listInvestments() {
+    const day = today();
+    const funds = this.setting(SIPS_KEY, []).map((s) => {
+      const v = sipValue(s);
+      return {
+        name: s.name,
+        ...s.platform ? { platform: s.platform } : {},
+        invested: money2(s.investedMinor, s.currency),
+        value: money2(v.value, s.currency),
+        gain: money2(v.gain, s.currency),
+        gain_pct: `${v.gainPct.toFixed(1)}%`,
+        ...s.monthlyMinor > 0 ? { sip: money2(s.monthlyMinor, s.currency), next_sip: nextSipDate(s, day) } : {},
+        ...s.units ? { units: s.units } : {},
+        ...s.navDate ? { nav_date: s.navDate } : {}
+      };
+    });
+    const stocks = this.setting(STOCKS_KEY, []).map((s) => {
+      const v = stockValue(s);
+      const c = MARKET_CURRENCY[s.market];
+      return {
+        symbol: s.symbol,
+        ...s.name ? { name: s.name } : {},
+        market: s.market,
+        units: s.units,
+        price: money2(s.priceMinor, c),
+        invested: money2(s.investedMinor, c),
+        value: money2(v.value.minor, c),
+        gain: money2(v.gain.minor, c),
+        gain_pct: `${v.gainPct.toFixed(1)}%`,
+        ...s.priceAt ? { price_at: s.priceAt } : {}
+      };
+    });
+    return { mutual_funds: funds, stocks };
+  }
+  listAssets() {
+    return {
+      property: this.setting(PROPERTIES_KEY, []).map((p) => ({
+        name: p.name,
+        kind: p.kind,
+        ...p.location ? { location: p.location } : {},
+        value: money2(p.valueMinor, p.currency),
+        ...p.boughtMinor ? { bought_for: money2(p.boughtMinor, p.currency) } : {},
+        ...p.loanMinor ? { loan_left: money2(p.loanMinor, p.currency) } : {}
+      })),
+      other: this.setting(ASSETS_KEY, []).map((a) => ({
+        name: a.name,
+        kind: a.kind,
+        value: money2(a.valueMinor, a.currency),
+        ...a.investedMinor ? { invested: money2(a.investedMinor, a.currency) } : {},
+        ...isMetal(a.kind) && a.grams ? { grams: a.grams } : {}
+      }))
+    };
+  }
+  listLoans() {
+    const day = today();
+    return this.setting(LOANS_KEY, []).map((l) => {
+      const card = l.cardId ? this.accounts().find((a) => a.id === l.cardId) : void 0;
+      return {
+        name: l.name,
+        ...card ? { on_card: label(card) } : {},
+        emi: money2(l.emiMinor, l.currency),
+        left_to_pay: money2(outstandingMinor(l, day), l.currency),
+        next_emi: nextEmi(l, day) ?? "none",
+        ends_on: endsOn(l, day) ?? "ended",
+        ...l.ratePct ? { rate: `${l.ratePct}%` } : {}
+      };
+    });
+  }
+  listGiveTake() {
+    return this.setting("giveTake", []).map((p) => ({
+      name: p.name,
+      direction: p.direction === "give" ? "you lent, they owe you" : "you borrowed, you owe them",
+      amount: money2(p.money.minor, p.money.currency),
+      left: money2(outstanding(p).minor, p.money.currency),
+      ...p.dueOn ? { due: p.dueOn } : {},
+      ...p.note ? { note: p.note } : {}
+    }));
+  }
   listInvoices(f) {
-    return this.setting(INVOICES_KEY, []).filter((i) => !f.status || i.status === f.status).sort((a, b) => b.date.localeCompare(a.date)).map((i) => ({ number: i.number, client: i.to.name, date: i.date, due: i.due ?? "", status: i.status, total: money(totals(i).total, i.currency), lines: i.items.length }));
+    return this.setting(INVOICES_KEY, []).filter((i) => !f.status || i.status === f.status).sort((a, b) => b.date.localeCompare(a.date)).map((i) => ({ number: i.number, client: i.to.name, date: i.date, due: i.due ?? "", status: i.status, total: money2(totals(i).total, i.currency), lines: i.items.length }));
   }
   // ---- changes. Each returns the rows to save and a sentence saying what was done. ----
   addEntry(a, id) {
@@ -243,7 +950,7 @@ var Book = class {
     if (a.date && !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(a.date)) throw new BookError("Write the date as 2026-12-14 or 2026-12-14T19:30.");
     const acct = this.findAccount(a.account);
     const cat = a.category ? this.findCategory(a.category, a.kind) : null;
-    const minor = parseAmount(String(a.amount), acct.currency) * (a.kind === "expense" ? -1 : 1);
+    const minor = parseAmount2(String(a.amount), acct.currency) * (a.kind === "expense" ? -1 : 1);
     const at = a.date ? a.date.length === 10 ? `${a.date}T12:00` : a.date : nowStamp();
     const e = {
       id,
@@ -258,7 +965,7 @@ var Book = class {
     };
     return {
       recs: [{ kind: "entry", id, json: JSON.stringify(e) }],
-      said: `Added ${a.kind} of ${money(Math.abs(minor), acct.currency)}${a.merchant ? ` at ${a.merchant}` : ""} to ${label(acct)}${cat ? `, under ${cat.name}` : ""}, on ${at.replace("T", " ")}.`
+      said: `Added ${a.kind} of ${money2(Math.abs(minor), acct.currency)}${a.merchant ? ` at ${a.merchant}` : ""} to ${label(acct)}${cat ? `, under ${cat.name}` : ""}, on ${at.replace("T", " ")}.`
     };
   }
   updateEntry(a) {
@@ -281,15 +988,15 @@ var Book = class {
       did.push("note");
     }
     if (did.length === 0) throw new BookError("Say what to change: category, merchant or note.");
-    return { recs: [{ kind: "entry", id: e.id, json: JSON.stringify(next) }], said: `Changed ${did.join(", ")} on the entry of ${money(e.money.minor, e.money.currency)} from ${e.occurredAt.slice(0, 10)}.` };
+    return { recs: [{ kind: "entry", id: e.id, json: JSON.stringify(next) }], said: `Changed ${did.join(", ")} on the entry of ${money2(e.money.minor, e.money.currency)} from ${e.occurredAt.slice(0, 10)}.` };
   }
   setBudget(a) {
     if (!(a.limit > 0)) throw new BookError("The limit must be more than zero.");
     const cat = this.findCategory(a.category, "expense");
     const cur = a.currency.toUpperCase();
-    const limitMinor = parseAmount(String(a.limit), cur);
+    const limitMinor = parseAmount2(String(a.limit), cur);
     const rest = this.setting("budgets", []).filter((b) => !(b.categoryId === cat.id && b.currency === cur));
-    return { recs: [{ kind: "setting", id: "budgets", json: JSON.stringify([...rest, { categoryId: cat.id, currency: cur, limitMinor }]) }], said: `Budget for ${cat.name} is now ${money(limitMinor, cur)} a month.` };
+    return { recs: [{ kind: "setting", id: "budgets", json: JSON.stringify([...rest, { categoryId: cat.id, currency: cur, limitMinor }]) }], said: `Budget for ${cat.name} is now ${money2(limitMinor, cur)} a month.` };
   }
   createInvoice(a, id) {
     const profile = this.setting(INVOICE_PROFILE_KEY, emptyProfile());
@@ -304,7 +1011,7 @@ var Book = class {
     inv.to = { name: a.client_name.trim(), email: a.client_email ?? "", phone: a.client_phone ?? "", address: a.client_address ?? "", taxId: a.client_tax_id ?? "" };
     inv.items = a.items.map((it) => {
       if (!(it.price >= 0) || !it.description?.trim()) throw new BookError("Each line needs a description and a price.");
-      return { desc: it.description.trim(), qty: it.quantity && it.quantity > 0 ? it.quantity : 1, rate: parseAmount(String(it.price), inv.currency) };
+      return { desc: it.description.trim(), qty: it.quantity && it.quantity > 0 ? it.quantity : 1, rate: parseAmount2(String(it.price), inv.currency) };
     });
     if (a.tax_rate !== void 0) {
       if (a.tax_rate < 0 || a.tax_rate > 100) throw new BookError("The tax rate is a percent between 0 and 100.");
@@ -318,7 +1025,7 @@ var Book = class {
     if (t.subtotal <= 0) throw new BookError("The lines add up to nothing.");
     return {
       recs: [{ kind: "setting", id: INVOICES_KEY, json: JSON.stringify([inv, ...all]) }],
-      said: `Made invoice ${inv.number} for ${inv.to.name}: ${money(t.total, inv.currency)}${t.tax > 0 ? ` including ${t.taxes.map((x) => `${x.label} ${money(x.amount, inv.currency)}`).join(" and ")}` : ", no tax"}. Open Tijori, Invoices, to see the PDF and send it.`
+      said: `Made invoice ${inv.number} for ${inv.to.name}: ${money2(t.total, inv.currency)}${t.tax > 0 ? ` including ${t.taxes.map((x) => `${x.label} ${money2(x.amount, inv.currency)}`).join(" and ")}` : ", no tax"}. Open Tijori, Invoices, to see the PDF and send it.`
     };
   }
   markInvoicePaid(a) {
@@ -367,7 +1074,7 @@ var read = (name, description, inputSchema, get) => ({
   }
 });
 var TOOLS = [
-  read("tijori_summary", "A quick picture of the money: each account and its balance, what was spent and earned this month, budgets, and unpaid invoices. Start here.", obj({}), (b) => b.summary()),
+  read("tijori_summary", "A quick picture of the money: each account and its balance, what was spent and earned this month, budgets, unpaid invoices and net worth. Start here.", obj({}), (b) => b.summary()),
   read("tijori_list_accounts", "Every account (bank, card, cash) with its balance.", obj({}), (b) => b.listAccounts()),
   read(
     "tijori_list_entries",
@@ -390,6 +1097,17 @@ var TOOLS = [
     obj({ from: str(DATE), to: str(DATE), group_by: { type: "string", enum: ["category", "merchant", "month", "day"] } }),
     (b, a) => b.spending(a)
   ),
+  read(
+    "tijori_net_worth",
+    "Net worth for each currency, split into what is held (bank and cash, fixed deposits, mutual funds, stocks, property, gold, money lent) and what is owed (cards, loans, money borrowed).",
+    obj({}),
+    (b) => b.netWorth()
+  ),
+  read("tijori_list_deposits", "Fixed and recurring deposits: bank, amount, rate, term, maturity date, days left and maturity value.", obj({}), (b) => b.listDeposits()),
+  read("tijori_list_investments", "Mutual funds and SIPs, and stocks: invested, value today, gain, and the next SIP date.", obj({}), (b) => b.listInvestments()),
+  read("tijori_list_assets", "Property, gold, silver, PF, crypto, insurance and other assets with their values.", obj({}), (b) => b.listAssets()),
+  read("tijori_list_loans", "Loans and card EMIs: instalment, what is left to pay, next EMI and end date.", obj({}), (b) => b.listLoans()),
+  read("tijori_list_give_take", "Money lent to people and borrowed from them (Give and Take), with what is still left.", obj({}), (b) => b.listGiveTake()),
   read("tijori_list_budgets", "Each monthly budget: its limit, what is spent this month and what is left.", obj({}), (b) => b.listBudgets()),
   read("tijori_list_categories", "The categories entries can be filed under.", obj({}), (b) => b.categories().map((c) => ({ name: c.name, kind: c.kind }))),
   read("tijori_list_invoices", "Invoices made in Tijori, newest first.", obj({ status: { type: "string", enum: ["paid", "unpaid"] } }), (b, a) => b.listInvoices(a)),
@@ -674,8 +1392,8 @@ var K = new Uint32Array([
 ]);
 var INIT = [1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225];
 var W = new Int32Array(64);
-function compress(h, words, at) {
-  for (let i = 0; i < 16; i++) W[i] = words[at + i];
+function compress(h, words2, at) {
+  for (let i = 0; i < 16; i++) W[i] = words2[at + i];
   for (let i = 16; i < 64; i++) {
     const x = W[i - 15];
     const y = W[i - 2];
@@ -723,9 +1441,9 @@ function padded(bytes, before = 0) {
   const bits = (before + bytes.length) * 8;
   view.setUint32(total - 8, Math.floor(bits / 2 ** 32));
   view.setUint32(total - 4, bits >>> 0);
-  const words = new Int32Array(total / 4);
-  for (let i = 0; i < words.length; i++) words[i] = view.getInt32(i * 4);
-  return words;
+  const words2 = new Int32Array(total / 4);
+  for (let i = 0; i < words2.length; i++) words2[i] = view.getInt32(i * 4);
+  return words2;
 }
 function wordsToBytes(h) {
   const out = new Uint8Array(h.length * 4);
@@ -735,17 +1453,17 @@ function wordsToBytes(h) {
 }
 function hashFrom(start, bytes, before) {
   const h = Int32Array.from(start);
-  const words = padded(bytes, before);
-  for (let at = 0; at < words.length; at += 16) compress(h, words, at);
+  const words2 = padded(bytes, before);
+  for (let at = 0; at < words2.length; at += 16) compress(h, words2, at);
   return h;
 }
 var sha256 = (bytes) => wordsToBytes(hashFrom(Int32Array.from(INIT), bytes, 0));
 function hmacStates(key) {
   const k = new Uint8Array(64);
   k.set(key.length > 64 ? sha256(key) : key);
-  const state = (pad) => {
+  const state = (pad2) => {
     const block = new Int32Array(16);
-    const view = new DataView(k.map((b) => b ^ pad).buffer);
+    const view = new DataView(k.map((b) => b ^ pad2).buffer);
     for (let i = 0; i < 16; i++) block[i] = view.getInt32(i * 4);
     const h = Int32Array.from(INIT);
     compress(h, block, 0);

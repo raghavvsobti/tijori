@@ -1,4 +1,9 @@
 import type { Account, Category, Entry } from '@tijori/core';
+import { outstanding } from '@tijori/core';
+import { ASSETS_KEY, PROPERTIES_KEY, breakdown, currenciesHeld, isMetal, type Holdings, type OtherAsset, type Property } from '../../../apps/mobile/lib/assets';
+import { DEPOSITS_KEY, MARKET_CURRENCY, SIPS_KEY, STOCKS_KEY, depositMaturity, depositNow, depositProgress, nextSipDate, sipValue, stockValue, termLabel, type Deposit, type Sip, type Stock } from '../../../apps/mobile/lib/investments';
+import { LOANS_KEY, endsOn, nextEmi, outstandingMinor, type Loan } from '../../../apps/mobile/lib/loans';
+import type { Person } from '../../../apps/mobile/lib/persisted';
 import { INVOICES_KEY, INVOICE_PROFILE_KEY, draftInvoice, emptyProfile, formatAmount, parseAmount, presetFor, totals, type Invoice, type InvoiceProfile } from '../../../apps/mobile/lib/invoice/model';
 
 /** One decrypted row of the family Tijori. */
@@ -160,6 +165,7 @@ export class Book {
       accounts: this.listAccounts().map((a) => ({ name: a.name, balance: a.balance })),
       this_month: [...flow].map(([c, f]) => ({ currency: c, spent: money(f.spent, c), money_in: money(f.earned, c) })),
       budgets: this.listBudgets(),
+      net_worth: this.netWorth().map((n) => n.net_worth),
       unpaid_invoices: [...owed].map(([c, m]) => money(m, c)),
       entries_in_book: this.entries().length,
     };
@@ -173,6 +179,155 @@ export class Book {
         .reduce((s, e) => s + Math.abs(e.money.minor), 0);
       return { category: this.catName(b.categoryId), limit: money(b.limitMinor, b.currency), spent: money(spent, b.currency), left: money(b.limitMinor - spent, b.currency) };
     });
+  }
+
+  // ---- wealth: deposits, investments, property, loans, money lent and owed ----
+
+  private holdings(): Holdings {
+    return {
+      deposits: this.setting<Deposit[]>(DEPOSITS_KEY, []),
+      sips: this.setting<Sip[]>(SIPS_KEY, []),
+      stocks: this.setting<Stock[]>(STOCKS_KEY, []),
+      properties: this.setting<Property[]>(PROPERTIES_KEY, []),
+      assets: this.setting<OtherAsset[]>(ASSETS_KEY, []),
+      people: this.setting<Person[]>('giveTake', []),
+      loans: this.setting<Loan[]>(LOANS_KEY, []),
+    };
+  }
+  private balances(): Map<string, number> {
+    const bal = new Map<string, number>();
+    for (const e of this.entries()) bal.set(e.accountId, (bal.get(e.accountId) ?? 0) + e.money.minor);
+    return bal;
+  }
+
+  netWorth() {
+    const h = this.holdings();
+    const day = today();
+    const bal = this.balances();
+    const cash = new Map<string, number>();
+    const cards = new Map<string, number>();
+    for (const a of this.accounts()) {
+      const b = bal.get(a.id) ?? 0;
+      if (a.kind === 'card') cards.set(a.currency, (cards.get(a.currency) ?? 0) + Math.max(0, -b));
+      else cash.set(a.currency, (cash.get(a.currency) ?? 0) + b);
+    }
+    const currencies = currenciesHeld([...new Set(this.accounts().map((a) => a.currency))], h);
+    return currencies.map((c) => {
+      const b = breakdown(c, cash.get(c) ?? 0, h, day, cards.get(c) ?? 0);
+      return {
+        currency: c,
+        net_worth: money(b.total, c),
+        assets: Object.fromEntries(b.assets.map((p) => [p.label, money(p.minor, c)])),
+        liabilities: Object.fromEntries(b.liabilities.map((p) => [p.label, money(p.minor, c)])),
+      };
+    });
+  }
+
+  listDeposits() {
+    const day = today();
+    return this.setting<Deposit[]>(DEPOSITS_KEY, []).map((d) => {
+      const now = depositNow(d, day).term;
+      const p = depositProgress(d, day);
+      const m = depositMaturity(now);
+      return {
+        bank: d.bank,
+        kind: d.kind,
+        ...(d.ref ? { ref: d.ref } : {}),
+        amount: money(d.amountMinor, d.currency),
+        ...(d.kind === 'RD' ? { per: 'month' } : {}),
+        rate: `${d.ratePct}%`,
+        term: termLabel(d),
+        started: now.startOn,
+        matures_on: p.maturesOn,
+        days_left: p.daysLeft,
+        maturity_value: money(m.maturityValue.minor, d.currency),
+        interest: money(m.interest.minor, d.currency),
+        auto_renew: d.autoRenew,
+        ...(p.renewals ? { renewed_times: p.renewals } : {}),
+      };
+    });
+  }
+
+  listInvestments() {
+    const day = today();
+    const funds = this.setting<Sip[]>(SIPS_KEY, []).map((s) => {
+      const v = sipValue(s);
+      return {
+        name: s.name,
+        ...(s.platform ? { platform: s.platform } : {}),
+        invested: money(s.investedMinor, s.currency),
+        value: money(v.value, s.currency),
+        gain: money(v.gain, s.currency),
+        gain_pct: `${v.gainPct.toFixed(1)}%`,
+        ...(s.monthlyMinor > 0 ? { sip: money(s.monthlyMinor, s.currency), next_sip: nextSipDate(s, day) } : {}),
+        ...(s.units ? { units: s.units } : {}),
+        ...(s.navDate ? { nav_date: s.navDate } : {}),
+      };
+    });
+    const stocks = this.setting<Stock[]>(STOCKS_KEY, []).map((s) => {
+      const v = stockValue(s);
+      const c = MARKET_CURRENCY[s.market];
+      return {
+        symbol: s.symbol,
+        ...(s.name ? { name: s.name } : {}),
+        market: s.market,
+        units: s.units,
+        price: money(s.priceMinor, c),
+        invested: money(s.investedMinor, c),
+        value: money(v.value.minor, c),
+        gain: money(v.gain.minor, c),
+        gain_pct: `${v.gainPct.toFixed(1)}%`,
+        ...(s.priceAt ? { price_at: s.priceAt } : {}),
+      };
+    });
+    return { mutual_funds: funds, stocks };
+  }
+
+  listAssets() {
+    return {
+      property: this.setting<Property[]>(PROPERTIES_KEY, []).map((p) => ({
+        name: p.name,
+        kind: p.kind,
+        ...(p.location ? { location: p.location } : {}),
+        value: money(p.valueMinor, p.currency),
+        ...(p.boughtMinor ? { bought_for: money(p.boughtMinor, p.currency) } : {}),
+        ...(p.loanMinor ? { loan_left: money(p.loanMinor, p.currency) } : {}),
+      })),
+      other: this.setting<OtherAsset[]>(ASSETS_KEY, []).map((a) => ({
+        name: a.name,
+        kind: a.kind,
+        value: money(a.valueMinor, a.currency),
+        ...(a.investedMinor ? { invested: money(a.investedMinor, a.currency) } : {}),
+        ...(isMetal(a.kind) && a.grams ? { grams: a.grams } : {}),
+      })),
+    };
+  }
+
+  listLoans() {
+    const day = today();
+    return this.setting<Loan[]>(LOANS_KEY, []).map((l) => {
+      const card = l.cardId ? this.accounts().find((a) => a.id === l.cardId) : undefined;
+      return {
+        name: l.name,
+        ...(card ? { on_card: label(card) } : {}),
+        emi: money(l.emiMinor, l.currency),
+        left_to_pay: money(outstandingMinor(l, day), l.currency),
+        next_emi: nextEmi(l, day) ?? 'none',
+        ends_on: endsOn(l, day) ?? 'ended',
+        ...(l.ratePct ? { rate: `${l.ratePct}%` } : {}),
+      };
+    });
+  }
+
+  listGiveTake() {
+    return this.setting<Person[]>('giveTake', []).map((p) => ({
+      name: p.name,
+      direction: p.direction === 'give' ? 'you lent, they owe you' : 'you borrowed, you owe them',
+      amount: money(p.money.minor, p.money.currency),
+      left: money(outstanding(p).minor, p.money.currency),
+      ...(p.dueOn ? { due: p.dueOn } : {}),
+      ...(p.note ? { note: p.note } : {}),
+    }));
   }
 
   listInvoices(f: { status?: 'paid' | 'unpaid' }) {
