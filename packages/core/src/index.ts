@@ -13,6 +13,7 @@ export * from './sms/upi';
 export * from './sms/dedupe';
 export * from './sms/card-payment';
 export * from './rules/rules';
+export * from './rules/known-merchants';
 export * from './insights/insights';
 export * from './wealth/fd';
 export * from './wealth/invest';

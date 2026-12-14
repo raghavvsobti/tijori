@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import { ScoreRing } from '../../components/score-ring';
 import { SCORE_LOG_KEY, logScore, tijoriScore, weekChange, type ScoreLog } from '../../lib/score';
 import { DayStrip } from '../../components/day-strip';
 import { dayStrip } from '../../lib/streak';
 import { HomeTips } from '../../components/home-tips';
+import { TWINS_OK_KEY, doubleCharges } from '../../lib/double-charge';
+import { fitFont } from '../../lib/fit-font';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/text';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
@@ -14,7 +16,7 @@ import { FestiveBanner } from '../../components/festive';
 import { HAS_WEATHER } from '../../components/weather';
 import { sceneFor } from '../../lib/festive-art';
 import { monthByCategory, weekSpend } from '../../lib/home-charts';
-import { formatMoney, money } from '@tijori/core';
+import { addDays, formatMoney, money } from '@tijori/core';
 import { Bar, Card, CircleButton, Icon, Pill, Row, Screen, SectionHeader, IconTile, Segmented } from '../../components/ui';
 import { BUDGETS_KEY, usePersisted, type Budget } from '../../lib/persisted';
 import { budgetRows, budgetTotal, todayIso } from '../../lib/plans';
@@ -37,6 +39,7 @@ const TAG_ICON: Record<UpcomingTag, IconName> = { Bill: 'cash', SIP: 'insights',
 
 const QUICK: { icon: IconName; tone: Tone; title: string; meta: string; href: Href; testID?: string; replace?: boolean }[] = [
   { icon: 'plus', tone: 'blue', title: 'Add expense', meta: 'Log something by hand', href: '/add-log' },
+  { icon: 'tag', tone: 'pink', title: 'Can I afford it?', meta: 'Check a price before you buy', href: '/afford', testID: 'home.afford' },
   { icon: 'cash', tone: 'green', title: 'Cash wallet', meta: 'Withdrawals and cash spends', href: '/cash', testID: 'home.cash' },
   { icon: 'givetake', tone: 'orange', title: 'Give & Take', meta: 'Money you lent or owe', href: '/give-take', testID: 'home.give-take' },
   { icon: 'insights', tone: 'purple', title: 'Budgets', meta: 'Monthly limit per category', href: '/budgets', testID: 'home.budgets', replace: true },
@@ -69,6 +72,9 @@ export default function Home() {
   const byaaz = byaazTotals(byaazLoans, todayKey).filter((t) => t.loans > 0);
   const soon = useUpcoming(365);
   const [bills] = usePersisted<Bill[]>(settings, BILLS_KEY, []);
+  // The same shop taking the same amount twice within minutes, in the last two weeks.
+  const [twinsOk, setTwinsOk] = usePersisted<string[]>(settings, TWINS_OK_KEY, []);
+  const twins = useMemo(() => doubleCharges(entries, addDays(todayKey, -14), twinsOk), [entries, todayKey, twinsOk]);
   const safeCode = currencies[index] ?? currencies[0];
   const safeBudget = safeCode ? budgetTotal(budgetRows(budgets, entries, safeCode, now)) : null;
   const safe = safeCode && safeBudget?.limit ? safeToSpend(safeBudget.limit, safeBudget.spent, spentOn(entries, safeCode, todayKey), billsDueThisMonth(bills, safeCode, todayKey), todayKey) : null;
@@ -93,6 +99,14 @@ export default function Home() {
   const chartCode = currencies[Math.min(index, currencies.length - 1)];
   const week = weekSpend(entries, chartCode ?? '', todayKey);
   const cats = monthByCategory(entries, chartCode ?? '', todayKey);
+  const donutTotal = chartCode
+    ? formatMoney(
+        money(
+          cats.reduce((a, c) => a + c.minor, 0),
+          chartCode,
+        ),
+      )
+    : '';
   const [focused, setFocused] = useState(true);
   useFocusEffect(
     useCallback(() => {
@@ -129,6 +143,27 @@ export default function Home() {
         <Pill testID="home.recap" label="Today's recap" dot={p.accent} onPress={() => router.push('/recap')} />
         {demo ? <Pill testID="home.demo" label="Demo mode" dot={tone(p, 'orange').fg} onPress={() => router.replace('/settings')} /> : null}
       </View>
+      {twins.length > 0 ? (
+        <Card testID="home.twins" style={{ padding: 14, gap: 10, borderWidth: 1, borderColor: p.neg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <IconTile name="refund" tint="red" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: p.text }}>Charged twice?</Text>
+              <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>
+                {twins[0]!.entry.merchant} took {formatMoney({ ...twins[0]!.entry.money, minor: Math.abs(twins[0]!.entry.money.minor) })} twice within minutes{twins.length > 1 ? `, and ${twins.length - 1} more like it` : ''}.
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 18 }}>
+            <Text testID="home.twins.open" onPress={() => router.push(`/entry?id=${twins[0]!.entry.id}`)} style={{ fontSize: 15, fontWeight: '700', color: p.link }}>
+              Check it
+            </Text>
+            <Text testID="home.twins.ok" onPress={() => setTwinsOk([...twinsOk, ...twins.flatMap((t) => [t.entry.id, t.twin.id])].slice(-200))} style={{ fontSize: 15, color: p.sub }}>
+              Both are right
+            </Text>
+          </View>
+        </Card>
+      ) : null}
       <HomeTips />
 
       {currencies.length > 0 ? (
@@ -195,11 +230,16 @@ export default function Home() {
                   ) : null}
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                     <Text style={{ fontSize: 13, color: ink.sub }}>Spent this month</Text>
-                    <Text style={{ fontSize: 15, fontWeight: '600', color: ink.text }}>
-                      {formatMoney(money(spent[code] ?? 0, code))}
-                      {budget.limit ? <Text style={{ fontSize: 13, fontWeight: '400', color: ink.sub }}> of {formatMoney(money(budget.limit, code))}</Text> : null}
-                    </Text>
+                    <Text style={{ fontSize: 15, fontWeight: '600', color: ink.text }}>{formatMoney(money(spent[code] ?? 0, code))}</Text>
                   </View>
+                  {budget.limit ? (
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ fontSize: 13, color: ink.sub }}>In your budgets</Text>
+                      <Text testID={`home.budgeted.${code}`} style={{ fontSize: 13, color: ink.sub }}>
+                        {formatMoney(money(budget.spent, code))} of {formatMoney(money(budget.limit, code))}
+                      </Text>
+                    </View>
+                  ) : null}
                   {budget.limit ? <Bar pct={budget.pct} track={p.modern ? ink.track : undefined} color={ink.bar || (budget.pct >= 100 ? p.neg : budget.pct >= 80 ? warn.fg : p.on)} /> : null}
                 </HeroSurface>
               );
@@ -344,13 +384,8 @@ export default function Home() {
               center={
                 <View style={{ alignItems: 'center' }}>
                   <Text style={{ fontSize: 12, color: p.sub }}>This month</Text>
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 15, fontWeight: '700', color: p.text, maxWidth: 90 }}>
-                    {formatMoney(
-                      money(
-                        cats.reduce((a, c) => a + c.minor, 0),
-                        chartCode,
-                      ),
-                    )}
+                  <Text numberOfLines={1} style={{ fontSize: fitFont(donutTotal, 15, 10), fontWeight: '700', color: p.text, maxWidth: 96 }}>
+                    {donutTotal}
                   </Text>
                 </View>
               }

@@ -17,6 +17,7 @@ import {
   cardLabel,
   senderMatches,
   suggestCategory,
+  knownCategory,
   type Account,
   type BalanceCheck,
   type BankProfile,
@@ -244,6 +245,10 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
 
   const suggestion = suggestCategory({ accountId: account.id, ...(parsed.merchant ? { merchant: parsed.merchant } : {}) }, store.rules(), store.entries());
 
+  // No rule and no history: a shop known by name (Starbucks, DEWA, Zomato) still gets its usual category, when this person has it.
+  const guess = suggestion.categoryId || signed.minor >= 0 ? undefined : knownCategory(parsed.merchant);
+  const known = guess && store.categories().some((c) => c.id === guess && c.kind === 'expense') ? guess : undefined;
+
   if (suggestion.reason === 'rule' && suggestion.categoryId && suggestion.ruleId) {
     const entry: Entry = {
       id: ctx.newId('ent'),
@@ -268,7 +273,7 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
     accountId: account.id,
     money: signed,
     occurredAt: raw.receivedAt,
-    suggestedCategoryId: suggestion.categoryId,
+    suggestedCategoryId: suggestion.categoryId ?? known,
     ...(parsed.merchant ? { merchant: parsed.merchant } : {}),
   };
   store.saveCandidate(candidate);

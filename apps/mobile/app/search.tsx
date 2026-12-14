@@ -9,6 +9,8 @@ import { useAppState } from '../lib/app-state';
 import { balanceLine, formatSigned } from '../lib/format';
 import { entryMeta } from '../lib/present';
 import { groupByMonth, searchEntries, totalsOf, type Scope } from '../lib/search';
+import { ask, askExamples } from '../lib/ask';
+import { localDate } from '../lib/present';
 import { categoryLook, useTheme } from '../lib/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -39,7 +41,10 @@ export default function Search() {
   const currencies = [...new Set(accounts.map((a) => a.currency))];
   const after = useMemo(() => balancesAfter(store.entries()), [store, version]);
   const pool = store.entries().filter((e) => !currency || e.money.currency === currency);
-  const results = searchEntries(pool, query, scope, categories, accounts);
+  // A question ("how much on fuel last month") gets an answer and the entries behind it. Anything else is a plain search.
+  const answer = useMemo(() => ask(query, pool, categories, localDate(new Date())), [query, pool, categories]);
+  const results = answer ? answer.entries : searchEntries(pool, query, scope, categories, accounts);
+  const examples = useMemo(() => askExamples(store.entries(), categories), [store, categories, version]);
   const totals = totalsOf(results);
   const typed = query.trim();
 
@@ -78,9 +83,22 @@ export default function Search() {
 
         {!typed ? (
           <>
-            <Empty testID="search.hint" title="Search your activity" body="Try a shop, a category, an account or an amount like 142.30. Add out, in, >500 or <50 to narrow it down." />
+            <Empty testID="search.hint" title="Search your activity" body="Try a shop, a category or an amount like 142.30. Or ask a question in plain words." />
+            <View testID="search.ask" style={{ gap: 8, marginTop: -20 }}>
+              {examples.map((x) => (
+                <Pressable
+                  key={x}
+                  accessibilityRole="button"
+                  onPress={() => setQuery(x)}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: p.card }}
+                >
+                  <Icon name="insights" size={18} color={p.accent} />
+                  <Text style={{ flex: 1, fontSize: 15, color: p.text }}>{x}</Text>
+                </Pressable>
+              ))}
+            </View>
             {shops.length > 0 ? (
-              <View testID="search.recent" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: -20 }}>
+              <View testID="search.recent" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
                 {shops.map((sh) => (
                   <Pressable
                     key={sh.merchant}
@@ -96,10 +114,13 @@ export default function Search() {
               </View>
             ) : null}
           </>
+        ) : answer && results.length === 0 ? (
+          <AnswerCard answer={answer} />
         ) : results.length === 0 ? (
           <Empty testID="search.empty" title={`No results for “${typed}”`} body="Check the spelling or try fewer words." />
         ) : (
           <>
+            {answer ? <AnswerCard answer={answer} /> : null}
             <View testID="search.summary" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, paddingHorizontal: 4 }}>
               <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
                 {totals.count} {totals.count === 1 ? 'result' : 'results'}
@@ -137,5 +158,19 @@ export default function Search() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+/** The answer to a question typed in Search. */
+function AnswerCard({ answer }: { answer: NonNullable<ReturnType<typeof ask>> }) {
+  const { p } = useTheme();
+  return (
+    <Card testID="search.answer" style={{ padding: 16, gap: 4, borderWidth: 1, borderColor: p.accent }}>
+      <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase', color: p.accent }}>{answer.title}</Text>
+      <Text testID="search.answer.value" style={{ fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.8, color: p.text }} numberOfLines={1} adjustsFontSizeToFit>
+        {answer.value}
+      </Text>
+      <Text style={{ fontSize: 14, lineHeight: 19, color: p.sub }}>{answer.detail}</Text>
+    </Card>
   );
 }

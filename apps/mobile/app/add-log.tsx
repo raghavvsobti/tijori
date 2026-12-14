@@ -27,7 +27,7 @@ type Kind = 'expense' | 'income';
 export default function AddLog() {
   const router = useRouter();
   const { p } = useTheme();
-  const params = useLocalSearchParams<{ account?: string; category?: string }>();
+  const params = useLocalSearchParams<{ account?: string; category?: string; amount?: string }>();
   const { accounts, categories, addEntry, addPastEntry, store, settings } = useAppState();
   const [receipts, setReceipts] = usePersisted<Receipts>(settings, RECEIPTS_KEY, {});
   const [bill, setBill] = useState<Attachment | null>(null);
@@ -35,7 +35,7 @@ export default function AddLog() {
   const [scanNote, setScanNote] = useState('');
   const [kind, setKind] = useState<Kind>('expense');
   const [accountId, setAccountId] = useState(params.account ?? accounts.find((a) => a.kind !== 'cash')?.id ?? accounts[0]?.id ?? '');
-  const [amountText, setAmountText] = useState('');
+  const [amountText, setAmountText] = useState(params.amount && /^[\d.,]+$/.test(params.amount) ? params.amount : '');
   const [merchant, setMerchant] = useState('');
   const [categoryId, setCategoryId] = useState<string | undefined>(params.category);
   const [error, setError] = useState('');

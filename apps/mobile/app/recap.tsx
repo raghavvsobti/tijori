@@ -73,8 +73,8 @@ export default function RecapScreen() {
                   {fm(c.spentMinor, c.currency)}
                 </Text>
                 <Text style={{ fontSize: 13, color: p.sub }}>
-                  {c.count} payment{c.count === 1 ? '' : 's'}
-                  {pct === null ? '' : ` · ${pct === 0 ? 'same as' : `${Math.abs(pct)}% ${pct > 0 ? 'more than' : 'less than'}`} ${BEFORE[period]}`}
+                  {c.count === 0 ? 'Nothing spent' : `${c.count} payment${c.count === 1 ? '' : 's'}`}
+                  {pct === null || c.count === 0 ? '' : ` · ${pct === 0 ? 'same as' : `${Math.abs(pct)}% ${pct > 0 ? 'more than' : 'less than'}`} ${BEFORE[period]}`}
                 </Text>
                 {c.inMinor ? <Text style={{ fontSize: 15, fontWeight: '600', color: p.pos, marginTop: 4 }}>Money in {fm(c.inMinor, c.currency)}</Text> : null}
               </Card>

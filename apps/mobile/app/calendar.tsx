@@ -1,3 +1,4 @@
+import { fitFont } from '../lib/fit-font';
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
@@ -97,7 +98,7 @@ export default function SpendingCalendar() {
   const stat = (label: string, value: string, note: string, testID: string) => (
     <Card testID={testID} style={{ flex: 1, padding: 12, gap: 2 }}>
       <Text style={{ fontSize: 12, fontWeight: '600', color: p.sub }}>{label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 18, fontWeight: '700', color: p.text }}>
+      <Text numberOfLines={1} style={{ fontSize: fitFont(value, 18, 7, 11), lineHeight: 24, fontWeight: '700', color: p.text }}>
         {value}
       </Text>
       <Text numberOfLines={2} style={{ fontSize: 12, color: p.sub }}>

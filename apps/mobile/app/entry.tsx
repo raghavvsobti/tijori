@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { shopStats } from '../lib/shop';
+import { twinOf } from '../lib/double-charge';
 import { Image, Pressable, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -43,6 +44,7 @@ export default function EntryDetail() {
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/activity'));
   const shop = entry ? shopStats(store.entries(), entry) : null;
+  const twin = entry ? twinOf(entry, store.entries()) : undefined;
   const back = <NavLink testID="entry.back" label="Activity" onPress={close} />;
 
   if (!entry || !edit) {
@@ -129,6 +131,18 @@ export default function EntryDetail() {
         <Text testID="entry.error" style={{ fontSize: 13, color: p.neg, marginHorizontal: 4 }}>
           {error}
         </Text>
+      ) : null}
+
+      {twin ? (
+        <Card testID="entry.twin" style={{ padding: 14, gap: 6, borderWidth: 1, borderColor: p.neg }}>
+          <Text style={{ fontSize: 16, fontWeight: '700', color: p.neg }}>Charged twice?</Text>
+          <Text style={{ fontSize: 14, lineHeight: 20, color: p.text }}>
+            The same amount went to {twin.merchant} at {twin.occurredAt.slice(11, 16)} too, from the same account. If you paid once, ask your bank to reverse one. If both are right, leave it.
+          </Text>
+          <Text testID="entry.twin.open" onPress={() => router.replace(`/entry?id=${twin.id}`)} style={{ fontSize: 15, fontWeight: '600', color: p.link }}>
+            See the other payment
+          </Text>
+        </Card>
       ) : null}
 
       {bill ? (

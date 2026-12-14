@@ -91,7 +91,11 @@ function CandidatePrompt({
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
   const kb = useKeyboardRoom();
-  const [categoryId, setCategoryId] = useState(candidate.suggestedCategoryId ?? categories[0]?.id ?? '');
+  // Money out with no known category waits for the person to pick: a wrong guess would skew budgets.
+  // Money in starts on Salary when the message says so, else on Other income.
+  const incomeGuess = /salary|payroll|wages/i.test(candidate.merchant ?? '') ? 'salary' : 'other-income';
+  const startOn = candidate.suggestedCategoryId ?? (candidate.money.minor < 0 ? '' : (categories.find((c) => c.id === incomeGuess)?.id ?? categories[0]?.id ?? ''));
+  const [categoryId, setCategoryId] = useState(startOn);
   const [alwaysUse, setAlwaysUse] = useState(false);
   const picked = categories.find((c) => c.id === categoryId)?.name ?? 'Other';
   const short = candidate.merchant?.split(' ')[0] ?? 'this merchant';
@@ -199,7 +203,7 @@ function CandidatePrompt({
         </View>
       </ScrollView>
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 16, paddingTop: 8 }}>
-        <PrimaryButton testID="prompt.save" label={`Save as ${picked}`} onPress={() => onSave(categoryId, alwaysUse)} />
+        <PrimaryButton testID="prompt.save" label={categoryId ? `Save as ${picked}` : 'Pick a category'} disabled={!categoryId} onPress={() => onSave(categoryId, alwaysUse)} />
       </View>
     </View>
   );
