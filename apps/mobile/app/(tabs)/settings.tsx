@@ -246,6 +246,11 @@ export default function Settings() {
       <GroupLabel>Festival themes</GroupLabel>
       {themes.festive}
 
+      <GroupLabel>Claude</GroupLabel>
+      <Card>
+        <SettingRow testID="settings.claude" icon="search" iconTone="purple" label="Use with Claude" hint="Ask Claude about your money, or have it add entries and make invoices" onPress={() => router.push('/claude')} last />
+      </Card>
+
       <Card>
         <SettingRow testID="settings.celebrate" icon="income" iconTone="green" label="Confetti when money comes in" hint="Salary, interest, any income" switchValue={celebrate} onSwitch={setCelebrate} last />
       </Card>
