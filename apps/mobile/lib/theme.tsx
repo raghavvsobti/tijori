@@ -378,7 +378,89 @@ const EID_DARK = build({
   series: ['#4FB59E', '#E0BC48', '#D98A3D', '#8DB3A5', '#3F6B5C'],
 });
 
-export type ThemeId = 'basic' | 'safegreen' | 'graphite' | 'oxblood' | 'christmas' | 'diwali' | 'newyear' | 'eid';
+// The loud ones. Dune is the desert at noon and after dark, Arcade is a neon sign, Lagoon is warm sea water.
+const DUNE = build({
+  dark: false,
+  bg: '#F0E2C4',
+  card: '#FAF1DC',
+  line: '#DFCBA2',
+  ink: '#2A1B10',
+  sub: '#7B6548',
+  tile: '#E6D4AE',
+  hero: '#B4532A',
+  onHero: '#FFF1D8',
+  accent: '#1F4E79',
+  onAccent: '#FFFFFF',
+  pos: '#2F7A52',
+  neg: '#B3261E',
+  heroBar: '#F2C14E',
+  series: ['#B4532A', '#1F4E79', '#D9A441', '#6E8B74', '#C9B28A'],
+});
+const DUNE_DARK = build({
+  ...DARK_BASE,
+  ink: '#F4E6C8',
+  sub: '#A89779',
+  bg: '#16100C',
+  card: '#211812',
+  line: '#35281D',
+  tile: '#2B2018',
+  hero: '#C2622F',
+  onHero: '#FFF1D8',
+  accent: '#F2C14E',
+  onAccent: '#1B1206',
+  series: ['#E08A4F', '#F2C14E', '#5FA8D3', '#9C8A6B', '#5A4634'],
+});
+const ARCADE = build({
+  ...DARK_BASE,
+  ink: '#F5F0FF',
+  sub: '#9C92BF',
+  bg: '#0D0720',
+  card: '#170E33',
+  line: '#2C1D59',
+  tile: '#211548',
+  hero: '#FF2E88',
+  onHero: '#FFFFFF',
+  accent: '#27F5E0',
+  onAccent: '#06131A',
+  pos: '#3DF58A',
+  neg: '#FF5C7A',
+  heroBar: '#FFE45C',
+  series: ['#FF2E88', '#27F5E0', '#FFE45C', '#8E6BFF', '#3A2A70'],
+});
+const LAGOON = build({
+  dark: false,
+  bg: '#E3F3F1',
+  card: '#F6FCFB',
+  line: '#BFE0DC',
+  ink: '#07302F',
+  sub: '#4E7674',
+  tile: '#D2EAE7',
+  hero: '#006D77',
+  onHero: '#EFFFFA',
+  accent: '#FF6B4A',
+  onAccent: '#FFFFFF',
+  pos: '#157F5B',
+  neg: '#C4321F',
+  link: '#00565E',
+  heroBar: '#FFD166',
+  series: ['#006D77', '#FF6B4A', '#FFD166', '#83C5BE', '#B7D8D4'],
+});
+const LAGOON_DARK = build({
+  ...DARK_BASE,
+  ink: '#E6FBF7',
+  sub: '#86ABA7',
+  bg: '#041B1D',
+  card: '#0A2A2C',
+  line: '#15413F',
+  tile: '#0F3536',
+  hero: '#00838F',
+  onHero: '#EFFFFA',
+  accent: '#FF8A6B',
+  onAccent: '#1D0B05',
+  series: ['#3FC1C9', '#FF8A6B', '#FFD166', '#6B9C98', '#1F5754'],
+});
+
+export type ThemeId = 'basic' | 'safegreen' | 'graphite' | 'oxblood' | 'dune' | 'arcade' | 'lagoon' | 'christmas' | 'diwali' | 'newyear' | 'eid';
 
 export interface ThemeInfo {
   id: ThemeId;
@@ -396,6 +478,9 @@ export const THEMES: ThemeInfo[] = [
   { id: 'safegreen', name: 'Safe Green', hint: 'Cream, vault green, brass', festive: false, light: SAFE_GREEN, dark: SAFE_GREEN_DARK },
   { id: 'graphite', name: 'Graphite', hint: 'Charcoal and saffron', festive: false, light: GRAPHITE_LIGHT, dark: GRAPHITE },
   { id: 'oxblood', name: 'Oxblood', hint: 'Warm paper, deep red, brass', festive: false, light: OXBLOOD, dark: OXBLOOD_DARK },
+  { id: 'dune', name: 'Dune', hint: 'Desert sand, burnt orange, deep blue', festive: false, light: DUNE, dark: DUNE_DARK },
+  { id: 'arcade', name: 'Arcade', hint: 'Neon pink and cyan, always dark', festive: false, light: ARCADE },
+  { id: 'lagoon', name: 'Lagoon', hint: 'Sea green and coral', festive: false, light: LAGOON, dark: LAGOON_DARK },
   { id: 'christmas', name: 'Christmas', hint: 'Pine and berry red', festive: true, light: CHRISTMAS, dark: CHRISTMAS_DARK },
   { id: 'diwali', name: 'Diwali', hint: 'Maroon and marigold', festive: true, light: DIWALI, dark: DIWALI_DARK },
   { id: 'newyear', name: 'New Year', hint: 'Black and gold', festive: true, light: NEW_YEAR },

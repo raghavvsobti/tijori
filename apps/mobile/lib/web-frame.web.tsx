@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dimensions, Pressable, ScrollView, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { formatMoney, isEarning, money } from '@tijori/core';
@@ -14,6 +14,7 @@ import { entryMeta, entryTitle, localDate, monthName, spentThisMonth } from './p
 import { shortDate } from './bills';
 import { categoryLook, useTheme, type IconName } from './theme';
 import { useNetWorth } from './use-networth';
+import { SandFx } from './web-fx.web';
 import { useUpcoming } from './use-upcoming';
 
 /** On a narrow window the web app is a phone-wide column, so every page looks as it does on the phone. */
@@ -33,6 +34,7 @@ const RAIL = 348;
 const mainWidth = (real: number): number => (real >= RAIL_FROM ? 660 : real >= FULL_FROM ? Math.min(760, real - SIDE - 2) : Math.min(720, real - SLIM - 2));
 
 /** Pages that stand alone, before the app proper: no side menu around them. */
+export const FX_KEY = 'webFx';
 const BARE = ['/sign-in', '/setup', '/tour', '/sms-in', '/notif-open', '/lock'];
 
 // Every page sizes its art from the window: tell them the width of the column they sit in, not the monitor's.
@@ -60,7 +62,7 @@ if (!D.__framed) {
 if (typeof document !== 'undefined' && !document.getElementById('tijori-wide')) {
   const style = document.createElement('style');
   style.id = 'tijori-wide';
-  style.textContent = `@media (min-width:${WIDE_FROM}px){[aria-modal="true"]>div>div{width:100%;max-width:560px;align-self:center}[role="button"],[role="link"],[role="tab"]{cursor:pointer}*{scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.35) transparent}}`;
+  style.textContent = `@media (min-width:${WIDE_FROM}px){[aria-modal="true"]>div>div{width:100%;max-width:560px;align-self:center}[role="button"],[role="link"],[role="tab"]{cursor:pointer}*{scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.35) transparent}[data-testid="web.side"] [role="link"]{transition:background-color .16s ease,transform .16s ease}[data-testid="web.side"] [role="link"]:hover{transform:translateX(3px)}[data-testid="web.side"] [role="button"]{transition:transform .16s ease,box-shadow .16s ease}[data-testid="web.side"] [role="button"]:hover{transform:translateY(-1px);box-shadow:0 8px 18px -8px rgba(0,0,0,.45)}[data-testid="web.main"] [tabindex="0"],[data-testid="web.rail"] [tabindex="0"]{transition:box-shadow .14s ease,transform .1s ease}[data-testid="web.main"] [tabindex="0"]:hover,[data-testid="web.rail"] [tabindex="0"]:hover{box-shadow:inset 0 0 0 999px rgba(128,128,128,.09)}[tabindex="0"]:active{transform:scale(.985)}}@media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
   document.head.appendChild(style);
 }
 
@@ -85,10 +87,24 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   const { p } = useTheme();
   const real = useRealWidth();
   const pathname = usePathname();
-  const { signedIn, onboarded } = useAppState();
+  const { signedIn, onboarded, settings } = useAppState();
   const wide = real >= WIDE_FROM;
   const bare = !signedIn || !onboarded || BARE.some((b) => pathname === b || pathname.startsWith(`${b}/`)) || pathname.startsWith('/__test');
   const shell = wide && !bare;
+  const [fx, setFx] = usePersisted<boolean>(settings, FX_KEY, true);
+  // Each page arrives with a short rise, so a click in the menu is seen to land.
+  const main = useRef(null);
+  useEffect(() => {
+    const el = main.current as unknown as HTMLElement | null;
+    if (!el?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.animate(
+      [
+        { opacity: 0.35, transform: 'translateY(10px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' },
+    );
+  }, [pathname]);
   // Set while rendering, so the pages drawn below already read the right column width.
   shellOn = !bare;
 
@@ -118,8 +134,9 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   const rail = real >= RAIL_FROM;
   return (
     <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', backgroundColor: p.bg }}>
-      <Sidebar slim={real < FULL_FROM} />
-      <View testID="web.main" style={{ width: mainWidth(real), overflow: 'hidden', backgroundColor: p.bg, borderLeftWidth: 1, borderRightWidth: 1, borderColor: p.line }}>
+      {fx ? <SandFx p={p} /> : null}
+      <Sidebar slim={real < FULL_FROM} fx={fx} setFx={setFx} />
+      <View ref={main as never} testID="web.main" style={{ width: mainWidth(real), overflow: 'hidden', backgroundColor: p.bg, borderLeftWidth: 1, borderRightWidth: 1, borderColor: p.line }}>
         {children}
       </View>
       {rail ? <Rail /> : null}
@@ -128,7 +145,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
 }
 
 /** The side menu: every main page, search and a way to add an entry. */
-function Sidebar({ slim }: { slim: boolean }) {
+function Sidebar({ slim, fx, setFx }: { slim: boolean; fx: boolean; setFx: (v: boolean) => void }) {
   const { p } = useTheme();
   const router = useRouter();
   const pathname = usePathname();
@@ -244,6 +261,19 @@ function Sidebar({ slim }: { slim: boolean }) {
         <Text style={{ marginTop: 14, marginBottom: 4, paddingHorizontal: 12, fontSize: 11, fontWeight: '700', letterSpacing: 1.1, textTransform: 'uppercase', color: p.sub }}>Quick</Text>
         {LINKS.map((l) => item(l.key, l.label, l.icon, pathname === l.href, () => router.push(l.href as never)))}
       </ScrollView>
+      <Pressable
+        testID="side.fx"
+        accessibilityRole="switch"
+        accessibilityState={{ checked: fx }}
+        accessibilityLabel="Sand effects"
+        onPress={() => setFx(!fx)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 36 }}
+      >
+        <View style={{ width: 34, height: 20, borderRadius: 10, padding: 2, backgroundColor: fx ? p.accent : p.fill, alignItems: fx ? 'flex-end' : 'flex-start' }}>
+          <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: fx ? p.onAccent : p.sub }} />
+        </View>
+        <Text style={{ fontSize: 13, color: p.sub }}>Sand effects</Text>
+      </Pressable>
       <Pressable
         testID="side.sync"
         accessibilityRole="link"

@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tijori. Your bank texts, turned into a ledger.</title>
+<meta name="description" content="Tijori reads the bank SMS on your phone and keeps your accounts, cards, budgets and net worth in one place. No bank passwords. Share it with your family, sealed with your own passphrase.">
+<meta name="theme-color" content="#17332A">
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="fonts/RozhaOne.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Rozha;src:url(fonts/RozhaOne.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Hanken;font-weight:400;src:url(fonts/Hanken-400Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Hanken;font-weight:500;src:url(fonts/Hanken-500Medium.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Hanken;font-weight:700;src:url(fonts/Hanken-700Bold.woff2) format("woff2");font-display:swap}
+:root{
+  --green:#17332A; --green-deep:#0F241D; --paper:#F3EAD3; --paper-2:#E9DDBF; --ink:#1C1A15; --ink-2:#5B5546;
+  --red:#A8281F; --brass:#C99B3F; --sand:#DDBB7A; --rule:rgba(52,86,140,.17); --margin:rgba(168,40,31,.45);
+  --wrap:1120px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.55 Hanken,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{font-family:Rozha,Georgia,serif;font-weight:400;margin:0;letter-spacing:-.01em}
+p{margin:0}
+.wrap{width:min(var(--wrap),100% - 48px);margin-inline:auto}
+:focus-visible{outline:3px solid var(--brass);outline-offset:3px;border-radius:6px}
+.num{font-variant-numeric:tabular-nums}
+
+/* top bar */
+.top{position:absolute;inset:0 0 auto 0;z-index:5;color:var(--paper)}
+.top .wrap{display:flex;align-items:center;gap:28px;height:76px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:400 26px/1 Rozha,serif;margin-right:auto}
+.brand img{width:38px;height:38px;border-radius:10px}
+.top nav{display:flex;gap:26px;font-size:16px}
+.top nav a{text-decoration:none;opacity:.82}
+.top nav a:hover{opacity:1;text-decoration:underline;text-underline-offset:5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 24px;border-radius:999px;font:700 17px/1 Hanken,sans-serif;text-decoration:none;border:2px solid transparent;transition:transform .12s ease,background .15s ease}
+.btn:active{transform:translateY(2px)}
+.btn-brass{background:var(--brass);color:#1d1606}
+.btn-brass:hover{background:#D9AC52}
+.btn-line{border-color:rgba(243,234,211,.5);color:var(--paper)}
+.btn-line:hover{background:rgba(243,234,211,.1)}
+.btn-small{height:42px;padding:0 18px;font-size:15px}
+.btn-ink{background:var(--ink);color:var(--paper)}
+.btn-ink:hover{background:#000}
+
+/* hero */
+.hero{position:relative;background:var(--green);color:var(--paper);overflow:hidden;isolation:isolate}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.hero .deva{position:absolute;right:-2vw;top:40px;font:400 clamp(180px,30vw,430px)/.9 Rozha,serif;color:var(--green-deep);z-index:0;user-select:none;white-space:nowrap}
+.hero .wrap{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center;padding-top:128px;padding-bottom:150px}
+.hero h1{font-size:clamp(38px,4.9vw,70px);line-height:1.05}
+.hero h1 span{display:block;white-space:nowrap}
+.hero .lede{margin-top:26px;max-width:34em;font-size:20px;line-height:1.5;color:rgba(243,234,211,.86)}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.hero .fine{margin-top:16px;font-size:15px;color:rgba(243,234,211,.62)}
+
+.stage{position:relative;justify-self:end;width:min(310px,100%)}
+.phone{border-radius:38px;padding:9px;background:#0b1512;box-shadow:0 30px 60px -20px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08) inset}
+.phone img{border-radius:30px;width:100%;height:auto;aspect-ratio:390/844;object-fit:cover;object-position:top;background:#F4F2EC}
+.stage .phone img{aspect-ratio:390/700}
+.sms{position:absolute;left:-190px;top:84px;width:270px;padding:12px 14px 13px;border-radius:18px 18px 18px 4px;background:#F7F4EC;color:#22201a;font-size:14px;line-height:1.35;box-shadow:0 14px 30px -10px rgba(0,0,0,.55)}
+.sms b{display:block;font-size:12px;color:#6d6758;font-weight:500;margin-bottom:3px}
+.slip{position:absolute;left:-150px;top:234px;width:270px;display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;background:var(--paper);color:var(--ink);font-size:14px;box-shadow:0 14px 30px -10px rgba(0,0,0,.55);border-left:4px solid var(--red)}
+.slip i{flex:none;width:30px;height:30px;border-radius:9px;background:#DDE8D5;display:grid;place-items:center}
+.slip div{flex:1;min-width:0;line-height:1.25}
+.slip small{display:block;color:var(--ink-2);font-size:12px}
+.slip strong{font-weight:700}
+.thread{position:absolute;left:-80px;top:196px;width:2px;height:40px;background:repeating-linear-gradient(var(--sand) 0 4px,transparent 4px 8px)}
+@media (prefers-reduced-motion:no-preference){
+  .sms{animation:drop .5s .5s both cubic-bezier(.2,.9,.3,1.2)}
+  .thread{animation:grow .35s 1.25s both ease-out;transform-origin:top}
+  .slip{animation:drop .5s 1.55s both cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes drop{from{opacity:0;transform:translateY(-14px) scale(.96)}to{opacity:1;transform:none}}
+  @keyframes grow{from{transform:scaleY(0)}to{transform:none}}
+}
+
+/* ledger paper */
+.paper{position:relative;background:
+  linear-gradient(90deg,transparent 0 calc(50% - var(--wrap)/2 - 26px),var(--margin) 0 calc(50% - var(--wrap)/2 - 25px),transparent 0),
+  repeating-linear-gradient(transparent 0 43px,var(--rule) 43px 44px) var(--paper)}
+section{padding:110px 0}
+h2{font-size:clamp(34px,4.4vw,58px);line-height:1.06;max-width:16em}
+.sub{margin-top:18px;max-width:36em;color:var(--ink-2);font-size:19px}
+
+/* how it works */
+.how{padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:56px;border-top:2px solid var(--ink);counter-reset:s}
+.how li{list-style:none;padding:22px 22px 6px 0;counter-increment:s}
+.how li+li{padding-left:22px;border-left:1px solid rgba(28,26,21,.22)}
+.how li::before{content:counter(s);font:400 44px/1 Rozha,serif;color:var(--red)}
+.how h3{font:700 19px/1.3 Hanken,sans-serif;margin:12px 0 6px;letter-spacing:0}
+.how p{font-size:16px;color:var(--ink-2)}
+.how code{font:500 14px/1.4 ui-monospace,Menlo,monospace;background:rgba(28,26,21,.07);padding:8px 10px;border-radius:8px;display:block;margin-top:12px;color:var(--ink)}
+
+/* the book: features */
+.book{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:72px;margin-top:56px;align-items:start}
+.rows{border-top:2px solid var(--ink)}
+.rows button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:210px 1fr;gap:24px;width:100%;padding:17px 14px 17px 0;border-bottom:1px solid rgba(28,26,21,.22);cursor:pointer;position:relative}
+.rows button b{font:400 25px/1.2 Rozha,serif}
+.rows button span{color:var(--ink-2);font-size:17px}
+.rows button:hover b{color:var(--red)}
+.rows button[aria-selected=true]{background:linear-gradient(90deg,rgba(201,155,63,.28),rgba(201,155,63,0))}
+.rows button[aria-selected=true]::before{content:"";position:absolute;left:-26px;top:0;bottom:0;width:6px;background:var(--red)}
+.rows button[aria-selected=true] b{color:var(--red)}
+.rows button img{display:none}
+.book .phone{position:sticky;top:28px}
+.book .phone img{transition:opacity .18s ease}
+.rows button:focus-visible{outline-offset:-3px}
+
+/* family */
+.family{background:var(--red);color:#FBEFE3;position:relative;overflow:hidden}
+.family::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(0,0,0,.07) 0 2px,transparent 2px 7px);pointer-events:none}
+.family .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:start}
+.family .sub{color:rgba(251,239,227,.84)}
+.family dl{margin:0;border-top:2px solid #FBEFE3}
+.family dt{font:400 24px/1.2 Rozha,serif;padding-top:18px}
+.family dd{margin:6px 0 0;padding-bottom:18px;border-bottom:1px solid rgba(251,239,227,.32);color:rgba(251,239,227,.86);font-size:17px}
+.seal{margin-top:34px;display:inline-flex;gap:14px;align-items:center;padding:14px 18px;border:1.5px dashed rgba(251,239,227,.6);border-radius:14px;font-size:16px;max-width:30em}
+.seal svg{flex:none}
+
+/* never */
+.never{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;align-items:start}
+.never ul{margin:0;padding:0;list-style:none;border-top:2px solid var(--ink)}
+.never li{display:flex;gap:16px;align-items:baseline;padding:15px 0;border-bottom:1px solid rgba(28,26,21,.22);font-size:19px}
+.never li s{flex:none;font:400 22px/1 Rozha,serif;color:var(--red);text-decoration:none}
+
+/* get it */
+.get{background:var(--green);color:var(--paper)}
+.get .sub{color:rgba(243,234,211,.8)}
+.ways{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:0;margin-top:52px;border-top:2px solid var(--paper)}
+.ways>div{padding:26px 28px 8px 0}
+.ways>div+div{padding-left:28px;border-left:1px solid rgba(243,234,211,.28)}
+.ways h3{font-size:30px}
+.ways p{margin:10px 0 20px;color:rgba(243,234,211,.8);font-size:17px}
+.ways small{display:block;margin-top:12px;color:rgba(243,234,211,.6);font-size:14px;line-height:1.45}
+
+footer{background:var(--green-deep);color:rgba(243,234,211,.7);padding:34px 0;font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:baseline}
+footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
+
+.mouse{display:none}@media (hover:hover){.mouse{display:inline}}
+#trail{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+
+@media (max-width:900px){
+  body{font-size:17px}
+  .top nav{display:none}
+  .hero .wrap{grid-template-columns:1fr;padding-top:120px;padding-bottom:130px}
+  .hero .deva{top:90px;opacity:.7}
+  .stage{justify-self:center;margin-top:210px;width:min(290px,78vw)}
+  .sms{left:-8vw;top:-196px}
+  .slip{left:2vw;top:-66px}
+  .thread{left:14vw;top:-98px;height:32px}
+  section{padding:76px 0}
+  .paper{background:repeating-linear-gradient(transparent 0 43px,var(--rule) 43px 44px) var(--paper)}
+  .how{grid-template-columns:1fr 1fr}
+  .how li:nth-child(3){padding-left:0;border-left:0}
+  .how li:nth-child(n+3){border-top:1px solid rgba(28,26,21,.22)}
+  .book{grid-template-columns:1fr}
+  .book>.phone{display:none}
+  .rows button{grid-template-columns:1fr;gap:4px}
+  .rows button[aria-selected=true]::before{display:none}
+  .rows button[aria-selected=true] img{display:block;width:min(260px,74%);margin:16px auto 6px;border-radius:26px;border:8px solid #0b1512}
+  .family .wrap,.never{grid-template-columns:1fr;gap:36px}
+  .ways{grid-template-columns:1fr}
+  .ways>div+div{padding-left:0;border-left:0;border-top:1px solid rgba(243,234,211,.28)}
+}
+@media (max-width:520px){.how{grid-template-columns:1fr}.how li+li{padding-left:0;border-left:0;border-top:1px solid rgba(28,26,21,.22)}}
+</style>
+</head>
+<body>
+<canvas id="trail" aria-hidden="true"></canvas>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="mark.png" alt="">Tijori</a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#book">What it keeps</a>
+      <a href="#family">Family</a>
+      <a href="#get">Get it</a>
+    </nav>
+    <a class="btn btn-brass btn-small" href="/sign-in">Open Tijori</a>
+  </div>
+</header>
+
+<main id="top">
+<div class="hero">
+  <div class="deva" aria-hidden="true">तिजोरी</div>
+  <canvas id="sand" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div>
+      <h1><span>Money slips away</span><span>like sand.</span><span>Tijori counts</span><span>every grain.</span></h1>
+      <p class="lede">Your bank texts you every time money moves. Tijori reads those messages on your phone and writes the ledger for you: accounts, cards, budgets and what you are worth today.</p>
+      <div class="cta">
+        <a class="btn btn-brass" href="#get">Get Tijori</a>
+        <a class="btn btn-line" href="#how">See how it works</a>
+      </div>
+      <p class="fine">Free. No bank password, ever.<span class="mouse"> Move your mouse. The sand follows.</span></p>
+    </div>
+    <div class="stage">
+      <div class="sms" role="img" aria-label="A bank SMS: Purchase of AED 86.50 at Carrefour with card ending 4821">
+        <b>ENBD, 7:10 pm</b>Purchase of AED 86.50 at POS CARREFOUR with card ending 4821. Avl bal AED 20,760.20.
+      </div>
+      <div class="thread" aria-hidden="true"></div>
+      <div class="slip" aria-hidden="true">
+        <i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2c5a3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20v.01M17 20v.01"/></svg></i>
+        <div><strong>Carrefour</strong><small>Groceries, today</small></div>
+        <strong class="num">−86.50</strong>
+      </div>
+      <div class="phone"><img src="shots/home.webp" width="780" height="1688" alt="Tijori's home screen: net worth AED 20,760.20, spent this month, a score of 93 and safe to spend today"></div>
+    </div>
+  </div>
+</div>
+
+<div class="paper">
+<section id="how">
+  <div class="wrap">
+    <h2>You spend. Your bank texts. Tijori writes it down.</h2>
+    <p class="sub">That is the whole trick. The messages are already on your phone, so nothing has to connect to your bank.</p>
+    <ol class="how">
+      <li><h3>A bank SMS arrives</h3><p>Any spend, salary, transfer or card payment your bank tells you about.</p><code>Purchase of AED 310.00 at ENOC 1042</code></li>
+      <li><h3>Tijori reads it on the phone</h3><p>It picks out the amount, the shop, the account and the balance. The message never leaves your phone.</p></li>
+      <li><h3>You name the category once</h3><p>Tell it ENOC is Fuel. About 180 common shops in India and the UAE are known already.</p></li>
+      <li><h3>After that it files itself</h3><p>The next ENOC spend goes straight to Fuel, comes off your Fuel budget and updates your balance.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="book" style="padding-top:20px">
+  <div class="wrap">
+    <h2>One book for everything you have and everything you owe.</h2>
+    <p class="sub">Pick a line to see that page of the app. These are real screens, not drawings.</p>
+    <div class="book">
+      <div class="rows" role="tablist" aria-label="What Tijori keeps" aria-orientation="vertical">
+        <button role="tab" aria-selected="true" data-shot="home" data-alt="Home: net worth, spent this month, score, safe to spend today"><b>Today</b><span>What you have, what you spent this month and how much is safe to spend today.<img loading="lazy" src="shots/home.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="budgets" data-alt="Budgets: Fuel, Dining and Groceries with the day each runs out"><b>Budgets</b><span>A monthly limit for each kind of spending. It tells you the day a budget runs out at your pace.<img loading="lazy" src="shots/budgets.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="ask" data-alt="Search answering: spent on dining this month, AED 161.00 in 3 payments"><b>Ask it</b><span>Type "how much on dining this month" and get the number, with the entries behind it.<img loading="lazy" src="shots/ask.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="afford" data-alt="Can I afford it: 1500 costs 6.6 working days and takes the month over budget"><b>Can I afford it?</b><span>Enter a price before you buy. See it in working days, and what it does to your month.<img loading="lazy" src="shots/afford.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="wealth" data-alt="Net worth: bank, cash, cards, loans and lending in one total"><b>Net worth</b><span>Banks, cash, credit cards, deposits, SIPs, shares, gold, property and loans in one total.<img loading="lazy" src="shots/wealth.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="flow" data-alt="Cash flow for December with a chart by day and by category"><b>Cash flow</b><span>Money in and money out, by day, month or year, split by category.<img loading="lazy" src="shots/flow.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="calendar" data-alt="Spending calendar: each day coloured by how much was spent"><b>Calendar</b><span>Every day of the month coloured by how heavy it was. No-spend days count too.<img loading="lazy" src="shots/calendar.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="insights" data-alt="Insights: this month against last month by category, with links to reports"><b>Reports</b><span>This month against last, subscriptions that got dearer, a year in review, and a PDF or CSV for your CA.<img loading="lazy" src="shots/insights.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="wealth" data-alt="Net worth page with Give and Take, card loans and credit cards"><b>Udhaar and byaaz</b><span>Money you lent or owe, with interest worked out by the day, and a reminder when it is due.<img loading="lazy" src="shots/wealth.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="home" data-alt="Home screen"><b>Charged twice?</b><span>When the same shop takes the same amount twice within minutes, Tijori points at it.<img loading="lazy" src="shots/home.webp" alt=""></span></button>
+      </div>
+      <div class="phone"><img id="stage" src="shots/home.webp" width="780" height="1688" alt="Home: net worth, spent this month, score, safe to spend today"></div>
+    </div>
+  </div>
+</section>
+</div>
+
+<section class="family" id="family">
+  <div class="wrap">
+    <div>
+      <h2>One Tijori for the whole house.</h2>
+      <p class="sub">Sign in with Google on each phone. Everyone sees the same accounts, budgets and bills, and each phone adds what its own bank messages say.</p>
+      <div class="seal">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg>
+        <span>Each phone locks the data with your family passphrase before it leaves. The server only ever holds sealed rows it cannot read.</span>
+      </div>
+    </div>
+    <dl>
+      <dt>You decide who can do what</dt><dd>The owner invites people with a one-time code. Each person can edit, or only look.</dd>
+      <dt>Look after a parent's money, kept apart from yours</dt><dd>Follow your mother's Tijori from your phone. Her accounts sit under her name. She never sees yours.</dd>
+      <dt>Phone, tablet, laptop</dt><dd>The same book opens in a browser on any screen. Sign in, type the passphrase, carry on.</dd>
+      <dt>Rupees, dirhams and dollars</dt><dd>Each currency keeps its own totals. Nothing gets mixed or converted behind your back.</dd>
+    </dl>
+  </div>
+</section>
+
+<div class="paper">
+<section>
+  <div class="wrap never">
+    <div>
+      <h2>What Tijori will never do.</h2>
+      <p class="sub">A money app earns trust by what it refuses. The code is open, so you can check.</p>
+      <p style="margin-top:22px"><a href="https://github.com/raghavvsobti/tijori">Read the code on GitHub</a></p>
+    </div>
+    <ul>
+      <li><s>✕</s><span>Ask for your bank user name, password or OTP.</span></li>
+      <li><s>✕</s><span>Send your bank messages anywhere. They are read on your phone and stay there.</span></li>
+      <li><s>✕</s><span>Show you ads or sell what you spend on.</span></li>
+      <li><s>✕</s><span>Stop working without internet. The ledger lives on your phone.</span></li>
+      <li><s>✕</s><span>Hold your data hostage. Back it up or export it whenever you like.</span></li>
+    </ul>
+  </div>
+</section>
+</div>
+
+<section class="get" id="get">
+  <div class="wrap">
+    <h2>Start with the phone your bank texts.</h2>
+    <p class="sub">Tijori is free. It is a small project and still new, so here is exactly where each version stands.</p>
+    <div class="ways">
+      <div>
+        <h3>Android</h3>
+        <p>The full thing. Reads bank SMS as they arrive, with a fingerprint lock and a home screen widget.</p>
+        <a class="btn btn-brass" href="https://github.com/raghavvsobti/tijori/releases">Download the app</a>
+        <small>Not on the Play Store yet. You install the APK file yourself, and Android will ask you to allow that once.</small>
+      </div>
+      <div>
+        <h3>Web</h3>
+        <p>For a big screen. It shows what your phones have synced, so set up a phone first.</p>
+        <a class="btn btn-line" href="/sign-in">Open in this browser</a>
+      </div>
+      <div>
+        <h3>iPhone</h3>
+        <p>An early build. iPhones do not let apps read SMS, so a Shortcuts automation passes bank messages in.</p>
+        <a class="btn btn-line" href="https://github.com/raghavvsobti/tijori/releases">Get the build</a>
+        <small>Needs sideloading for now.</small>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <b>Tijori</b>
+    <span>तिजोरी is the Hindi word for a safe.</span>
+    <a href="https://github.com/raghavvsobti/tijori">GitHub</a>
+    <a href="/sign-in">Sign in</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  // feature rows: the phone shows the page for the chosen line
+  const tabs = [...document.querySelectorAll('.rows [role=tab]')];
+  const stage = document.getElementById('stage');
+  const pick = (t) => {
+    tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+    const src = 'shots/' + t.dataset.shot + '.webp';
+    if (!stage.src.endsWith(src)) { stage.style.opacity = 0; setTimeout(() => { stage.src = src; stage.alt = t.dataset.alt; stage.onload = () => (stage.style.opacity = 1); }, 150); }
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => pick(t));
+    t.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      const n = tabs[(i + d + tabs.length) % tabs.length];
+      n.focus(); pick(n);
+    });
+  });
+
+  // sand
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hero = document.querySelector('.hero');
+  const cv = document.getElementById('sand');
+  const cx = cv.getContext('2d');
+  const tv = document.getElementById('trail');
+  const tx = tv.getContext('2d');
+  const TONES = ['#DDBB7A', '#C99B3F', '#EBD3A0', '#B98A35', '#F3E3BC'];
+  const CELL = 4;          // dune column width in px
+  let W = 0, H = 0, dpr = 1, heap = [], grains = [], sparks = [], base = 0;
+
+  const size = () => {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = hero.clientWidth; H = hero.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    tv.width = innerWidth * dpr; tv.height = innerHeight * dpr; tx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.ceil(W / CELL) + 1;
+    base = Math.min(90, H * 0.11);
+    // a dune already lying there: two long swells, so the page never opens on a flat edge
+    heap = Array.from({ length: n }, (_, i) => { const x = i / n; return base * (0.55 + 0.45 * Math.sin(x * 5.2 + 0.6) * Math.sin(x * 2.1 + 1.3)) + 6; });
+  };
+  const maxHeap = () => Math.min(H * 0.34, 260);
+
+  const drawDune = () => {
+    cx.clearRect(0, 0, W, H);
+    for (const g of grains) { cx.fillStyle = g.c; cx.fillRect(g.x, g.y, g.s, g.s); }
+    cx.beginPath(); cx.moveTo(0, H);
+    for (let i = 0; i < heap.length; i++) cx.lineTo(i * CELL, H - heap[i]);
+    cx.lineTo(W, H); cx.closePath();
+    cx.fillStyle = '#F3EAD3'; cx.fill();
+    // a lit crest, so the dune reads as sand and not a wave
+    cx.beginPath();
+    for (let i = 0; i < heap.length; i++) cx[i ? 'lineTo' : 'moveTo'](i * CELL, H - heap[i]);
+    cx.strokeStyle = 'rgba(201,155,63,.9)'; cx.lineWidth = 2; cx.stroke();
+  };
+
+  const settle = () => {
+    // sand cannot stand steeper than its angle of repose: a tall column spills to the lower neighbour
+    for (let pass = 0; pass < 2; pass++) for (let i = 1; i < heap.length; i++) {
+      const d = heap[i] - heap[i - 1];
+      if (d > 3.2) { heap[i] -= d * 0.22; heap[i - 1] += d * 0.22; } else if (d < -3.2) { heap[i] -= d * 0.22; heap[i - 1] += d * 0.22; }
+    }
+  };
+
+  const drop = (x, y, vx = 0, vy = 0) => grains.length < 1400 && grains.push({ x, y, vx: vx + (Math.random() - 0.5) * 0.6, vy, s: Math.random() < 0.3 ? 2.4 : 1.6, c: TONES[(Math.random() * TONES.length) | 0] });
+
+  let last = 0, over = false;
+  const tick = (t) => {
+    requestAnimationFrame(tick);
+    if (t - last < 15) return; last = t;
+    const r = hero.getBoundingClientRect();
+    const seen = r.bottom > 0 && r.top < innerHeight;
+    if (seen) {
+      // a thin steady fall from the top, like a slow hourglass
+      if (Math.random() < 0.55) drop(Math.random() * W, -4, 0, 1 + Math.random());
+      for (let i = grains.length - 1; i >= 0; i--) {
+        const g = grains[i];
+        g.vy = Math.min(g.vy + 0.16, 7); g.x += g.vx; g.y += g.vy; g.vx *= 0.99;
+        const col = Math.max(0, Math.min(heap.length - 1, Math.round(g.x / CELL)));
+        if (g.y >= H - heap[col]) {
+          if (heap[col] < maxHeap()) heap[col] += 0.42; else heap[col] -= 0.2;
+          grains.splice(i, 1);
+        } else if (g.x < -10 || g.x > W + 10) grains.splice(i, 1);
+      }
+      settle(); drawDune();
+    }
+    // the trail outside the hero: grains fall a little and fade
+    tx.clearRect(0, 0, innerWidth, innerHeight);
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.vy += 0.14; s.x += s.vx; s.y += s.vy; s.life -= 0.022;
+      if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      tx.globalAlpha = s.life; tx.fillStyle = s.c; tx.fillRect(s.x, s.y, s.s, s.s);
+    }
+    tx.globalAlpha = 1;
+  };
+
+  if (still) { size(); drawDune(); addEventListener('resize', () => { size(); drawDune(); }); return; }
+  size(); addEventListener('resize', size);
+  let px = 0, py = 0;
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    const r = hero.getBoundingClientRect();
+    const dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY;
+    const speed = Math.min(Math.hypot(dx, dy), 60);
+    const n = 1 + (speed / 9) | 0;
+    over = e.clientY < r.bottom;
+    for (let i = 0; i < n; i++) {
+      if (over) drop(e.clientX - r.left + (Math.random() - 0.5) * 10, e.clientY - r.top + (Math.random() - 0.5) * 10, dx * 0.04, dy * 0.03);
+      else if (sparks.length < 260) sparks.push({ x: e.clientX + (Math.random() - 0.5) * 8, y: e.clientY + (Math.random() - 0.5) * 8, vx: dx * 0.03 + (Math.random() - 0.5) * 0.5, vy: Math.random() * 0.6, s: Math.random() < 0.3 ? 2.4 : 1.6, life: 0.9, c: TONES[(Math.random() * 3) | 0 ? 1 : 3] });
+    }
+  }, { passive: true });
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

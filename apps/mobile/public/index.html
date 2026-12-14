@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+    <meta name="theme-color" content="#17332A" />
+    <meta name="description" content="Every account, card and deposit in one place." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Tijori" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <title>%WEB_TITLE%</title>
+    <script>
+      // The site's front page is the welcome page. A browser that has signed in before goes straight to its Tijori.
+      // Not on a developer's own machine, where tests open the app directly.
+      try {
+        var local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+        if (!local && location.pathname === '/' && !localStorage.getItem('tijori:s:cloudSession') && !localStorage.getItem('tijori:s:signedIn')) location.replace('/welcome/');
+      } catch (e) {}
+    </script>
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background: #17332a;
+        overscroll-behavior: none;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>Tijori needs JavaScript. <a href="/welcome/">Read about Tijori</a>.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
