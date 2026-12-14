@@ -156,12 +156,72 @@ export function SnowFx({ p }: { p: Palette }) {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const CELL = 6;
     const MAX = 20;
-    type Flake = { x: number; y: number; r: number; vy: number; vx: number; ph: number };
+    // Near flakes are six-armed crystals that turn as they fall. Far ones are soft specks. k picks the crystal's pattern.
+    type Flake = { x: number; y: number; r: number; vy: number; vx: number; ph: number; k: number; spin: number };
+    // Each crystal pattern is drawn once, then stamped: three patterns, in the ink for a pale page and for a dark one.
+    const stamp = (k: number, ink: string): HTMLCanvasElement => {
+      const c = document.createElement('canvas');
+      const S = 48;
+      c.width = S;
+      c.height = S;
+      const g = c.getContext('2d')!;
+      g.translate(S / 2, S / 2);
+      g.strokeStyle = ink;
+      g.lineCap = 'round';
+      const R = S / 2 - 3;
+      for (let a = 0; a < 6; a++) {
+        g.save();
+        g.rotate((a * Math.PI) / 3);
+        g.lineWidth = 2.4;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(0, -R);
+        g.stroke();
+        g.lineWidth = 1.9;
+        // side branches: where they sit and how long they are is what tells one crystal from another
+        const twigs =
+          k === 0
+            ? [
+                [0.45, 0.34],
+                [0.72, 0.24],
+              ]
+            : k === 1
+              ? [[0.6, 0.42]]
+              : [
+                  [0.32, 0.22],
+                  [0.55, 0.3],
+                  [0.8, 0.18],
+                ];
+        for (const [at, len] of twigs) {
+          for (const side of [-1, 1]) {
+            g.beginPath();
+            g.moveTo(0, -R * at!);
+            g.lineTo(side * R * len! * 0.87, -R * at! - R * len! * 0.5);
+            g.stroke();
+          }
+        }
+        if (k === 1) {
+          g.beginPath();
+          g.arc(0, -R, 1.8, 0, 6.3);
+          g.fillStyle = ink;
+          g.fill();
+        }
+        g.restore();
+      }
+      return c;
+    };
+    const INK = { pale: '#7FA9D4', dark: '#FFFFFF' };
+    const stamps = { pale: [0, 1, 2].map((k) => stamp(k, INK.pale)), dark: [0, 1, 2].map((k) => stamp(k, INK.dark)) };
     let W = 0;
     let H = 0;
     let heap: number[] = [];
     let flakes: Flake[] = [];
-    const flake = (y: number): Flake => ({ x: Math.random() * W, y, r: 1 + Math.random() * 2.4, vy: 0.5 + Math.random() * 1.2, vx: 0, ph: Math.random() * 6.28 });
+    const flake = (y: number): Flake => {
+      // one in three is close enough to see its arms
+      const near = Math.random() < 0.34;
+      const r = near ? 6 + Math.random() * 7 : 1 + Math.random() * 1.6;
+      return { x: Math.random() * W, y, r, vy: near ? 0.7 + Math.random() * 0.8 : 0.35 + Math.random() * 0.6, vx: 0, ph: Math.random() * 6.28, k: near ? (Math.random() * 3) | 0 : -1, spin: (Math.random() - 0.5) * 0.0012 };
+    };
     const size = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = window.innerWidth;
@@ -170,14 +230,23 @@ export function SnowFx({ p }: { p: Palette }) {
       cv.height = H * dpr;
       cx.setTransform(dpr, 0, 0, dpr, 0, 0);
       heap = Array.from({ length: Math.ceil(W / CELL) + 1 }, (_, i) => heap[i] ?? 0);
-      const want = Math.min(260, Math.round((W * H) / 7000));
+      const want = Math.min(200, Math.round((W * H) / 9000));
       flakes = Array.from({ length: want }, (_, i) => flakes[i] ?? flake(Math.random() * H));
     };
     const down = (e: PointerEvent) => {
       for (let i = 0; i < 18; i++) {
         const a = Math.random() * Math.PI * 2;
         const v = 0.6 + Math.random() * 2.6;
-        flakes.push({ x: e.clientX, y: e.clientY, r: 1 + Math.random() * 2, vy: Math.sin(a) * v - 0.8, vx: Math.cos(a) * v, ph: Math.random() * 6.28 });
+        flakes.push({
+          x: e.clientX,
+          y: e.clientY,
+          r: i % 3 ? 1 + Math.random() * 1.6 : 5 + Math.random() * 4,
+          vy: Math.sin(a) * v - 0.8,
+          vx: Math.cos(a) * v,
+          ph: Math.random() * 6.28,
+          k: i % 3 ? -1 : i % 9 === 0 ? 1 : 0,
+          spin: (Math.random() - 0.5) * 0.004,
+        });
       }
     };
     // the drift's own gentle shape, so the bottom edge is never a ruler line
@@ -219,30 +288,40 @@ export function SnowFx({ p }: { p: Palette }) {
       if (!still) raf = requestAnimationFrame(tick);
       cx.clearRect(0, 0, W, H);
       const wind = Math.sin(t / 5200) * 0.35;
-      cx.fillStyle = dark.current ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.96)';
-      cx.strokeStyle = 'rgba(110,140,170,0.55)';
-      cx.lineWidth = 0.8;
+      const set = dark.current ? stamps.dark : stamps.pale;
+      cx.fillStyle = dark.current ? INK.dark : INK.pale;
+      const cap = Math.min(200, Math.round((W * H) / 9000));
       for (let i = flakes.length - 1; i >= 0; i--) {
         const f = flakes[i]!;
         f.vx *= 0.97;
-        f.vy = Math.min(f.vy + 0.012, 0.5 + f.r * 0.5);
-        f.x += f.vx + wind + Math.sin(t / 900 + f.ph) * 0.35;
+        f.vy = Math.min(f.vy + 0.01, f.k < 0 ? 1 : 1.6);
+        // a crystal is light for its size: it swings wider than a speck
+        f.x += f.vx + wind + Math.sin(t / (f.k < 0 ? 900 : 1300) + f.ph) * (f.k < 0 ? 0.3 : 0.7);
         f.y += f.vy;
-        if (f.x < -6) f.x = W + 6;
-        if (f.x > W + 6) f.x = -6;
+        if (f.x < -16) f.x = W + 16;
+        if (f.x > W + 16) f.x = -16;
         const col = Math.max(0, Math.min(heap.length - 1, Math.round(f.x / CELL)));
         if (f.y >= H - base(col) - heap[col]!) {
-          if (heap[col]! < MAX) heap[col]! += 0.5;
-          if (flakes.length > Math.min(260, Math.round((W * H) / 7000))) flakes.splice(i, 1);
-          else flakes[i] = flake(-6);
+          if (heap[col]! < MAX) heap[col]! += f.k < 0 ? 0.3 : 0.9;
+          if (flakes.length > cap) flakes.splice(i, 1);
+          else flakes[i] = flake(-16);
           continue;
         }
-        cx.beginPath();
-        cx.arc(f.x, f.y, f.r, 0, 6.3);
-        cx.fill();
-        // on a pale page a white flake needs an edge to be seen
-        if (!dark.current) cx.stroke();
+        if (f.k < 0) {
+          cx.globalAlpha = 0.45 + f.r * 0.2;
+          cx.beginPath();
+          cx.arc(f.x, f.y, f.r, 0, 6.3);
+          cx.fill();
+        } else {
+          cx.globalAlpha = 0.55 + (f.r - 6) * 0.06;
+          cx.save();
+          cx.translate(f.x, f.y);
+          cx.rotate(f.ph + t * f.spin);
+          cx.drawImage(set[f.k]!, -f.r, -f.r, f.r * 2, f.r * 2);
+          cx.restore();
+        }
       }
+      cx.globalAlpha = 1;
       for (let i = 1; i < heap.length; i++) {
         const d = heap[i]! - heap[i - 1]!;
         if (Math.abs(d) > 1.6) {
