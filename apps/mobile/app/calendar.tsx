@@ -1,3 +1,4 @@
+import { useWide } from '../lib/web-frame';
 import { fitFont } from '../lib/fit-font';
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
@@ -305,10 +306,18 @@ function DaySheet({
     setDraft(null);
     onClose();
   };
+  const wide = useWide();
   return (
-    <Modal visible={!!day} transparent animationType="slide" onRequestClose={done}>
-      <Pressable onPress={done} style={{ flex: 1, backgroundColor: p.scrim, justifyContent: 'flex-end' }}>
-        <Pressable onPress={() => {}} style={{ maxHeight: '85%', backgroundColor: p.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, paddingBottom: 32 }}>
+    <Modal visible={!!day} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={done}>
+      <Pressable onPress={done} style={{ flex: 1, backgroundColor: p.scrim, justifyContent: wide ? 'center' : 'flex-end', alignItems: wide ? 'center' : 'stretch' }}>
+        <Pressable
+          onPress={() => {}}
+          style={
+            wide
+              ? { width: 520, maxWidth: '92%', maxHeight: '85%', backgroundColor: p.bg, borderRadius: 22, padding: 20 }
+              : { maxHeight: '85%', backgroundColor: p.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, paddingBottom: 32 }
+          }
+        >
           <ScrollView contentContainerStyle={{ gap: 10 }} keyboardShouldPersistTaps="handled">
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>

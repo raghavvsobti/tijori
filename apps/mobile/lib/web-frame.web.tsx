@@ -22,7 +22,7 @@ export const FRAME_WIDTH = 480;
 /** From this window width up (a tablet held upright) the web app has a side menu. Below it, it is the phone app. */
 export const WIDE_FROM = 600;
 /** A tablet gets a slim rail of icons. From here up (a tablet on its side, a small laptop) the menu has names too. */
-const FULL_FROM = 1000;
+const FULL_FROM = 1160;
 /** A big screen also gets the summary beside the page. */
 /** The sign-in page splits in two from here. */
 const SPLIT_FROM = 900;
@@ -35,10 +35,15 @@ const TWO = ['/', '/insights', '/wealth', '/invest', '/settings', '/budgets', '/
 const TWO_FROM = 900;
 const ONE = 720;
 /** Everything right of the menu: the page, and beside it the summary or the page's second column. Same width on every page, so nothing jumps. */
-const contentWidth = (real: number): number => (real >= FULL_FROM ? Math.min(1120, real - SIDE - 2) : Math.min(760, real - SLIM - 2));
+const contentWidth = (real: number): number => Math.min(1120, real - (real >= FULL_FROM ? SIDE : SLIM) - 2);
 let path = '/';
 const isTwo = (real: number, at: string): boolean => TWO.includes(at) && contentWidth(real) >= TWO_FROM;
-const mainWidth = (real: number, at = path): number => (isTwo(real, at) ? contentWidth(real) : Math.min(ONE, contentWidth(real)));
+// A one-column page keeps a readable width. Where the room beside it is too thin for the summary, the page takes a little more instead.
+const mainWidth = (real: number, at = path): number => {
+  const c = contentWidth(real);
+  if (isTwo(real, at)) return c;
+  return c - ONE >= 300 ? ONE : Math.min(c, 860);
+};
 /** What a page is told its width is. On a two-column page that is one column, so its cards and charts size to fit. */
 const pageWidth = (real: number): number => (isTwo(real, path) ? Math.floor((contentWidth(real) - 32 - 16) / 2) + 32 : mainWidth(real));
 
@@ -71,7 +76,7 @@ if (!D.__framed) {
 if (typeof document !== 'undefined' && !document.getElementById('tijori-wide')) {
   const style = document.createElement('style');
   style.id = 'tijori-wide';
-  style.textContent = `@media (min-width:${WIDE_FROM}px){[aria-modal="true"]>div>div{width:100%;max-width:560px;align-self:center}[role="button"],[role="link"],[role="tab"]{cursor:pointer}*{scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.35) transparent}[data-testid="web.side"] [role="link"]{transition:background-color .16s ease,transform .16s ease}[data-testid="web.side"] [role="link"]:hover{transform:translateX(3px)}[data-testid="web.side"] [role="button"]{transition:transform .16s ease,box-shadow .16s ease}[data-testid="web.side"] [role="button"]:hover{transform:translateY(-1px);box-shadow:0 8px 18px -8px rgba(0,0,0,.45)}[data-testid="web.main"] [tabindex="0"],[data-testid="web.rail"] [tabindex="0"]{transition:box-shadow .14s ease,transform .1s ease}[data-testid="web.main"] [tabindex="0"]:hover,[data-testid="web.rail"] [tabindex="0"]:hover{box-shadow:inset 0 0 0 999px rgba(128,128,128,.09)}[tabindex="0"]:active{transform:scale(.985)}}[data-testid="col.block"]:empty{display:none}@media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
+  style.textContent = `@media (min-width:${WIDE_FROM}px){[role="button"],[role="link"],[role="tab"]{cursor:pointer}*{scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.35) transparent}[data-testid="web.side"] [role="link"]{transition:background-color .16s ease,transform .16s ease}[data-testid="web.side"] [role="link"]:hover{transform:translateX(3px)}[data-testid="web.side"] [role="button"]{transition:transform .16s ease,box-shadow .16s ease}[data-testid="web.side"] [role="button"]:hover{transform:translateY(-1px);box-shadow:0 8px 18px -8px rgba(0,0,0,.45)}[data-testid="web.main"] [tabindex="0"],[data-testid="web.rail"] [tabindex="0"]{transition:box-shadow .14s ease,transform .1s ease}[data-testid="web.main"] [tabindex="0"]:hover,[data-testid="web.rail"] [tabindex="0"]:hover{box-shadow:inset 0 0 0 999px rgba(128,128,128,.09)}[tabindex="0"]:active{transform:scale(.985)}}[data-testid="col.block"]:empty{display:none}@media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
   document.head.appendChild(style);
 }
 
@@ -159,7 +164,11 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
       <View ref={main as never} testID="web.main" style={{ width: mainW, overflow: 'hidden', backgroundColor: p.bg, borderLeftWidth: 1, borderRightWidth: 1, borderColor: p.line }}>
         {children}
       </View>
-      {content > mainW ? <View style={{ width: content - mainW }}>{rail ? <Rail width={railW} /> : null}</View> : null}
+      {rail ? (
+        <View style={{ width: content - mainW }}>
+          <Rail width={railW} />
+        </View>
+      ) : null}
     </View>
   );
 }

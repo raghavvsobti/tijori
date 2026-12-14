@@ -1,3 +1,4 @@
+import { useWide } from '../lib/web-frame';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { Text } from './text';
@@ -23,6 +24,7 @@ export function HoldingsView({ rows, currency, sub, onRow, testID, title = 'Hold
   const [sort, setSort] = useState<SortKey>('current');
   const [reverse, setReverse] = useState(false);
   const [filter, setFilter] = useState<RowFilter>('all');
+  const wide = useWide();
   const [sheet, setSheet] = useState(false);
   const fmt = (m: number) => (hidden ? '••••' : formatMoney(money(m, currency)));
   const signed = (m: number) => (hidden ? '••••' : `${m > 0 ? '+' : m < 0 ? '−' : ''}${formatMoney(money(Math.abs(m), currency))}`);
@@ -136,8 +138,13 @@ export function HoldingsView({ rows, currency, sub, onRow, testID, title = 'Hold
       </View>
 
       <Modal visible={sheet} transparent animationType="fade" onRequestClose={() => setSheet(false)}>
-        <Pressable onPress={() => setSheet(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
-          <Pressable onPress={() => {}} style={{ backgroundColor: p.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, paddingBottom: 34, gap: 10 }}>
+        <Pressable onPress={() => setSheet(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: wide ? 'center' : 'flex-end', alignItems: wide ? 'center' : 'stretch' }}>
+          <Pressable
+            onPress={() => {}}
+            style={
+              wide ? { width: 520, maxWidth: '92%', backgroundColor: p.bg, borderRadius: 22, padding: 20, gap: 10 } : { backgroundColor: p.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, paddingBottom: 34, gap: 10 }
+            }
+          >
             <Text style={{ fontSize: 17, fontWeight: '700', color: p.text }}>Filter</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {filters.map((f) => {

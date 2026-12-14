@@ -1,3 +1,4 @@
+import { useWide } from '../lib/web-frame';
 import { useState } from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -41,6 +42,7 @@ export function DateField({
   align?: 'left' | 'right';
 }) {
   const { p } = useTheme();
+  const wide = useWide();
   const today = todayIso();
   const day = value.slice(0, 10);
   const has = isIso(day);
@@ -97,10 +99,34 @@ export function DateField({
         <Icon name="calendar" size={16} color={shown ? p.accent : p.chev} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} statusBarTranslucent>
-        <Pressable testID={testID ? `${testID}.backdrop` : undefined} onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.38)' }} />
-        <View testID={testID ? `${testID}.sheet` : undefined} style={{ backgroundColor: p.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 28, gap: 12 }}>
-          <View style={{ alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: p.line }} />
+      <Modal visible={open} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={() => setOpen(false)} statusBarTranslucent>
+        {/* On a desktop the calendar is a small panel in the middle, not a sheet from the bottom edge. */}
+        <Pressable
+          testID={testID ? `${testID}.backdrop` : undefined}
+          onPress={() => setOpen(false)}
+          style={wide ? { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.38)' } : { flex: 1, backgroundColor: 'rgba(0,0,0,0.38)' }}
+        />
+        <View
+          testID={testID ? `${testID}.sheet` : undefined}
+          style={
+            wide
+              ? {
+                  alignSelf: 'center',
+                  marginVertical: 'auto',
+                  width: 400,
+                  maxWidth: '92%',
+                  backgroundColor: p.card,
+                  borderRadius: 24,
+                  paddingHorizontal: 20,
+                  paddingTop: 20,
+                  paddingBottom: 22,
+                  gap: 12,
+                  boxShadow: '0 30px 70px -20px rgba(0,0,0,0.55)',
+                }
+              : { backgroundColor: p.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 28, gap: 12 }
+          }
+        >
+          {wide ? null : <View style={{ alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: p.line }} />}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ fontSize: 13, fontWeight: '700', letterSpacing: 0.6, color: p.sub, textTransform: 'uppercase' }}>{title}</Text>
             {optional && has ? (
