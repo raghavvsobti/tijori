@@ -81,6 +81,13 @@ export class FakeCloud {
       this.invites.set(t, { vault: b.p_vault, role: b.p_role, used: null });
       return reply(200, t);
     }
+    if (path === 'rpc/set_vault_lock') {
+      const b = body as { p_vault: string; p_key_salt: string; p_key_wrap: string; p_key_rounds: number };
+      const v = this.vaults.get(b.p_vault);
+      if (!v || this.role(b.p_vault, me) !== 'owner') return reply(403, { code: '42501', message: 'Only the owner can change the passphrase.' });
+      Object.assign(v, { key_salt: b.p_key_salt, key_wrap: b.p_key_wrap, key_rounds: b.p_key_rounds });
+      return reply(204, null);
+    }
     if (path === 'rpc/join_vault') {
       const inv = this.invites.get((body as { p_token: string }).p_token);
       if (!inv || (inv.used && inv.used !== me)) return reply(400, { code: 'P0001', message: 'This invite is used or expired. Ask for a new one.' });
@@ -109,13 +116,6 @@ export class FakeCloud {
         if (target && owner && target.role !== 'owner') target.role = (body as { role: string }).role;
         return reply(204, null);
       }
-    }
-    if (path === 'vaults' && method === 'PATCH') {
-      const v = this.vaults.get(q('id'));
-      // like the database rule: only the owner's update touches a row
-      if (!v || this.role(v.id, me) !== 'owner') return reply(200, []);
-      Object.assign(v, body);
-      return reply(200, [v]);
     }
     if (path === 'records' && method === 'GET') {
       const vault = q('vault_id');

@@ -127,6 +127,20 @@ begin
 end
 $$;
 
+-- Owner only: a new lock on the family key, for a new passphrase. The data stays as it is. Phones already linked keep working.
+create or replace function public.set_vault_lock(p_vault uuid, p_key_salt text, p_key_wrap text, p_key_rounds integer) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.tj_is_owner(p_vault) then
+    raise exception 'Only the owner can change the passphrase.' using errcode = '42501';
+  end if;
+  if coalesce(p_key_salt, '') = '' or coalesce(p_key_wrap, '') = '' or coalesce(p_key_rounds, 0) < 1000 then
+    raise exception 'That lock is not complete.';
+  end if;
+  update public.vaults set key_salt = p_key_salt, key_wrap = p_key_wrap, key_rounds = p_key_rounds where id = p_vault;
+end
+$$;
+
 -- Uses an invite once. The same person may come back with it. Someone already in the Tijori keeps their role and the invite stays unused.
 create or replace function public.join_vault(p_token text) returns uuid
 language plpgsql security definer set search_path = public as $$
@@ -202,6 +216,6 @@ revoke all on sequence public.records_seq from anon, authenticated;
 
 revoke all on function public.tj_role(uuid), public.tj_is_member(uuid), public.tj_can_write(uuid), public.tj_is_owner(uuid) from public, anon;
 grant execute on function public.tj_role(uuid), public.tj_is_member(uuid), public.tj_can_write(uuid), public.tj_is_owner(uuid) to authenticated;
-revoke all on function public.create_vault(text, text, text, integer), public.create_invite(uuid, text), public.join_vault(text) from public, anon;
-grant execute on function public.create_vault(text, text, text, integer), public.create_invite(uuid, text), public.join_vault(text) to authenticated;
+revoke all on function public.create_vault(text, text, text, integer), public.create_invite(uuid, text), public.join_vault(text), public.set_vault_lock(uuid, text, text, integer) from public, anon;
+grant execute on function public.create_vault(text, text, text, integer), public.create_invite(uuid, text), public.join_vault(text), public.set_vault_lock(uuid, text, text, integer) to authenticated;
 revoke all on function public.tj_stamp_record() from public, anon, authenticated;

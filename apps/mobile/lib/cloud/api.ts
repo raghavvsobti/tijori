@@ -82,8 +82,14 @@ export async function createVault(c: Conn, name: string, lock: KeyLock): Promise
 
 /** Owner only: puts a new lock (a new passphrase) on the family key. Throws when the database changed nothing. */
 export async function setVaultLock(c: Conn, vaultId: string, lock: KeyLock): Promise<void> {
-  const rows = await call(c, `vaults?id=eq.${q(vaultId)}`, { method: 'PATCH', body: { key_salt: lock.salt, key_wrap: lock.wrap, key_rounds: lock.rounds }, prefer: 'return=representation' });
-  if (!Array.isArray(rows) || rows.length === 0) throw new CloudError('Only the owner can change the passphrase.', 403);
+  try {
+    await call(c, 'rpc/set_vault_lock', { method: 'POST', body: { p_vault: vaultId, p_key_salt: lock.salt, p_key_wrap: lock.wrap, p_key_rounds: lock.rounds } });
+  } catch (e) {
+    // An older database has no such function yet: say what to do, not a bare 404.
+    if (e instanceof CloudError && e.status === 404) throw new CloudError('Run supabase/schema.sql again in the Supabase SQL editor, then try again. It adds the step that changes the passphrase.', 404);
+    if (e instanceof CloudError && e.status === 403) throw new CloudError('Only the owner can change the passphrase.', 403);
+    throw e;
+  }
 }
 
 /** Uses a one-time invite. Returns the id of the Tijori joined. */

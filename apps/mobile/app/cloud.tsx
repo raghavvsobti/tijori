@@ -4,7 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '../components/text';
 import { FormInput, FormRow } from '../components/form';
-import { Card, GroupLabel, NavLink, PrimaryButton, Segmented, SettingRow, SheetScreen } from '../components/ui';
+import { Card, GroupLabel, Icon, NavLink, PrimaryButton, Segmented, SettingRow, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { usePersisted, writeJson } from '../lib/persisted';
 import { useTheme } from '../lib/theme';
@@ -114,7 +114,7 @@ export default function CloudScreen() {
 
   return (
     // The web app has nothing to show before its family Tijori is open: no way out of this page but Sign out.
-    <SheetScreen testID="cloud.screen" title="Family sync" left={isLiveWeb() && !vault ? undefined : <NavLink label="Done" bold onPress={close} testID="cloud.close" />}>
+    <SheetScreen testID="cloud.screen" title="Family sync" footer={<ResultToast msg={msg} error={error} />} left={isLiveWeb() && !vault ? undefined : <NavLink label="Done" bold onPress={close} testID="cloud.close" />}>
       {busy ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 }}>
           <ActivityIndicator color={p.accent} />
@@ -420,6 +420,47 @@ function PickStep({ session, fromSignIn, busy, run, onJoined }: { session: Cloud
 }
 
 /** Linked: how sync is going, the family and their roles, invites, and the way out. */
+/** A short note over the bottom of the page after every action, so the result shows wherever the page is scrolled. */
+function ResultToast({ msg, error }: { msg: string; error: string }) {
+  const { p } = useTheme();
+  const text = error || msg;
+  const [shown, setShown] = useState('');
+  useEffect(() => {
+    setShown(text);
+    if (!text) return;
+    const t = setTimeout(() => setShown(''), error ? 7000 : 3500);
+    return () => clearTimeout(t);
+  }, [text, error]);
+  if (!shown) return null;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: 28, alignItems: 'center' }}>
+      <View
+        testID={error ? 'cloud.toast.error' : 'cloud.toast'}
+        style={{
+          maxWidth: 440,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          paddingVertical: 12,
+          paddingHorizontal: 16,
+          borderRadius: 14,
+          backgroundColor: p.toastBg,
+          shadowColor: '#000',
+          shadowOpacity: 0.18,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 8 },
+          elevation: 6,
+        }}
+      >
+        <Icon name={error ? 'close' : 'check'} size={18} color={error ? '#FF8A80' : '#7BE495'} width={2.4} />
+        <Text numberOfLines={3} style={{ flexShrink: 1, fontSize: 14, lineHeight: 19, fontWeight: '500', color: p.toastFg }}>
+          {shown}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 /** Owner only: a new passphrase for the family Tijori. For when the old one is forgotten or does not open on a new phone. */
 function NewPassphrase({ busy, run, setMsg }: { busy: string; run: Run; setMsg: (m: string) => void }) {
   const { p } = useTheme();
@@ -427,14 +468,26 @@ function NewPassphrase({ busy, run, setMsg }: { busy: string; run: Run; setMsg: 
   const [open, setOpen] = useState(false);
   const [pass, setPass] = useState('');
   const [pass2, setPass2] = useState('');
+  // The page's own message sits at its top, out of sight down here: this section says how it went itself.
+  const [done, setDone] = useState('');
+  const [fail, setFail] = useState('');
   const ready = pass.trim().length >= MIN_PASSPHRASE && pass === pass2;
   const save = () =>
     run('repass', async () => {
-      await changePassphrase(env, pass);
+      setDone('');
+      setFail('');
+      try {
+        await changePassphrase(env, pass);
+      } catch (e) {
+        setFail(e instanceof Error ? e.message : String(e));
+        throw e;
+      }
       setPass('');
       setPass2('');
       setOpen(false);
-      setMsg('New passphrase set. Use it on the next phone or on the web.');
+      const at = new Date();
+      setDone(`Passphrase changed at ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}. Use the new one on the web and on any new phone.`);
+      setMsg('Passphrase changed.');
     });
   return (
     <>
@@ -450,15 +503,28 @@ function NewPassphrase({ busy, run, setMsg }: { busy: string; run: Run; setMsg: 
             </FormRow>
           </Card>
           {pass2 && pass !== pass2 ? <Text style={{ color: p.neg, fontSize: 14, paddingHorizontal: 4 }}>The two passphrases do not match.</Text> : null}
+          {fail ? (
+            <Text testID="cloud.repass-error" style={{ color: p.neg, fontSize: 14, lineHeight: 20, paddingHorizontal: 4 }}>
+              {`Not changed. ${fail}`}
+            </Text>
+          ) : null}
           <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, paddingHorizontal: 4 }}>
             Phones already linked keep working. A new phone or the web app needs this new passphrase. The old one stops opening the Tijori. Write it down.
           </Text>
           <PrimaryButton testID="cloud.repass-save" label={busy === 'repass' ? 'Locking again…' : 'Set new passphrase'} disabled={!ready || !!busy} onPress={() => void save()} />
         </>
       ) : (
-        <Card>
-          <SettingRow testID="cloud.repass-open" icon="lock" iconTone="orange" label="Change passphrase" hint="Forgot it, or it does not open on another phone" onPress={() => setOpen(true)} last />
-        </Card>
+        <>
+          {done ? (
+            <Card testID="cloud.repass-done" style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: p.pos }}>
+              <Icon name="check" size={20} color={p.pos} width={2.4} />
+              <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: p.text }}>{done}</Text>
+            </Card>
+          ) : null}
+          <Card>
+            <SettingRow testID="cloud.repass-open" icon="lock" iconTone="orange" label="Change passphrase" hint="Forgot it, or it does not open on another phone" onPress={() => setOpen(true)} last />
+          </Card>
+        </>
       )}
     </>
   );
