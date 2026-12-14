@@ -1,6 +1,6 @@
-import { useWide } from '../lib/web-frame';
+import { useTwoCol, useWide } from '../lib/web-frame';
 import { PersonSwitch } from './person-switch';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import { emptyIcon } from '../lib/empty-icon';
 import { router, usePathname } from 'expo-router';
 import { Animated, Dimensions, Image, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
@@ -49,6 +49,7 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
   const kb = useKeyboardRoom();
   // The wide web app has the mark in its side menu.
   const wide = useWide();
+  const two = useTwoCol();
   const { width, height } = useWindowDimensions();
   // The Christmas theme has weather behind every page: a ridge with a sleigh in a band under the header.
   const wintry = HAS_WEATHER && design === 'christmas';
@@ -93,15 +94,44 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
       <Animated.ScrollView
         testID={testID}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: bottomInset + insets.bottom + kb.room, gap: 12 }}
+        contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: (wide ? 40 : bottomInset) + insets.bottom + kb.room, gap: 12 }}
         {...kb.scrollProps}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web', listener: kb.scrollProps.onScroll as never })}
       >
         {title ? <PersonSwitch /> : null}
-        {children}
+        {two ? <TwoColumns>{children}</TwoColumns> : children}
       </Animated.ScrollView>
       {wintry ? <WeatherFront width={width} height={height} mode={weather} /> : null}
       {footer}
+    </View>
+  );
+}
+
+/**
+ * A wide web page in two columns. Blocks flow down the first column, then the second, like a newspaper,
+ * and no block is cut in two. A heading stays with the block under it.
+ */
+function TwoColumns({ children }: { children: ReactNode }) {
+  const blocks: ReactNode[][] = [];
+  let lead: ReactNode[] = [];
+  for (const child of Children.toArray(children)) {
+    const heading = isValidElement(child) && (child.type === SectionHeader || child.type === GroupLabel);
+    if (heading) {
+      lead.push(child);
+      continue;
+    }
+    blocks.push([...lead, child]);
+    lead = [];
+  }
+  if (lead.length) blocks.push(lead);
+  return (
+    <View style={{ display: 'block', columnCount: 2, columnGap: 16 } as never}>
+      {blocks.map((b, i) => (
+        // an empty block (a card that has nothing to say today) takes no room: see the rule in web-frame
+        <View key={i} testID="col.block" style={{ breakInside: 'avoid', marginBottom: 12, gap: 12 } as never}>
+          {b}
+        </View>
+      ))}
     </View>
   );
 }
@@ -167,6 +197,42 @@ export function SheetScreen({
   const { width, height } = useWindowDimensions();
   const wintry = HAS_WEATHER && design === 'christmas';
   const weather = useWeather(wintry);
+  const wide = useWide();
+  // On a desktop a form is a dialog: Escape closes it, as it does everywhere else on a computer.
+  useEffect(() => {
+    if (!wide || Platform.OS !== 'web') return;
+    const onKey = (e: { key: string }) => {
+      if (e.key === 'Escape') router.canGoBack() ? router.back() : router.replace('/');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [wide]);
+  if (wide) {
+    return (
+      <View style={{ flex: 1, backgroundColor: p.bg }}>
+        <View style={{ flex: 1, backgroundColor: p.scrim, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <View
+            testID="sheet.dialog"
+            style={{ width: '100%', maxWidth: 580, maxHeight: '100%', flexShrink: 1, borderRadius: 24, overflow: 'hidden', backgroundColor: p.bg, borderWidth: 1, borderColor: p.line, boxShadow: '0 30px 70px -20px rgba(0,0,0,0.55)' }}
+          >
+            <View style={{ paddingHorizontal: 20, height: 58, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: p.line }}>
+              <Text numberOfLines={1} style={{ flex: 1, fontSize: 19, fontWeight: '700', letterSpacing: -0.2, color: p.text }}>
+                {title}
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+                {left}
+                {right}
+              </View>
+            </View>
+            <ScrollView testID={testID} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 24, gap: 12 }} {...kb.scrollProps}>
+              {children}
+            </ScrollView>
+            {footer ? <View style={{ paddingHorizontal: 20, paddingVertical: 14, gap: 8, borderTopWidth: 1, borderTopColor: p.line }}>{footer}</View> : null}
+          </View>
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       {p.modern && HAS_FX ? <PageBackdrop width={width} accent={p.accent} ink={p.text} height={300} /> : null}

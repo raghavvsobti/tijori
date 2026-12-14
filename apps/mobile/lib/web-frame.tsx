@@ -9,3 +9,5 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
 export const useWide = (): boolean => false;
 /** True where the web sign-in page has room for two halves. Never on a phone. */
 export const useSplit = (): boolean => false;
+/** True when the web app lays this page out in two columns. Never on a phone. */
+export const useTwoCol = (): boolean => false;

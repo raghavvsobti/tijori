@@ -24,14 +24,23 @@ export const WIDE_FROM = 600;
 /** A tablet gets a slim rail of icons. From here up (a tablet on its side, a small laptop) the menu has names too. */
 const FULL_FROM = 1000;
 /** A big screen also gets the summary beside the page. */
-const RAIL_FROM = 1340;
 /** The sign-in page splits in two from here. */
 const SPLIT_FROM = 900;
 const SIDE = 252;
 const SLIM = 80;
 const RAIL = 348;
 /** How wide the page itself is: roomy on a small desk, a touch narrower when the summary sits beside it. */
-const mainWidth = (real: number): number => (real >= RAIL_FROM ? 660 : real >= FULL_FROM ? Math.min(760, real - SIDE - 2) : Math.min(720, real - SLIM - 2));
+/** Pages that spread into two columns when there is room: dashboards, not lists. */
+const TWO = ['/', '/insights', '/wealth', '/invest', '/settings', '/budgets', '/byaaz', '/docs'];
+const TWO_FROM = 900;
+const ONE = 720;
+/** Everything right of the menu: the page, and beside it the summary or the page's second column. Same width on every page, so nothing jumps. */
+const contentWidth = (real: number): number => (real >= FULL_FROM ? Math.min(1120, real - SIDE - 2) : Math.min(760, real - SLIM - 2));
+let path = '/';
+const isTwo = (real: number, at: string): boolean => TWO.includes(at) && contentWidth(real) >= TWO_FROM;
+const mainWidth = (real: number, at = path): number => (isTwo(real, at) ? contentWidth(real) : Math.min(ONE, contentWidth(real)));
+/** What a page is told its width is. On a two-column page that is one column, so its cards and charts size to fit. */
+const pageWidth = (real: number): number => (isTwo(real, path) ? Math.floor((contentWidth(real) - 32 - 16) / 2) + 32 : mainWidth(real));
 
 /** Pages that stand alone, before the app proper: no side menu around them. */
 export const FX_KEY = 'webFx';
@@ -40,7 +49,7 @@ const BARE = ['/sign-in', '/setup', '/tour', '/sms-in', '/notif-open', '/lock'];
 // Every page sizes its art from the window: tell them the width of the column they sit in, not the monitor's.
 type Dim = { width: number; height: number; scale: number; fontScale: number };
 let shellOn = false;
-const columnWidth = (real: number): number => (shellOn && real >= WIDE_FROM ? mainWidth(real) : Math.min(real, FRAME_WIDTH));
+const columnWidth = (real: number): number => (shellOn && real >= WIDE_FROM ? pageWidth(real) : Math.min(real, FRAME_WIDTH));
 const clamp = (d: Dim): Dim => {
   const width = columnWidth(d.width);
   return width === d.width ? d : { ...d, width };
@@ -62,7 +71,7 @@ if (!D.__framed) {
 if (typeof document !== 'undefined' && !document.getElementById('tijori-wide')) {
   const style = document.createElement('style');
   style.id = 'tijori-wide';
-  style.textContent = `@media (min-width:${WIDE_FROM}px){[aria-modal="true"]>div>div{width:100%;max-width:560px;align-self:center}[role="button"],[role="link"],[role="tab"]{cursor:pointer}*{scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.35) transparent}[data-testid="web.side"] [role="link"]{transition:background-color .16s ease,transform .16s ease}[data-testid="web.side"] [role="link"]:hover{transform:translateX(3px)}[data-testid="web.side"] [role="button"]{transition:transform .16s ease,box-shadow .16s ease}[data-testid="web.side"] [role="button"]:hover{transform:translateY(-1px);box-shadow:0 8px 18px -8px rgba(0,0,0,.45)}[data-testid="web.main"] [tabindex="0"],[data-testid="web.rail"] [tabindex="0"]{transition:box-shadow .14s ease,transform .1s ease}[data-testid="web.main"] [tabindex="0"]:hover,[data-testid="web.rail"] [tabindex="0"]:hover{box-shadow:inset 0 0 0 999px rgba(128,128,128,.09)}[tabindex="0"]:active{transform:scale(.985)}}@media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
+  style.textContent = `@media (min-width:${WIDE_FROM}px){[aria-modal="true"]>div>div{width:100%;max-width:560px;align-self:center}[role="button"],[role="link"],[role="tab"]{cursor:pointer}*{scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.35) transparent}[data-testid="web.side"] [role="link"]{transition:background-color .16s ease,transform .16s ease}[data-testid="web.side"] [role="link"]:hover{transform:translateX(3px)}[data-testid="web.side"] [role="button"]{transition:transform .16s ease,box-shadow .16s ease}[data-testid="web.side"] [role="button"]:hover{transform:translateY(-1px);box-shadow:0 8px 18px -8px rgba(0,0,0,.45)}[data-testid="web.main"] [tabindex="0"],[data-testid="web.rail"] [tabindex="0"]{transition:box-shadow .14s ease,transform .1s ease}[data-testid="web.main"] [tabindex="0"]:hover,[data-testid="web.rail"] [tabindex="0"]:hover{box-shadow:inset 0 0 0 999px rgba(128,128,128,.09)}[tabindex="0"]:active{transform:scale(.985)}}[data-testid="col.block"]:empty{display:none}@media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
   document.head.appendChild(style);
 }
 
@@ -79,6 +88,12 @@ function useRealWidth(): number {
 
 /** True on a tablet or wider window, where the web app shows its side menu. */
 export const useWide = (): boolean => useRealWidth() >= WIDE_FROM;
+/** True when this page is laid out in two columns. */
+export function useTwoCol(): boolean {
+  const real = useRealWidth();
+  const at = usePathname();
+  return shellOn && real >= WIDE_FROM && isTwo(real, at);
+}
 /** True where the sign-in page has room for two halves. */
 export const useSplit = (): boolean => useRealWidth() >= SPLIT_FROM;
 
@@ -107,6 +122,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   }, [pathname]);
   // Set while rendering, so the pages drawn below already read the right column width.
   shellOn = !bare;
+  path = pathname;
 
   // The sign-in page lays itself out across a wide window.
   if (real >= SPLIT_FROM && pathname === '/sign-in' && isLiveWeb()) return <View style={{ flex: 1, backgroundColor: p.bg }}>{children}</View>;
@@ -131,15 +147,19 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
       </View>
     );
   }
-  const rail = real >= RAIL_FROM;
+  const content = contentWidth(real);
+  const mainW = mainWidth(real, pathname);
+  // The summary sits beside one-column pages when there is room. A two-column page uses that room itself.
+  const railW = Math.min(RAIL, content - mainW);
+  const rail = railW >= 300;
   return (
     <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', backgroundColor: p.bg }}>
       {fx ? <SandFx p={p} /> : null}
       <Sidebar slim={real < FULL_FROM} fx={fx} setFx={setFx} />
-      <View ref={main as never} testID="web.main" style={{ width: mainWidth(real), overflow: 'hidden', backgroundColor: p.bg, borderLeftWidth: 1, borderRightWidth: 1, borderColor: p.line }}>
+      <View ref={main as never} testID="web.main" style={{ width: mainW, overflow: 'hidden', backgroundColor: p.bg, borderLeftWidth: 1, borderRightWidth: 1, borderColor: p.line }}>
         {children}
       </View>
-      {rail ? <Rail /> : null}
+      {content > mainW ? <View style={{ width: content - mainW }}>{rail ? <Rail width={railW} /> : null}</View> : null}
     </View>
   );
 }
@@ -296,7 +316,7 @@ function Sidebar({ slim, fx, setFx }: { slim: boolean; fx: boolean; setFx: (v: b
 }
 
 /** The summary beside the page: what you have, this month, what is due and the latest entries. */
-function Rail() {
+function Rail({ width }: { width: number }) {
   const { p } = useTheme();
   const router = useRouter();
   const { store, categories, version } = useAppState();
@@ -324,7 +344,7 @@ function Rail() {
     </View>
   );
   return (
-    <ScrollView testID="web.rail" style={{ width: RAIL, flexGrow: 0 }} contentContainerStyle={{ padding: 18, paddingTop: 24, gap: 10 }} showsVerticalScrollIndicator={false}>
+    <ScrollView testID="web.rail" style={{ width, flexGrow: 0 }} contentContainerStyle={{ padding: 18, paddingTop: 24, gap: 10 }} showsVerticalScrollIndicator={false}>
       {head('Net worth', () => router.replace('/wealth'))}
       <Card style={{ padding: 16, gap: 10 }}>
         {currencies.length === 0 ? <Text style={{ fontSize: 14, color: p.sub }}>Add an account to see it here.</Text> : null}
