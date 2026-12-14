@@ -17,14 +17,15 @@ import { LookPicker } from '../components/look-picker';
 export default function BudgetSheet() {
   const router = useRouter();
   const { p, setLook } = useTheme();
-  const params = useLocalSearchParams<{ category?: string; currency?: string }>();
+  const params = useLocalSearchParams<{ category?: string; currency?: string; fresh?: string }>();
   const { accounts, categories, store, settings, addCategory, renameCategory, version } = useAppState();
   void version;
   const [budgets, setBudgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
   const currencies = [...new Set(accounts.map((a) => a.currency))];
   const existing = budgets.find((b) => b.categoryId === params.category && b.currency === params.currency);
   const [currency, setCurrency] = useState<CurrencyCode>((params.currency as CurrencyCode) ?? currencies[0] ?? 'AED');
-  const [categoryId, setCategoryId] = useState<string | undefined>(existing?.categoryId);
+  // From a No limit yet row: a new budget with its category already picked.
+  const [categoryId, setCategoryId] = useState<string | undefined>(existing?.categoryId ?? (params.fresh ? params.category : undefined));
   const [newName, setNewName] = useState('');
   const [making, setMaking] = useState(false);
   const [amount, setAmount] = useState(existing ? String(existing.limitMinor / 100) : '');

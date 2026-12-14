@@ -27,6 +27,23 @@ export function budgetRows(budgets: readonly Budget[], entries: readonly Entry[]
     .sort((a, b) => b.pct - a.pct);
 }
 
+/** Spending this month in categories that have no budget in this currency, biggest first. A new category shows up here the moment it is used. */
+export function unbudgetedRows(budgets: readonly Budget[], entries: readonly Entry[], currency: CurrencyCode, now = new Date()): { categoryId: string; spent: number }[] {
+  const month = todayIso(now).slice(0, 7);
+  const covered = new Set(budgets.filter((b) => b.currency === currency && b.limitMinor > 0).map((b) => b.categoryId));
+  const by = new Map<string, number>();
+  for (const e of entries) {
+    if (e.kind !== 'expense' || e.money.currency !== currency || !e.occurredAt.startsWith(month)) continue;
+    const id = e.categoryId ?? 'uncategorized';
+    if (covered.has(id)) continue;
+    by.set(id, (by.get(id) ?? 0) + Math.abs(e.money.minor));
+  }
+  return [...by]
+    .map(([categoryId, spent]) => ({ categoryId, spent }))
+    .filter((r) => r.spent > 0)
+    .sort((a, b) => b.spent - a.spent);
+}
+
 export function budgetTotal(rows: readonly BudgetRow[]): { spent: number; limit: number; pct: number } {
   const spent = rows.reduce((s, r) => s + r.spent, 0);
   const limit = rows.reduce((s, r) => s + r.limit, 0);

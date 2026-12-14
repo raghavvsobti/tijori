@@ -10,7 +10,7 @@ import { Bar, Card, CircleButton, Empty, GroupLabel, IconTile, PrimaryButton, Ro
 import { Donut, LegendRow } from '../../components/charts';
 import { useAppState } from '../../lib/app-state';
 import { BUDGETS_KEY, usePersisted, type Budget } from '../../lib/persisted';
-import { budgetRows, budgetTotal, daysLeftInMonth } from '../../lib/plans';
+import { budgetRows, budgetTotal, daysLeftInMonth, unbudgetedRows } from '../../lib/plans';
 import { localDate, monthName } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
 
@@ -28,7 +28,11 @@ export default function Budgets() {
   const rows = budgetRows(budgets, store.entries(), cur);
   const total = budgetTotal(rows);
   const now = new Date();
-  const ideas = budgetIdeas(store.entries(), budgets, cur, localDate(now));
+  // Every category spent in this month shows here, budget or not: a new one appears the moment it is used.
+  const loose = unbudgetedRows(budgets, store.entries(), cur, now);
+  const looseTotal = loose.reduce((s, r) => s + r.spent, 0);
+  // Ideas for categories already listed under No limit yet would show twice.
+  const ideas = budgetIdeas(store.entries(), budgets, cur, localDate(now)).filter((it) => !loose.some((r) => r.categoryId === it.categoryId));
   const takeIdea = (categoryId: string, limitMinor: number) => setBudgets([...budgets.filter((b) => !(b.categoryId === categoryId && b.currency === cur)), { categoryId, currency: cur, limitMinor }]);
   const left = daysLeftInMonth(now);
   const fmt = (minor: number) => formatMoney(money(minor, cur));
@@ -39,7 +43,7 @@ export default function Budgets() {
   // A new currency or view has other slices, so let go of the old pick.
   useEffect(() => setPick(-1), [cur]);
   const spentRows = rows.filter((r) => r.spent > 0);
-  const nameOf = (id: string) => categories.find((c) => c.id === id)?.name ?? id;
+  const nameOf = (id: string) => categories.find((c) => c.id === id)?.name ?? (id === 'uncategorized' ? 'No category' : id);
 
   return (
     <Screen testID="budgets.screen" title="Budgets" actions={<CircleButton testID="budgets.add" icon="plus" label="New budget" onPress={addNew} />}>
@@ -92,6 +96,14 @@ export default function Budgets() {
                 {fmt(netWorthByCurrency[cur] ?? 0)}
               </Text>
             </View>
+            {looseTotal > 0 ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 13, color: ink.sub }}>Spent with no limit</Text>
+                <Text testID="budgets.loose-total" style={{ fontSize: 13, fontWeight: '600', color: ink.text }}>
+                  {fmt(looseTotal)}
+                </Text>
+              </View>
+            ) : null}
           </HeroCard>
 
           <Segmented<'list' | 'chart'>
@@ -201,6 +213,33 @@ export default function Budgets() {
           <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Budgets don’t move money. Each expense comes off its budget and off the account you paid from.</Text>
         </>
       )}
+      {loose.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <GroupLabel>{`No limit yet · ${monthName(now)}`}</GroupLabel>
+          <Card testID="budgets.loose">
+            {loose.map((r, i) => {
+              const look = categoryLook(r.categoryId);
+              const name = nameOf(r.categoryId);
+              const real = r.categoryId !== 'uncategorized';
+              return (
+                <Row
+                  key={r.categoryId}
+                  testID={`budgets.loose.${name}`}
+                  leading={<IconTile name={look.icon} tint={look.tone} />}
+                  title={name}
+                  meta={`${fmt(r.spent)} spent`}
+                  value={real ? 'Set limit' : 'Pick categories'}
+                  valueColor={p.link}
+                  chevron
+                  onPress={() => (real ? router.push({ pathname: '/budget', params: { category: r.categoryId, currency: cur, fresh: '1' } }) : router.push('/activity'))}
+                  last={i === loose.length - 1}
+                />
+              );
+            })}
+          </Card>
+          <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Every category you spend in shows here, a new one too. Set a limit to track it against a monthly amount.</Text>
+        </View>
+      ) : null}
       {ideas.length > 0 ? (
         <View style={{ gap: 6 }}>
           <GroupLabel>Suggested from your spending</GroupLabel>
