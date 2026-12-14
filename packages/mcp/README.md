@@ -26,7 +26,7 @@ Everything Claude changes is written to the family's audit log, marked "Claude".
    claude mcp add tijori \
      --env TIJORI_SUPABASE_URL=https://YOUR-PROJECT.supabase.co \
      --env TIJORI_SUPABASE_KEY=sb_publishable_YOUR_KEY \
-     -- node /full/path/to/tijori/packages/mcp/dist/tijori-mcp.mjs
+     -- node /full/path/to/tijori/packages/mcp/tijori-mcp.mjs
    ```
 
    Claude Desktop, in `claude_desktop_config.json`:
@@ -36,7 +36,7 @@ Everything Claude changes is written to the family's audit log, marked "Claude".
      "mcpServers": {
        "tijori": {
          "command": "node",
-         "args": ["/full/path/to/tijori/packages/mcp/dist/tijori-mcp.mjs"],
+         "args": ["/full/path/to/tijori/packages/mcp/tijori-mcp.mjs"],
          "env": {
            "TIJORI_SUPABASE_URL": "https://YOUR-PROJECT.supabase.co",
            "TIJORI_SUPABASE_KEY": "sb_publishable_YOUR_KEY"
@@ -69,4 +69,4 @@ Ask Claude something about your money. It calls `tijori_connect`, your browser o
 - It works in Claude Code and Claude Desktop, where Claude can start a program on your computer. It does not work in claude.ai in a browser or on a phone: a hosted server would have to hold your passphrase.
 - Port 8787 is in use? Set `TIJORI_MCP_PORT` to another number, and put that number in the Supabase redirect URL too.
 - A viewer of a family Tijori can read through Claude, not change.
-- After changing code in `packages/mcp/src`, run `pnpm build:mcp` to rebuild `dist/tijori-mcp.mjs`.
+- After changing code in `packages/mcp/src`, run `pnpm build:mcp` to rebuild `tijori-mcp.mjs`.
