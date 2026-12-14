@@ -6,6 +6,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # The project URL and publishable key are public by design. The app bundle holds them. Skip the secrets scan for these two.
+  SECRETS_SCAN_OMIT_KEYS = "EXPO_PUBLIC_SUPABASE_URL,EXPO_PUBLIC_SUPABASE_KEY"
 
 # One page app: every address opens the app, which shows the right page.
 [[redirects]]
