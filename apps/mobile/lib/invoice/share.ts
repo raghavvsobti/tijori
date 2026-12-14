@@ -35,7 +35,7 @@ export async function sharePdf(inv: Invoice): Promise<'shared' | 'downloaded'> {
   const out = new File(Paths.cache, pdfName(inv));
   if (out.exists) out.delete();
   out.create();
-  out.write(pdfBytes(inv));
+  await out.write(pdfBytes(inv));
   await withoutLock(() => Sharing.shareAsync(out.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: pdfName(inv) }));
   return 'shared';
 }
