@@ -23,6 +23,7 @@ const WORD = ['O', 'P', 'E', 'N'];
 const BEFORE = 5;
 const AFTER = 8;
 const roll = (i: number, n: number) => String((i * 7 + n * 3 + 1) % 10);
+const NATIVE = Platform.OS !== 'web';
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
 function Brass({ id, across }: { id: string; across?: boolean }) {
@@ -63,17 +64,42 @@ function Drum({ w, h, face, letter, index, intro, open }: { w: number; h: number
   const inY = intro.interpolate({ inputRange: [0, a, Math.min(0.98, a + 0.5), 1], outputRange: [0, 0, -BEFORE * h, -BEFORE * h], easing: Easing.out(Easing.cubic) });
   // a touch past the letter, then back: the drum has weight
   const outY = open?.interpolate({ inputRange: [0, SLIDE.spin, stop - 0.012, stop + 0.02, 1], outputRange: [0, 0, -(AFTER + 1.1) * h, -(AFTER + 1) * h, -(AFTER + 1) * h], easing: Easing.out(Easing.quad) });
-  const glow = open?.interpolate({ inputRange: [0, stop - 0.01, stop + 0.02, 1], outputRange: [0, 0, 1, 1] });
+  const glow = open?.interpolate({ inputRange: [0, stop - 0.01, stop + 0.015, stop + 0.07, 1], outputRange: [0, 0, 1, 0.35, 0.35] });
+  // while it spins the numbers smear
+  const blur = open?.interpolate({ inputRange: [0, SLIDE.spin, SLIDE.spin + 0.03, Math.max(SLIDE.spin + 0.04, stop - 0.07), stop - 0.01, 1], outputRange: [0, 0, 1, 1, 0, 0] });
+  // when the minute changes, the old number rolls up and the new one follows it in
+  const [was, setWas] = useState(face);
+  const shown = useRef(face);
+  const flip = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (shown.current === face) return;
+    setWas(shown.current);
+    shown.current = face;
+    flip.setValue(0);
+    Animated.timing(flip, { toValue: 1, duration: 560, easing: Easing.out(Easing.back(1.6)), useNativeDriver: NATIVE }).start();
+  }, [face, flip]);
   const size = Math.round(h * 0.6);
-  const cells = [...Array.from({ length: BEFORE }, (_, n) => roll(index, n)), face, ...Array.from({ length: AFTER }, (_, n) => roll(index + 4, n)), letter];
+  const digit = (c: string, gold = false) => (
+    <View style={{ width: w, height: h, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: size, lineHeight: size * 1.12, fontWeight: '600', letterSpacing: -0.5, color: gold ? '#F6DC8A' : '#F1ECDD', fontVariant: ['tabular-nums'] }}>{c}</Text>
+    </View>
+  );
   return (
     <View style={{ width: w, height: h, borderRadius: 5, overflow: 'hidden', backgroundColor: FACE }}>
       <Animated.View style={{ transform: [{ translateY: outY ? Animated.add(inY, outY) : inY }] }}>
-        {cells.map((c, n) => (
-          <View key={n} style={{ width: w, height: h, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: size, lineHeight: size * 1.12, fontWeight: '600', letterSpacing: -0.5, color: n === cells.length - 1 ? '#F6DC8A' : '#F1ECDD', fontVariant: ['tabular-nums'] }}>{c}</Text>
-          </View>
+        {Array.from({ length: BEFORE }, (_, n) => (
+          <View key={`b${n}`}>{digit(roll(index, n))}</View>
         ))}
+        <View style={{ height: h, overflow: 'hidden' }}>
+          <Animated.View style={{ transform: [{ translateY: flip.interpolate({ inputRange: [0, 1], outputRange: [0, -h] }) }] }}>
+            {digit(was)}
+            {digit(face)}
+          </Animated.View>
+        </View>
+        {Array.from({ length: AFTER }, (_, n) => (
+          <View key={`a${n}`}>{digit(roll(index + 4, n))}</View>
+        ))}
+        {digit(letter, true)}
       </Animated.View>
       {/* the drum is round: dark at the top and the foot of the window, with a hairline where the two halves meet */}
       <Svg width={w} height={h} style={{ position: 'absolute' }} pointerEvents="none">
@@ -85,11 +111,23 @@ function Drum({ w, h, face, letter, index, intro, open }: { w: number; h: number
             <Stop offset="0.7" stopColor="#000000" stopOpacity={0} />
             <Stop offset="1" stopColor="#000000" stopOpacity={0.85} />
           </LinearGradient>
+          <LinearGradient id={`slideBlur${index}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000000" stopOpacity={0.9} />
+            <Stop offset="0.5" stopColor="#F1ECDD" stopOpacity={0.1} />
+            <Stop offset="1" stopColor="#000000" stopOpacity={0.9} />
+          </LinearGradient>
         </Defs>
         <Rect width={w} height={h} fill={`url(#slideCurve${index})`} />
         <Rect y={h / 2 - 0.5} width={w} height={1} fill="#000000" fillOpacity={0.55} />
       </Svg>
-      {glow ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#F6DC8A', opacity: Animated.multiply(glow, 0.12) }} /> : null}
+      {blur ? (
+        <Animated.View pointerEvents="none" style={{ ...fill, opacity: blur }}>
+          <Svg width={w} height={h}>
+            <Rect width={w} height={h} fill={`url(#slideBlur${index})`} />
+          </Svg>
+        </Animated.View>
+      ) : null}
+      {glow ? <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: '#F6DC8A', opacity: Animated.multiply(glow, 0.3) }} /> : null}
     </View>
   );
 }
@@ -308,7 +346,11 @@ function Slab({ width, height, wall, L }: { width: number; height: number; wall:
 }
 
 // Sparks off the trolley wheels as the door rolls: a fixed scatter, the same every time.
-const SPARKS = Array.from({ length: 14 }, (_, i) => ({ wheel: i % 2, late: ((i * 17) % 22) / 100, far: 26 + ((i * 29) % 46), fall: 8 + ((i * 13) % 30), size: 2 + (i % 3) }));
+const SPARKS = Array.from({ length: 22 }, (_, i) => ({ wheel: i % 2, late: ((i * 17) % 26) / 100, far: 30 + ((i * 29) % 60), fall: 6 + ((i * 13) % 34), size: 2 + (i % 3) }));
+// Gold dust hanging in the light behind the door, the puffs as the seal breaks, and the ring of pips round the plate.
+const MOTES = Array.from({ length: 20 }, (_, i) => ({ x: ((i * 53 + 11) % 100) / 100, y: ((i * 37 + 7) % 100) / 100, rise: 26 + ((i * 19) % 48), drift: 8 + ((i * 23) % 30), size: 2 + (i % 4) }));
+const PUFFS = Array.from({ length: 9 }, (_, i) => ({ y: (i - 4) / 4, far: 26 + ((i * 31) % 46), size: 16 + ((i * 7) % 18), late: ((i * 5) % 4) / 100 }));
+const PIPS = 24;
 
 /**
  * The strongroom door. A steel slab hangs from a rail on two trolley wheels. Four number drums show the time while it is
@@ -391,9 +433,39 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
   // the knock as the last bolt comes home, felt through the whole door
   const knock = open?.interpolate({ inputRange: [0, SLIDE.stops[3] - 0.02, SLIDE.stops[3], SLIDE.stops[3] + 0.025, SLIDE.stops[3] + 0.05, 1], outputRange: [0, 0, 4, -2, 0, 0] });
   const wordsOut = open?.interpolate({ inputRange: [0, 0.08, 1], outputRange: [1, 0, 0] });
-  const railOut = open?.interpolate({ inputRange: [0, SLIDE.land - 0.06, 1], outputRange: [1, 1, 0] });
+  const railOut = open?.interpolate({ inputRange: [0, 0.975, 1], outputRange: [1, 1, 0] });
   const seam = open?.interpolate({ inputRange: [0, SLIDE.bolts, SLIDE.go, 1], outputRange: [0, 0, 1, 1] });
   const lamp = open?.interpolate({ inputRange: [0, 0.03, 1], outputRange: [0, 1, 1] });
+  const done = SLIDE.stops[3];
+  const amber = open?.interpolate({ inputRange: [0, 0.03, done - 0.01, done + 0.01, 1], outputRange: [0, 1, 1, 0, 0] });
+  const green = open?.interpolate({ inputRange: [0, done - 0.01, done + 0.01, 1], outputRange: [0, 0, 1, 1] });
+  const ping = open?.interpolate({ inputRange: [0, done, done + 0.14, 1], outputRange: [0, 0, 1, 1], easing: Easing.out(Easing.quad) });
+  // the bolts come out in two pulls, the rod and the tie bar with them
+  const throwBy = -(Math.max(58, Math.min(96, width * 0.17)) * 0.4);
+  const thrown = open?.interpolate({ inputRange: [0, SLIDE.bolts, SLIDE.bolts + 0.035, done - 0.035, done, 1], outputRange: [0, 0, throwBy * 0.4, throwBy * 0.4, throwBy, throwBy] });
+  const shot = intro.interpolate({ inputRange: [0, 0.5, 0.68, 0.74, 1], outputRange: [throwBy, throwBy, 3, 0, 0], easing: Easing.out(Easing.cubic) });
+  // the plate's rim turns as it throws them
+  const rim = open?.interpolate({ inputRange: [0, SLIDE.bolts - 0.02, done, 1], outputRange: ['0deg', '0deg', '-80deg', '-80deg'], easing: Easing.inOut(Easing.quad) });
+  // each drum that lands kicks the case, and the case swells once the word is whole
+  const st = SLIDE.stops;
+  const kick = open?.interpolate({
+    inputRange: [0, ...st.flatMap((t) => [t - 0.006, t + 0.008, t + 0.03]), 1],
+    outputRange: [0, ...st.flatMap((_, i) => [0, i === 3 ? 4 : 2.5, 0]), 0],
+  });
+  const swell = open?.interpolate({ inputRange: [0, done - 0.005, done + 0.03, done + 0.09, 1], outputRange: [1, 1, 1.05, 1, 1] });
+  const lit = open?.interpolate({ inputRange: [0, done - 0.01, done + 0.03, 1], outputRange: [0, 0, 1, 0.75] });
+  const hello = open?.interpolate({ inputRange: [0, 0.1, 0.2, 1], outputRange: [0, 0, 1, 1] });
+  const helloY = open?.interpolate({ inputRange: [0, 0.1, 0.2, 1], outputRange: [10, 10, 0, 0], easing: Easing.out(Easing.cubic) });
+  const flash = open?.interpolate({ inputRange: [0, done - 0.01, done + 0.012, done + 0.1, 1], outputRange: [0, 0, 1, 0.35, 0.35] });
+  // what the door uncovers: warm light out of the strongroom, thinning as it clears
+  const wash = open?.interpolate({ inputRange: [0, SLIDE.go, SLIDE.go + 0.1, SLIDE.land, 1], outputRange: [0, 0, 0.5, 0.22, 0] });
+  const moteFade = open?.interpolate({ inputRange: [0, SLIDE.go, SLIDE.go + 0.03, SLIDE.land, 1], outputRange: [0, 0, 0.95, 0.8, 0] });
+  const float = open?.interpolate({ inputRange: [0, SLIDE.go, 1], outputRange: [0, 0, 1] });
+  const thud = open?.interpolate({ inputRange: [0, SLIDE.land - 0.005, SLIDE.land + 0.012, SLIDE.land + 0.035, SLIDE.land + 0.055, 1], outputRange: [0, 0, 3.5, -1.5, 0, 0] });
+  const beat = pulse.interpolate({ inputRange: [0, 0.08, 0.2, 0.3, 0.42, 1], outputRange: [0.55, 1, 0.6, 0.95, 0.55, 0.55] });
+  const sweep = (scanning ? scan : pulse).interpolate({ inputRange: [0, 0.5, 1], outputRange: [-1, 1, -1] });
+  const orbit = glint.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const counter = glint.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-360deg'] });
   const wordsIn = intro.interpolate({ inputRange: [0, 0.35, 0.75, 1], outputRange: [14, 14, 0, 0], easing: Easing.out(Easing.cubic) });
   const wordsFade = intro.interpolate({ inputRange: [0, 0.35, 0.75, 1], outputRange: [0, 0, 1, 1] });
   const shakeX = shake.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 0.9, 1], outputRange: [0, -12, 10, -7, 5, -2, 0] });
@@ -436,6 +508,28 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
       }}
       style={{ ...fill, overflow: 'hidden' }}
     >
+      {/* behind the door: only what it uncovers shows. Warm light, and gold dust hanging in it */}
+      {open ? (
+        <View pointerEvents="none" style={fill}>
+          <Animated.View style={{ ...fill, backgroundColor: look.seam, opacity: wash! }} />
+          {MOTES.map((m, i) => (
+            <Animated.View
+              key={i}
+              style={{
+                position: 'absolute',
+                left: m.x * width,
+                top: m.y * height,
+                width: m.size,
+                height: m.size,
+                borderRadius: m.size,
+                backgroundColor: i % 4 ? '#E9C25A' : '#FFFFFF',
+                opacity: moteFade!,
+                transform: [{ translateY: float!.interpolate({ inputRange: [0, 1], outputRange: [0, -m.rise] }) }, { translateX: float!.interpolate({ inputRange: [0, 1], outputRange: [0, m.drift] }) }],
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
       {/* the door: everything in here rolls away together */}
       <Animated.View style={{ ...fill, ...(open ? { transform: [{ translateX: slide! }, { translateY: knock! }] } : {}) }}>
         <Slab width={width} height={height} wall={wall} L={L} />
@@ -468,14 +562,15 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
                     position: 'absolute',
                     left: L.wheels[k.wheel]! + L.wheelR - 2,
                     top: L.railY + 4,
-                    width: k.size,
-                    height: k.size,
-                    borderRadius: k.size,
+                    width: k.size * 3,
+                    height: 2,
+                    borderRadius: 1,
                     backgroundColor: i % 3 ? '#FFE9A8' : '#FFFFFF',
                     opacity: open.interpolate({ inputRange: [0, from, from + 0.02, to, 1], outputRange: [0, 0, 1, 0, 0] }),
                     transform: [
                       { translateX: open.interpolate({ inputRange: range, outputRange: [0, 0, k.far, k.far] }) },
                       { translateY: open.interpolate({ inputRange: range, outputRange: [0, 0, k.fall, k.fall], easing: Easing.in(Easing.quad) }) },
+                      { rotate: `${14 + (i % 5) * 6}deg` },
                     ],
                   }}
                 />
@@ -487,7 +582,23 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.drumsY - 36, alignItems: 'center', ...(wordsOut ? { opacity: wordsOut } : { opacity: wordsFade }) }}>
           <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase', color: sub }}>{greeting}</Text>
         </Animated.View>
-        <View pointerEvents="none" style={{ position: 'absolute', left: L.cx - caseW / 2, top: L.drumsY - 13, width: caseW, height: caseH }}>
+        {lit ? (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: L.cx - caseW * 0.8, top: L.drumsY - 13 + caseH / 2 - caseH * 1.1, opacity: lit }}>
+            <Svg width={caseW * 1.6} height={caseH * 2.2} viewBox="0 0 100 100" preserveAspectRatio="none">
+              <Defs>
+                <RadialGradient id="slideLitUp" cx="50%" cy="50%" r="50%">
+                  <Stop offset="0.3" stopColor="#F6DC8A" stopOpacity={0.55} />
+                  <Stop offset="1" stopColor="#F6DC8A" stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Circle cx={50} cy={50} r={50} fill="url(#slideLitUp)" />
+            </Svg>
+          </Animated.View>
+        ) : null}
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', left: L.cx - caseW / 2, top: L.drumsY - 13, width: caseW, height: caseH, transform: open ? [{ translateY: kick! }, { scale: swell! }] : [{ translateX: Animated.multiply(shakeX, 0.6) }] }}
+        >
           <DrumCase w={caseW} h={caseH} />
           <View style={{ position: 'absolute', left: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Drum w={L.cell} h={L.cellH} face={faces[0]} letter={WORD[0]!} index={0} intro={intro} open={open} />
@@ -500,7 +611,7 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
             <Drum w={L.cell} h={L.cellH} face={faces[3]} letter={WORD[3]!} index={3} intro={intro} open={open} />
           </View>
           <Glass w={caseW - 16} h={caseH - 18} />
-        </View>
+        </Animated.View>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.drumsY + L.cellH + 22, alignItems: 'center', ...(wordsOut ? { opacity: wordsOut } : { opacity: wordsFade }) }}>
           <Text testID="lock.clock" style={{ fontSize: 13, fontWeight: '600', letterSpacing: 0.3, color: sub }}>
             {clock ? `${clock.time} ${clock.half}, ${clock.date}` : ' '}
@@ -527,40 +638,87 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
           </Text>
         </Animated.View>
 
+        {hello ? (
+          <Animated.View
+            pointerEvents="none"
+            style={{ position: 'absolute', left: 0, right: 0, top: L.wordsY - 30, height: 60, alignItems: 'center', justifyContent: 'center', gap: L.small ? 3 : 6, opacity: hello, transform: [{ translateY: helloY! }] }}
+          >
+            <Text style={{ fontSize: L.small ? 22 : 25, fontWeight: '800', letterSpacing: -0.5, color: ink }}>Welcome back</Text>
+            <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, color: sub }}>
+              Opening your Tijori
+            </Text>
+          </Animated.View>
+        ) : null}
+
         {/* the works: a steel rod from the plate to a brass tie bar, and three bolts through their blocks into the frame */}
-        <Svg pointerEvents="none" width={width} height={height} style={{ position: 'absolute' }}>
-          <Defs>
-            <LinearGradient id="slideRod" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#7E8180" />
-              <Stop offset="0.3" stopColor="#F4F4F0" />
-              <Stop offset="1" stopColor="#4E5150" />
-            </LinearGradient>
-            <LinearGradient id="slideTie" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor="#8A6212" />
-              <Stop offset="0.35" stopColor="#FFF0B8" />
-              <Stop offset="1" stopColor="#9A6E14" />
-            </LinearGradient>
-          </Defs>
-          <Rect x={L.cx} y={L.plateY - 1} width={tieX - L.cx} height={8} rx={4} fill="#000000" fillOpacity={0.3} />
-          <Rect x={L.cx} y={L.plateY - 3.5} width={tieX - L.cx} height={7} rx={3.5} fill="url(#slideRod)" />
-          <Rect x={tieX - 3} y={bolts[0]! - 8} width={10} height={bolts[2]! - bolts[0]! + 19} rx={5} fill="#000000" fillOpacity={0.3} />
-          <Rect x={tieX - 5} y={bolts[0]! - 10} width={10} height={bolts[2]! - bolts[0]! + 20} rx={5} fill="url(#slideTie)" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={1} />
-        </Svg>
-        {bolts.map((y, i) => {
-          const from = SLIDE.bolts + i * 0.02;
-          const pull = open?.interpolate({ inputRange: [0, from, SLIDE.stops[3], 1], outputRange: [0, 0, -(boltLen * 0.4), -(boltLen * 0.4)], easing: Easing.in(Easing.quad) });
-          const home = intro.interpolate({ inputRange: [0, 0.5 + i * 0.08, Math.min(0.99, 0.66 + i * 0.08), 1], outputRange: [-(boltLen * 0.4), -(boltLen * 0.4), 0, 0], easing: Easing.out(Easing.cubic) });
-          return (
-            <View key={i} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: y - 15, height: 34 }}>
-              <Animated.View style={{ position: 'absolute', right: -8, top: 7, transform: [{ translateX: pull ?? home }] }}>
-                <Bolt length={boltLen + 4} thick={16} />
-              </Animated.View>
-              <View style={{ position: 'absolute', right: boltLen * 0.36, top: 0 }}>
-                <Block size={30} />
-              </View>
+        <Animated.View pointerEvents="none" style={{ ...fill, transform: [{ translateX: thrown ?? shot }] }}>
+          <Svg width={width} height={height} style={{ position: 'absolute' }}>
+            <Defs>
+              <LinearGradient id="slideRod" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#7E8180" />
+                <Stop offset="0.3" stopColor="#F4F4F0" />
+                <Stop offset="1" stopColor="#4E5150" />
+              </LinearGradient>
+              <LinearGradient id="slideTie" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor="#8A6212" />
+                <Stop offset="0.35" stopColor="#FFF0B8" />
+                <Stop offset="1" stopColor="#9A6E14" />
+              </LinearGradient>
+            </Defs>
+            <Rect x={L.cx} y={L.plateY - 1} width={tieX - L.cx} height={8} rx={4} fill="#000000" fillOpacity={0.3} />
+            <Rect x={L.cx} y={L.plateY - 3.5} width={tieX - L.cx} height={7} rx={3.5} fill="url(#slideRod)" />
+            <Rect x={tieX - 3} y={bolts[0]! - 8} width={10} height={bolts[2]! - bolts[0]! + 19} rx={5} fill="#000000" fillOpacity={0.3} />
+            <Rect x={tieX - 5} y={bolts[0]! - 10} width={10} height={bolts[2]! - bolts[0]! + 20} rx={5} fill="url(#slideTie)" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={1} />
+          </Svg>
+        </Animated.View>
+        {bolts.map((y, i) => (
+          <View key={i} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: y - 15, height: 34 }}>
+            <Animated.View style={{ position: 'absolute', right: -8, top: 7, transform: [{ translateX: thrown ?? shot }] }}>
+              <Bolt length={boltLen + 4} thick={16} />
+            </Animated.View>
+            <View style={{ position: 'absolute', right: boltLen * 0.36, top: 0 }}>
+              <Block size={30} />
             </View>
-          );
-        })}
+          </View>
+        ))}
+        {/* the seal breaks: a line of light down the bolt side, and the air comes out */}
+        {open ? (
+          <>
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 4, backgroundColor: '#FFFFFF', opacity: flash! }} />
+            {PUFFS.map((f, i) => {
+              const from = done + f.late;
+              const to = Math.min(0.99, from + 0.17);
+              return (
+                <Animated.View
+                  key={i}
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    right: -f.size / 2,
+                    top: L.plateY + f.y * L.plate * 1.5 - f.size / 2,
+                    width: f.size,
+                    height: f.size,
+                    opacity: open.interpolate({ inputRange: [0, from, from + 0.02, to, 1], outputRange: [0, 0, 0.55, 0, 0] }),
+                    transform: [
+                      { translateX: open.interpolate({ inputRange: [0, from, to, 1], outputRange: [0, 0, -f.far, -f.far], easing: Easing.out(Easing.quad) }) },
+                      { scale: open.interpolate({ inputRange: [0, from, to, 1], outputRange: [0.5, 0.5, 2.6, 2.6] }) },
+                    ],
+                  }}
+                >
+                  <Svg width={f.size} height={f.size} viewBox="0 0 100 100">
+                    <Defs>
+                      <RadialGradient id="slidePuff" cx="50%" cy="50%" r="50%">
+                        <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.5} />
+                        <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+                      </RadialGradient>
+                    </Defs>
+                    <Circle cx={50} cy={50} r={50} fill="url(#slidePuff)" />
+                  </Svg>
+                </Animated.View>
+              );
+            })}
+          </>
+        ) : null}
 
         {/* the pull on the left, sunk into the door: the side it goes */}
         <View pointerEvents="none" style={{ position: 'absolute', left: pullX - 9, top: L.plateY - pullH / 2 }}>
@@ -600,8 +758,66 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
               </Svg>
             </Animated.View>
           ) : null}
+          {/* a ring of pips: one light circles while it waits, and they fill up as the drums land */}
+          {Array.from({ length: PIPS }, (_, i) => {
+            const a = (i / PIPS) * Math.PI * 2 - Math.PI / 2;
+            const r = L.plate / 2 + 13;
+            const t = SLIDE.spin + ((done - SLIDE.spin) * i) / PIPS;
+            return (
+              <View key={i} style={{ position: 'absolute', left: L.plate / 2 + Math.cos(a) * r - 2, top: L.plate / 2 + Math.sin(a) * r - 2, width: 4, height: 4, borderRadius: 2 }}>
+                <View style={{ ...fill, borderRadius: 2, backgroundColor: ink, opacity: 0.22 }} />
+                {open ? <Animated.View style={{ ...fill, borderRadius: 2, backgroundColor: '#F6DC8A', opacity: open.interpolate({ inputRange: [0, t, Math.min(0.99, t + 0.012), 1], outputRange: [0, 0, 1, 1] }) }} /> : null}
+                {green ? <Animated.View style={{ ...fill, borderRadius: 2, backgroundColor: '#3DDC84', opacity: green }} /> : null}
+              </View>
+            );
+          })}
+          {idle && canUnlock ? (
+            <Animated.View style={{ ...fill, transform: [{ rotate: orbit }] }}>
+              <View style={{ position: 'absolute', left: L.plate / 2 - 2.5, top: -15.5, width: 5, height: 5, borderRadius: 3, backgroundColor: look.seam }} />
+              <View style={{ position: 'absolute', left: L.plate / 2 - 9, top: -14.5, width: 4, height: 3, borderRadius: 2, backgroundColor: look.seam, opacity: 0.45 }} />
+            </Animated.View>
+          ) : null}
+          {ping ? (
+            <Animated.View
+              style={{
+                ...fill,
+                borderRadius: L.plate / 2,
+                borderWidth: 2,
+                borderColor: '#3DDC84',
+                opacity: ping.interpolate({ inputRange: [0, 0.05, 1], outputRange: [0, 0.8, 0] }),
+                transform: [{ scale: ping.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] }) }],
+              }}
+            />
+          ) : null}
           <Animated.View style={{ transform: [{ scale: press }, { translateX: Animated.multiply(shakeX, 0.5) }] }}>
-            <Plate size={L.plate} />
+            <Animated.View style={rim ? { transform: [{ rotate: rim }] } : undefined}>
+              <Plate size={L.plate} />
+            </Animated.View>
+            {/* light moving round the rim */}
+            {idle ? (
+              <Animated.View style={{ ...fill, transform: [{ rotate: counter }] }}>
+                <Svg width={L.plate} height={L.plate} viewBox="0 0 100 100">
+                  <Path d="M50 6.5A43.5 43.5 0 0 1 80.8 19.2" fill="none" stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={2.2} strokeLinecap="round" />
+                </Svg>
+              </Animated.View>
+            ) : null}
+            {/* a line of light reads the print */}
+            {idle && canUnlock ? (
+              <View style={{ position: 'absolute', left: L.plate * 0.15, top: L.plate * 0.15, width: L.plate * 0.7, height: L.plate * 0.7, borderRadius: L.plate * 0.35, overflow: 'hidden' }}>
+                <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: L.plate * 0.35 - 7, height: 14, opacity: scanning ? 0.9 : 0.5, transform: [{ translateY: Animated.multiply(sweep, L.plate * 0.3) }] }}>
+                  <Svg width={L.plate * 0.7} height={14}>
+                    <Defs>
+                      <LinearGradient id="slideSweep" x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0} />
+                        <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.9} />
+                        <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect width={L.plate * 0.7} height={14} fill="url(#slideSweep)" />
+                  </Svg>
+                </Animated.View>
+              </View>
+            ) : null}
             <View style={{ ...fill, alignItems: 'center', justifyContent: 'center' }}>
               <Animated.View style={{ position: 'absolute', opacity: lamp ? lamp.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) : 1 }}>
                 <Svg width={L.plate * 0.36} height={L.plate * 0.36} viewBox="0 0 24 24" fill="none" stroke="#4A3206" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
@@ -617,11 +833,12 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
               ) : null}
             </View>
           </Animated.View>
-          {/* the jewel over the plate: red while locked, green once the fingerprint matches */}
+          {/* the jewel over the plate: red while locked, amber while the drums turn, green when the bolts are out */}
           <View style={{ position: 'absolute', left: L.plate / 2 - 8, top: -26, width: 16, height: 16, borderRadius: 8, backgroundColor: '#C9982F', alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3A1512', overflow: 'hidden' }}>
-              <Animated.View style={{ ...fill, backgroundColor: failed ? '#FF4A3D' : '#E0483C', opacity: lamp ? 0 : scanning ? blink : 0.95 }} />
-              {lamp ? <Animated.View style={{ ...fill, backgroundColor: '#3DDC84', opacity: lamp }} /> : null}
+              <Animated.View style={{ ...fill, backgroundColor: failed ? '#FF4A3D' : '#E0483C', opacity: lamp ? 0 : scanning ? blink : beat }} />
+              {amber ? <Animated.View style={{ ...fill, backgroundColor: '#FFB020', opacity: amber }} /> : null}
+              {green ? <Animated.View style={{ ...fill, backgroundColor: '#3DDC84', opacity: green }} /> : null}
               <View style={{ position: 'absolute', left: 2, top: 1.5, width: 3, height: 3, borderRadius: 2, backgroundColor: '#FFFFFF', opacity: 0.6 }} />
             </View>
           </View>
@@ -681,7 +898,7 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
       </Animated.View>
 
       {/* the rail belongs to the wall: it stays while the door rolls, then goes */}
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.railY, height: 34, ...(railOut ? { opacity: railOut } : {}) }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.railY, height: 34, ...(railOut ? { opacity: railOut, transform: [{ translateY: thud! }] } : {}) }}>
         <Svg width={width} height={34}>
           <Defs>
             <LinearGradient id="slideRail" x1="0" y1="0" x2="0" y2="1">
@@ -695,6 +912,34 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
           <Rect y={L.wheelR + 2} width={width} height={8} fill="url(#slideRail)" />
         </Svg>
       </Animated.View>
+      {/* the door meets the buffer at the far end of the rail */}
+      {open
+        ? SPARKS.slice(0, 10).map((k, i) => {
+            const from = SLIDE.land - 0.005;
+            const to = Math.min(0.995, from + 0.05 + k.late * 0.08);
+            return (
+              <Animated.View
+                key={i}
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  left: 2,
+                  top: L.railY + L.wheelR + 4,
+                  width: k.size * 3,
+                  height: 2,
+                  borderRadius: 1,
+                  backgroundColor: i % 3 ? '#FFE9A8' : '#FFFFFF',
+                  opacity: open.interpolate({ inputRange: [0, from, from + 0.008, to, 1], outputRange: [0, 0, 1, 0, 0] }),
+                  transform: [
+                    { translateX: open.interpolate({ inputRange: [0, from, to, 1], outputRange: [0, 0, k.far * 1.3, k.far * 1.3], easing: Easing.out(Easing.quad) }) },
+                    { translateY: open.interpolate({ inputRange: [0, from, to, 1], outputRange: [0, 0, k.fall * 1.6 - 14, k.fall * 1.6 - 14] }) },
+                    { rotate: `${(i % 5) * 12 - 10}deg` },
+                  ],
+                }}
+              />
+            );
+          })
+        : null}
     </View>
   );
 }
