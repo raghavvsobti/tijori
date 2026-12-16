@@ -10,7 +10,7 @@
         "buildType": "apk"
       },
       "pnpm": "10.28.0",
-      "node": "22.x",
+      "node": "22.14.0",
       "env": {
         "NPM_CONFIG_NODE_LINKER": "hoisted"
       }
@@ -25,7 +25,7 @@
         "buildType": "apk"
       },
       "pnpm": "10.28.0",
-      "node": "22.x"
+      "node": "22.14.0"
     },
     "production": {
       "autoIncrement": true,
@@ -33,7 +33,7 @@
         "buildType": "apk"
       },
       "pnpm": "10.28.0",
-      "node": "22.x",
+      "node": "22.14.0",
       "env": {
         "NPM_CONFIG_NODE_LINKER": "hoisted"
       }

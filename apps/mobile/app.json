@@ -2,6 +2,7 @@
   "expo": {
     "name": "Tijori",
     "slug": "tijori",
+    "owner": "raghhavsobti",
     "scheme": "tijori",
     "version": "0.1.0",
     "orientation": "portrait",

@@ -43,7 +43,7 @@ jobs:
         working-directory: apps/mobile
         run: |
           if grep -q '"projectId"' app.json; then echo "Project already linked."; exit 0; fi
-          npx -y eas-cli@latest init --non-interactive --force
+          npx -y eas-cli@latest init --account raghhavsobti --non-interactive --force
       - name: Configure EAS Update
         working-directory: apps/mobile
         run: npx -y eas-cli@latest update:configure --platform android --environment preview --non-interactive
