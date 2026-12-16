@@ -13,7 +13,8 @@
       "node": "22.14.0",
       "env": {
         "NPM_CONFIG_NODE_LINKER": "hoisted"
-      }
+      },
+      "channel": "preview"
     },
     "e2e": {
       "distribution": "internal",
@@ -25,7 +26,8 @@
         "buildType": "apk"
       },
       "pnpm": "10.28.0",
-      "node": "22.14.0"
+      "node": "22.14.0",
+      "channel": "e2e"
     },
     "production": {
       "autoIncrement": true,
@@ -36,7 +38,8 @@
       "node": "22.14.0",
       "env": {
         "NPM_CONFIG_NODE_LINKER": "hoisted"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {

@@ -68,6 +68,20 @@
           "faceIDPermission": "Tijori uses Face ID to open the vault."
         }
       ]
-    ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/00a0e6b0-8a1f-4596-828d-8a20291eeeba",
+      "requestHeaders": {
+        "expo-channel-name": "preview"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "00a0e6b0-8a1f-4596-828d-8a20291eeeba"
+      }
+    }
   }
 }

@@ -38,24 +38,6 @@ jobs:
       - name: Who owns the token
         working-directory: apps/mobile
         run: npx -y eas-cli@latest whoami
-      # First run only: app.json has no project id yet, so link or create @<owner>/tijori.
-      - name: Link the EAS project
-        working-directory: apps/mobile
-        run: |
-          if grep -q '"projectId"' app.json; then echo "Project already linked."; exit 0; fi
-          npx -y eas-cli@latest init --account raghhavsobti --non-interactive --force
-      - name: Configure EAS Update
-        working-directory: apps/mobile
-        run: npx -y eas-cli@latest update:configure --platform android --environment preview --non-interactive
-      # Shows what the CLI wrote, so the change goes into main by hand.
-      - name: Config changes from the CLI
-        run: git diff -- apps/mobile/app.json apps/mobile/eas.json || true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: eas-config
-          path: |
-            apps/mobile/app.json
-            apps/mobile/eas.json
       - name: Publish the update
         working-directory: apps/mobile
         env:
