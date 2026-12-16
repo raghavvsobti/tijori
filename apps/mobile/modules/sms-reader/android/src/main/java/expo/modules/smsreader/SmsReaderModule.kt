@@ -88,6 +88,29 @@ class SmsReaderModule : Module() {
 
     // Which senders are the user's banks and UPI apps, and whether tracking is on: what the
     // background receivers check before alerting while the app is closed.
+    // Launcher icon theme: enable the chosen alias (see plugins/app-icons.js), disable the rest.
+    Function("setAppIcon") { id: String ->
+      val ctx = reactContext()
+      val pm = ctx.packageManager
+      val pkg = ctx.packageName
+      val ids = listOf("gold", "emerald", "rose", "platinum", "midnight", "royal")
+      if (id !in ids) return@Function
+      val want = android.content.ComponentName(pkg, "$pkg.Icon_$id")
+      // Builds without the aliases have nothing to switch.
+      val known = runCatching { pm.getActivityInfo(want, android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS) }.isSuccess
+      if (!known) return@Function
+      val on = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      val off = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+      val keep = android.content.pm.PackageManager.DONT_KILL_APP
+      if (pm.getComponentEnabledSetting(want) != on) pm.setComponentEnabledSetting(want, on, keep)
+      for (other in ids) {
+        if (other == id) continue
+        val c = android.content.ComponentName(pkg, "$pkg.Icon_$other")
+        // The default alias is on in the manifest, so turning it off needs an explicit state too.
+        if (pm.getComponentEnabledSetting(c) != off) pm.setComponentEnabledSetting(c, off, keep)
+      }
+    }
+
     Function("setWatch") { senders: List<String>, tracking: Boolean -> Notifier.setWatch(reactContext(), senders, tracking) }
 
     // Notifications that came while the app was closed, oldest first. Clears the queue.

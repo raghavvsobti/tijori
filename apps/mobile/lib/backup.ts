@@ -21,6 +21,7 @@ export const LAST_BACKUP_KEY = 'lastBackupAt';
 export const KNOWN_SETTING_KEYS = [
   'appLock',
   'lockDoor',
+  'appIcon',
   'billSplits',
   'byaazLoans',
   'byaazInvoiceNo',

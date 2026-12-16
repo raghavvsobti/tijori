@@ -67,7 +67,8 @@
         {
           "faceIDPermission": "Tijori uses Face ID to open the vault."
         }
-      ]
+      ],
+      "./plugins/app-icons"
     ],
     "runtimeVersion": {
       "policy": "appVersion"

@@ -4,6 +4,7 @@ import { SESSION_KEY } from '../../lib/cloud/cloud';
 import type { CloudSession } from '../../lib/cloud/auth';
 import { useCloudEnv } from '../../lib/cloud/use-cloud';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { APP_ICONS, APP_ICON_KEY, DEFAULT_APP_ICON, appIcon } from '../../lib/app-icon';
 import { BLOCK_SHOTS_KEY, LOCK_AFTER_KEY, LOCK_DOORS, LOCK_DOOR_KEY, lockAfterLabel, lockDoor, nextLockAfter } from '../../lib/lock-look';
 import { findTransferFixes } from '@tijori/core';
 import { AppState, Linking, Platform, View } from 'react-native';
@@ -88,6 +89,7 @@ export default function Settings() {
   const [lockAfter, setLockAfter] = usePersisted<number>(settings, LOCK_AFTER_KEY, 0);
   const [blockShots, setBlockShots] = usePersisted<boolean>(settings, BLOCK_SHOTS_KEY, false);
   const [savedDoor] = usePersisted<string>(settings, LOCK_DOOR_KEY, 'wheel');
+  const [savedIcon] = usePersisted<string>(settings, APP_ICON_KEY, DEFAULT_APP_ICON);
   const [lockSound, setLockSound] = usePersisted<boolean>(settings, UNLOCK_SOUND_KEY, true);
   const [lockable, setLockable] = useState(false);
   const [simple, setSimple] = usePersisted<boolean>(settings, 'simpleMode', false);
@@ -240,6 +242,15 @@ export default function Settings() {
             onPress={() => router.push('/lock-door')}
           />
         ) : null}
+        <SettingRow
+          testID="settings.appIcon"
+          icon="metal"
+          iconTone="orange"
+          label="App icon"
+          hint="The safe on your home screen and inside Tijori"
+          value={APP_ICONS.find((i) => i.id === appIcon(savedIcon))!.name}
+          onPress={() => router.push('/app-icon')}
+        />
         <SettingRow testID="settings.hide" icon="eyeOff" iconTone="gray" label="Hide amounts" hint="Shows •••• instead of numbers. The eye on Home does the same" switchValue={hidden} onSwitch={setHidden} />
         <SettingRow
           testID="settings.demo"

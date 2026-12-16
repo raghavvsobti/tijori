@@ -29,6 +29,7 @@ interface SmsReaderNativeModule {
   setPrivateAlerts?(on: boolean): void;
   setWidgets?(json: string): void;
   setSecure?(on: boolean): void;
+  setAppIcon?(id: string): void;
   scheduleReminder(id: string, atMillis: number, title: string, text: string, link: string | null): void;
   cancelReminder(id: string): void;
   setWatch(senders: string[], tracking: boolean): void;
@@ -206,4 +207,9 @@ export function setSecure(on: boolean): void {
 /** Hands the home-screen widgets their numbers (see lib/home-widgets.ts). */
 export function setWidgets(json: string): void {
   droid?.setWidgets?.(json);
+}
+
+/** Switches the launcher icon to a theme from lib/app-icon.ts. Android only. */
+export function setAppIcon(id: string): void {
+  droid?.setAppIcon?.(id);
 }

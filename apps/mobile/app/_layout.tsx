@@ -7,6 +7,7 @@ import { ThemeProvider, useTheme } from '../lib/theme';
 import { isTestMode } from '../lib/test-mode';
 import { NativeSmsInbox } from '../lib/native-sms-inbox';
 import { NativeUpiInbox } from '../lib/native-upi-inbox';
+import { AppIconSync } from '../lib/app-icon-sync';
 import { NativeAlertWatch } from '../lib/native-alerts';
 import { ReminderSync } from '../lib/reminder-sync';
 import { PriceSync } from '../lib/price-sync';
@@ -28,6 +29,7 @@ export default function RootLayout() {
       {TestHarness ? <TestHarness /> : null}
       <NativeSmsInbox />
       <NativeUpiInbox />
+      <AppIconSync />
       <NativeAlertWatch />
       <ReminderSync />
       <PriceSync />
@@ -46,6 +48,7 @@ export default function RootLayout() {
             <Stack.Screen name="audit" options={{ presentation: 'modal' }} />
             <Stack.Screen name="claude" options={{ presentation: 'modal' }} />
             <Stack.Screen name="lock-door" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="app-icon" options={{ presentation: 'modal' }} />
             <Stack.Screen name="invoices" options={{ presentation: 'modal' }} />
             <Stack.Screen name="invoice" options={{ presentation: 'modal' }} />
             <Stack.Screen name="invoice-edit" options={{ presentation: 'modal' }} />

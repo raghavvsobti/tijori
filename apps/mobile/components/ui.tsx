@@ -2,6 +2,8 @@ import { useTwoCol, useWide } from '../lib/web-frame';
 import { PersonSwitch } from './person-switch';
 import { Children, isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import { emptyIcon } from '../lib/empty-icon';
+import { useCurrentAppIcon, type AppIconId } from '../lib/app-icon';
+import { MARKS } from '../lib/app-icon-art';
 import { router, usePathname } from 'expo-router';
 import { Animated, Dimensions, Image, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text, TextInput } from './text';
@@ -35,9 +37,10 @@ export function IconTile({ name, tint, size = 32 }: { name: IconName; tint: Tone
   );
 }
 
-/** Tijori's mark: the same brass-and-green safe as the app icon, cut to the part a launcher shows. */
-export function BrandMark({ size = 34 }: { size?: number }) {
-  return <Image source={require('../assets/brand-mark.png')} accessibilityLabel="Tijori" style={{ width: size, height: size, borderRadius: size * 0.24 }} />;
+/** Tijori's mark: the same safe as the launcher icon, in the icon theme the user picked. `icon` shows one theme instead. */
+export function BrandMark({ size = 34, icon }: { size?: number; icon?: AppIconId }) {
+  const current = useCurrentAppIcon();
+  return <Image source={MARKS[icon ?? current]} accessibilityLabel="Tijori" style={{ width: size, height: size, borderRadius: size * 0.24 }} />;
 }
 
 /** A tab screen: a fixed header (Tijori mark, title, round action buttons) over scrolling content.
