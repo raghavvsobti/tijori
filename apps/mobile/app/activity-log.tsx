@@ -11,6 +11,7 @@ import { accountLabel } from '../lib/present';
 const SKIP_LABEL: Record<Extract<LogEvent, { type: 'skipped' }>['reason'], string> = {
   otp: 'OTP skipped',
   promo: 'Promo skipped',
+  upcoming: 'Upcoming payment, not counted yet',
   duplicate: 'Duplicate ignored',
   'tracking-off': 'Held back while tracking was off',
   'unknown-account': 'No matching account',

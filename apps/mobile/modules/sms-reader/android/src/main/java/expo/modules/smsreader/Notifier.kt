@@ -196,7 +196,10 @@ object Notifier {
 
   /** Cheap check before alerting from the background: mentions money and is not an OTP. The real
    *  reading happens in the app's capture pipeline when it opens. */
-  fun looksLikePayment(body: String): Boolean = MONEY.containsMatchIn(body) && !OTP.containsMatchIn(body)
+  /** Autopay and mandate notices, scheduled debits, reminders: money that has not moved yet (core's UPCOMING). */
+  private val UPCOMING = Regex("(?i)\\bwill\\s+be\\s+(?:auto[- ]?)?(?:debited|deducted|charged|paid|processed|collected)\\b|\\bto\\s+be\\s+(?:debited|deducted|charged)\\b|\\b(?:is|are|has\\s+been)\\s+scheduled\\b|\\bscheduled\\s+(?:for|on)\\b|\\bupcoming\\b|\\bpre-?debit\\b|\\bpayment\\s+reminder\\b")
+
+  fun looksLikePayment(body: String): Boolean = MONEY.containsMatchIn(body) && !OTP.containsMatchIn(body) && !UPCOMING.containsMatchIn(body)
 
   private val PAYS_CARD = Regex("(?i)\\bpayment\\s+(?:of|to|for|towards)\\s+(?:your\\s+)?(?:[a-z]+\\s+){0,2}credit\\s*card\\b|\\bcredit\\s*card\\s+(?:bill\\s+|dues?\\s+)?payment\\b|\\bcard\\s+(?:bill|dues?)\\s+payment\\b|\\btowards\\s+(?:your\\s+)?(?:[a-z]+\\s+){0,2}credit\\s*card\\b")
 

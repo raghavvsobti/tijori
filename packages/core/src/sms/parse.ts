@@ -1,6 +1,7 @@
 import { parseAmount, type CurrencyCode, type Money } from '../money/money';
 import type { RawMessage } from '../ledger/types';
 import type { BankProfile } from './profiles';
+import { isUpcoming } from './upcoming';
 
 export type ParseResult =
   | {
@@ -17,6 +18,8 @@ export type ParseResult =
   | { type: 'balanceOnly'; bank: string; last4: string; availableBalance: Money }
   | { type: 'otp'; bank: string }
   | { type: 'promo'; bank: string }
+  /** A debit announced for later (autopay, mandate, scheduled payment): no money moved yet. */
+  | { type: 'upcoming'; bank: string }
   | { type: 'unknown'; bank: string }
   | { type: 'ignored' };
 
@@ -52,6 +55,7 @@ export function parseBankSms(raw: RawMessage, profiles: readonly BankProfile[]):
   const body = raw.body.trim();
 
   if (p.otp.test(body)) return { type: 'otp', bank: p.bank };
+  if (isUpcoming(body)) return { type: 'upcoming', bank: p.bank };
   if (p.ignore?.test(body)) return { type: 'promo', bank: p.bank };
 
   for (const pat of p.patterns) {

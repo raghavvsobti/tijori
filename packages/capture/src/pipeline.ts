@@ -70,7 +70,7 @@ export interface Candidate {
 }
 
 export type LogEvent =
-  | { type: 'skipped'; reason: 'tracking-off' | 'otp' | 'promo' | 'duplicate' | 'unknown-account' | 'unreadable'; messageId: string }
+  | { type: 'skipped'; reason: 'tracking-off' | 'otp' | 'promo' | 'upcoming' | 'duplicate' | 'unknown-account' | 'unreadable'; messageId: string }
   | { type: 'captured'; messageId: string; candidateId: string }
   | { type: 'auto-saved'; messageId: string; entryId: string; ruleId: string }
   | { type: 'refund-paired'; entryId: string; originalId: string }
@@ -142,7 +142,7 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   store.saveMessage(raw);
 
   const parsed = parseBankSms(raw, ctx.profiles ?? BANK_PROFILES);
-  if (parsed.type === 'otp' || parsed.type === 'promo') return skip(ctx, raw, parsed.type);
+  if (parsed.type === 'otp' || parsed.type === 'promo' || parsed.type === 'upcoming') return skip(ctx, raw, parsed.type);
   if (parsed.type === 'ignored' || parsed.type === 'unknown') return skip(ctx, raw, 'unreadable');
 
   // A card bill payment names the card's digits, not the account's: the money leaves the bank account, not the card.
