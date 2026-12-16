@@ -1,0 +1,65 @@
+name: OTA update
+
+# Publishes a JavaScript update over the air with EAS Update.
+# A push to main publishes only when its message holds [ota]. Other pushes skip the job.
+# Needs the EXPO_TOKEN repository secret (an Expo access token).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      message:
+        description: Update message
+        required: false
+        default: Manual update
+
+concurrency:
+  group: ota-${{ contains(github.event.head_commit.message, '[ota]') && 'publish' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  ota:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ota]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Check the Expo token
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::Add the EXPO_TOKEN repository secret first."; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --node-linker=hoisted
+      - name: Who owns the token
+        working-directory: apps/mobile
+        run: npx -y eas-cli@latest whoami
+      # First run only: app.json has no project id yet, so link or create @<owner>/tijori.
+      - name: Link the EAS project
+        working-directory: apps/mobile
+        run: |
+          if grep -q '"projectId"' app.json; then echo "Project already linked."; exit 0; fi
+          npx -y eas-cli@latest init --non-interactive --force
+      - name: Configure EAS Update
+        working-directory: apps/mobile
+        run: npx -y eas-cli@latest update:configure --platform android --environment preview --non-interactive
+      # Shows what the CLI wrote, so the change goes into main by hand.
+      - name: Config changes from the CLI
+        run: git diff -- apps/mobile/app.json apps/mobile/eas.json || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eas-config
+          path: |
+            apps/mobile/app.json
+            apps/mobile/eas.json
+      - name: Publish the update
+        working-directory: apps/mobile
+        env:
+          MSG: ${{ github.event.inputs.message || github.event.head_commit.message }}
+        run: |
+          npx -y eas-cli@latest update --channel preview --environment preview --platform android \
+            --message "$(printf '%s' "$MSG" | head -n1 | sed 's/ *\[ota\]//')" --non-interactive
