@@ -6,6 +6,8 @@ import {
   findEchoSource,
   normalizeSender,
   UPI_SENDERS,
+  WALLET_SENDERS,
+  walletCardDigits,
   makeTransfer,
   findPartner,
   transferCategory,
@@ -126,12 +128,17 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   if (!ctx.trackingOn) return skip(ctx, raw, 'tracking-off');
 
   const accounts = store.accounts();
-  const bankAccounts = accounts.filter((a) => a.smsSenders.some((s) => senderMatches(s, raw.sender)));
+  // A Google Wallet notification ends with the card's digits: the card with those digits is the account.
+  const fromWallet = WALLET_SENDERS.includes(normalizeSender(raw.sender));
+  const walletDigits = fromWallet ? walletCardDigits(raw.body) : undefined;
+  const bankAccounts = fromWallet
+    ? accounts.filter((a) => a.kind !== 'cash' && (a.smsSenders.some((s) => senderMatches(s, raw.sender)) || (walletDigits !== undefined && a.last4 === walletDigits)))
+    : accounts.filter((a) => a.smsSenders.some((s) => senderMatches(s, raw.sender)));
   if (!bankAccounts.length) return skip(ctx, raw, 'unknown-account');
-  // UPI notifications are de-duplicated on the phone by notification, so two equal payments with
-  // identical wording ("X paid you ₹1.00") stay two. Bank SMS repeats are caught by text here.
-  const fromUpiApp = UPI_SENDERS.includes(normalizeSender(raw.sender));
-  if (!fromUpiApp && isDuplicate(raw, store.recentMessages())) return skip(ctx, raw, 'duplicate');
+  // UPI and Wallet notifications are de-duplicated on the phone by notification, so two equal
+  // payments with identical wording ("X paid you ₹1.00") stay two. Bank SMS repeats are caught by text here.
+  const fromApp = fromWallet || UPI_SENDERS.includes(normalizeSender(raw.sender));
+  if (!fromApp && isDuplicate(raw, store.recentMessages())) return skip(ctx, raw, 'duplicate');
   store.saveMessage(raw);
 
   const parsed = parseBankSms(raw, ctx.profiles ?? BANK_PROFILES);
@@ -143,6 +150,9 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   const account =
     paysCard && parsed.type === 'transaction' && parsed.direction === 'debit' ? payingAccount(bankAccounts, raw.body, paysCard.cardLast4) : (bankAccounts.find((a) => !parsed.last4 || a.last4 === parsed.last4) ?? bankAccounts[0]!);
 
+  // A tap abroad shows the foreign amount. The bank's SMS gives the amount the card was charged, so leave it to that.
+  if (fromWallet && parsed.type === 'transaction' && parsed.amount.currency !== account.currency) return skip(ctx, raw, 'unreadable');
+
   if (parsed.type === 'balanceOnly') {
     runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
     return 'balance-checked';
@@ -150,7 +160,7 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
 
   const signed: Money = { ...parsed.amount, minor: parsed.direction === 'debit' ? -parsed.amount.minor : parsed.amount.minor };
 
-  // A GPay or PhonePe notification and the bank's SMS for one payment are the same money.
+  // A GPay, PhonePe or Google Wallet notification and the bank's SMS for one payment are the same money.
   const byId = new Map(store.recentMessages().map((m) => [m.id, m]));
   const earlier = [
     ...store.candidates().map((c) => ({ accountId: c.accountId, amountMinor: c.money.minor, raw: byId.get(c.rawMessageId) })),

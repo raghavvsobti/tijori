@@ -10,6 +10,7 @@ export * from './sms/profiles';
 export * from './sms/parse';
 export * from './sms/generic';
 export * from './sms/upi';
+export * from './sms/wallet';
 export * from './sms/dedupe';
 export * from './sms/card-payment';
 export * from './rules/rules';

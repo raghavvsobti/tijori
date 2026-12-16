@@ -76,7 +76,7 @@ export function addSmsReceivedListener(listener: (message: SmsMessage) => void):
 }
 
 /** A UPI app's payment notification, shaped like an SMS so the same pipeline reads it: the sender
- *  is the app's fixed ID (GPAY, PHONEPE, ...) from @tijori/core's UPI_APPS. */
+ *  is the app's fixed ID (GPAY, PHONEPE, GWALLET, ...) from @tijori/core's UPI_APPS and WALLET_APPS. */
 export interface UpiNotification extends SmsMessage {
   packageName: string;
 }

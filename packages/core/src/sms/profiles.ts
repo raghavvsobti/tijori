@@ -2,7 +2,7 @@ import type { CurrencyCode } from '../money/money';
 
 /**
  * A bank profile is data, not code: sender IDs plus ordered patterns.
- * Named groups: amount, merchant, last4, balance. Adding a bank = adding a profile + golden tests.
+ * Named groups: amount, merchant, last4, balance, and currency (AED, USD, INR or a symbol) when one message type names its own. Adding a bank = adding a profile + golden tests.
  */
 export interface SmsPattern {
   direction: 'debit' | 'credit';
@@ -19,6 +19,8 @@ export interface BankProfile {
   currency: CurrencyCode;
   otp: RegExp;
   promo: RegExp;
+  /** Checked before the patterns: a message such as a declined payment, which names an amount but moved no money. Read as promo. */
+  ignore?: RegExp;
   balanceOnly?: RegExp;
   patterns: SmsPattern[];
   /** Available balance appended to transaction messages. */
@@ -48,9 +50,7 @@ export const BANK_PROFILES: BankProfile[] = [
     currency: 'AED',
     otp: /\bOTP\b/i,
     promo: /cashback|offer|T&C/i,
-    patterns: [
-      { direction: 'debit', regex: new RegExp(String.raw`Txn of ${AMT} AED done via Mashreq card xx(?<last4>\d{4}) at (?<merchant>.+?) on`, 'i') },
-    ],
+    patterns: [{ direction: 'debit', regex: new RegExp(String.raw`Txn of ${AMT} AED done via Mashreq card xx(?<last4>\d{4}) at (?<merchant>.+?) on`, 'i') }],
   },
   {
     bank: 'Chase',
@@ -59,9 +59,7 @@ export const BANK_PROFILES: BankProfile[] = [
     otp: /\b(OTP|one-time code)\b/i,
     promo: /offer|rewards bonus/i,
     balanceOnly: /available balance on account ending (?<last4>\d{4}) is \$(?<balance>[\d,]+\.\d{2})/i,
-    patterns: [
-      { direction: 'debit', regex: new RegExp(String.raw`Chase: \$${AMT} transaction at (?<merchant>.+?) on card ending (?<last4>\d{4})`, 'i') },
-    ],
+    patterns: [{ direction: 'debit', regex: new RegExp(String.raw`Chase: \$${AMT} transaction at (?<merchant>.+?) on card ending (?<last4>\d{4})`, 'i') }],
   },
   {
     bank: 'HDFC',

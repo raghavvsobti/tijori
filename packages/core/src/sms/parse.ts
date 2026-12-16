@@ -1,4 +1,4 @@
-import { parseAmount, type Money } from '../money/money';
+import { parseAmount, type CurrencyCode, type Money } from '../money/money';
 import type { RawMessage } from '../ledger/types';
 import type { BankProfile } from './profiles';
 
@@ -33,6 +33,15 @@ export function senderMatches(a: string, b: string): boolean {
   return normalizeSender(a) === normalizeSender(b);
 }
 
+/** The currency a message names, as the profile's `currency` group caught it. Undefined for one Tijori does not keep. */
+function currencyNamed(text: string): CurrencyCode | undefined {
+  const t = text.trim().toUpperCase().replace(/\.$/, '');
+  if (t === 'AED') return 'AED';
+  if (t === 'USD' || t === '$' || t === 'US$') return 'USD';
+  if (t === 'INR' || t === 'RS' || t === '₹') return 'INR';
+  return undefined;
+}
+
 export function findProfile(sender: string, profiles: readonly BankProfile[]): BankProfile | undefined {
   return profiles.find((p) => p.senders.some((x) => senderMatches(x, sender)));
 }
@@ -43,15 +52,18 @@ export function parseBankSms(raw: RawMessage, profiles: readonly BankProfile[]):
   const body = raw.body.trim();
 
   if (p.otp.test(body)) return { type: 'otp', bank: p.bank };
+  if (p.ignore?.test(body)) return { type: 'promo', bank: p.bank };
 
   for (const pat of p.patterns) {
     const g = pat.regex.exec(body)?.groups;
     if (!g?.amount) continue;
+    const currency = g.currency ? currencyNamed(g.currency) : p.currency;
+    if (!currency) continue;
     const result: Extract<ParseResult, { type: 'transaction' }> = {
       type: 'transaction',
       bank: p.bank,
       direction: pat.direction,
-      amount: parseAmount(g.amount, p.currency),
+      amount: parseAmount(g.amount, currency),
     };
     const merchant = pat.merchant ?? g.merchant?.trim();
     if (merchant) result.merchant = merchant;

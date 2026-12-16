@@ -10,14 +10,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Reads payment notifications from UPI apps (Google Pay, PhonePe, Paytm, BHIM) once the user turns
+ * Reads payment notifications from UPI apps (Google Pay, PhonePe, Paytm, BHIM) and Google Wallet
+ * card taps once the user turns
  * on Notification access for Tijori. Nothing else is read: every other app is ignored here.
  * While the app is open, each one goes straight to JS. Otherwise it waits in a small queue that
  * the app drains next time it opens.
  */
 class UpiNotificationListener : NotificationListenerService() {
   override fun onNotificationPosted(sbn: StatusBarNotification) {
-    if (sbn.packageName !in UPI_PACKAGES) return
+    if (sbn.packageName !in UPI_PACKAGES && sbn.packageName !in WALLET_PACKAGES) return
     val n = notificationText(sbn) ?: return
     // Apps re-post a notification when they update it. Same notification, same text: read once.
     // A new payment is a new notification (new key or new time), even with identical wording.
@@ -30,10 +31,12 @@ class UpiNotificationListener : NotificationListenerService() {
       live(n) // a nudge: the app drains the queue
     } else {
       val body = n["body"] as String
-      // UPI apps are the user's own, so alert without waiting for a linked account.
+      // UPI apps and Wallet are the user's own, so alert without waiting for a linked account.
       if (Notifier.isTracking(applicationContext) && Notifier.looksLikePayment(body)) {
-        val sound = Notifier.soundFor(body)
-        Notifier.show(applicationContext, Notifier.titleFor(sound, "New UPI payment"), Notifier.preview(body), sound = sound)
+        // A Wallet notification is always a card purchase: money out.
+        val wallet = sbn.packageName in WALLET_PACKAGES
+        val sound = if (wallet) "debit" else Notifier.soundFor(body)
+        Notifier.show(applicationContext, if (wallet) "New card payment" else Notifier.titleFor(sound, "New UPI payment"), Notifier.preview(body), sound = sound)
       }
     }
   }
@@ -45,6 +48,8 @@ class UpiNotificationListener : NotificationListenerService() {
       "net.one97.paytm",
       "in.org.npci.upiapp",
     )
+    /** Google Wallet: one notification per tap-to-pay purchase. */
+    val WALLET_PACKAGES = setOf("com.google.android.apps.walletnfcrel")
     private const val PREFS = "tijori_upi_queue"
     private const val KEY = "items"
     private const val MAX = 200

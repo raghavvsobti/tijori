@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
-import { UPI_APPS } from '@tijori/core';
+import { UPI_APPS, WALLET_APPS } from '@tijori/core';
 import { Card, GroupLabel, Icon, NavLink, PrimaryButton, Row, SheetScreen } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { accountLabel } from '../lib/present';
@@ -11,7 +11,7 @@ import { useTheme } from '../lib/theme';
 import { isNotificationAccessGranted, lastUpiNotification, openNotificationAccessSettings } from '../modules/sms-reader';
 import { whenLabel } from '../lib/present';
 
-/** Google Pay, PhonePe, Paytm and BHIM: turn on notification access, pick the account they pay from. */
+/** Google Pay, PhonePe, Paytm, BHIM and Google Wallet: turn on notification access, pick the account UPI pays from. */
 export default function Upi() {
   const router = useRouter();
   const { p } = useTheme();
@@ -20,6 +20,7 @@ export default function Upi() {
   const [last, setLast] = useState(lastUpiNotification());
   const linked = upiAccount(accounts);
   const banks = accounts.filter((a) => a.kind !== 'cash');
+  const tapCards = banks.filter((a) => a.last4);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/settings'));
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export default function Upi() {
   return (
     <SheetScreen testID="upi.screen" title="UPI apps" left={<NavLink label="Close" onPress={close} />}>
       <Text style={{ marginHorizontal: 4, fontSize: 15, lineHeight: 21, color: p.sub2 }}>
-        Tijori reads payment notifications from {UPI_APPS.map((a) => a.app).join(', ')}. Only these apps. If your bank also sends an SMS for the same payment, Tijori counts it once.
+        Tijori reads payment notifications from {[...UPI_APPS, ...WALLET_APPS].map((a) => a.app).join(', ')}. Only these apps. If your bank also sends an SMS for the same payment, Tijori counts it once.
       </Text>
 
       <GroupLabel>Step 1 · Notification access</GroupLabel>
@@ -83,6 +84,20 @@ export default function Upi() {
       ) : (
         <Text style={{ marginHorizontal: 4, fontSize: 13, color: p.sub }}>Pick the bank account linked to your UPI ID. Until you do, Tijori uses your first INR bank.</Text>
       )}
+
+      <GroupLabel>Google Wallet · card taps</GroupLabel>
+      {tapCards.length ? (
+        <Card>
+          {tapCards.map((a, i) => (
+            <Row key={a.id} testID={`upi.wallet.${a.last4}`} icon={a.kind === 'card' ? 'card' : 'bank'} iconTone="blue" title={accountLabel(a)} meta={`••${a.last4} · ${a.currency}`} last={i === tapCards.length - 1} />
+          ))}
+        </Card>
+      ) : null}
+      <Text testID="upi.wallet.help" style={{ marginHorizontal: 4, fontSize: 13, lineHeight: 18, color: p.sub }}>
+        {tapCards.length
+          ? 'Each tap in Google Wallet adds a spend to the card with the same last 4 digits. Taps abroad wait for the bank SMS, which has the charged amount.'
+          : 'Add the last 4 digits to a card in Accounts. Each tap in Google Wallet then adds a spend to that card.'}
+      </Text>
     </SheetScreen>
   );
 }

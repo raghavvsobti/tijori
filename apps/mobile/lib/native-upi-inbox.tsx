@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
-import { upiSenderFor, type Account } from '@tijori/core';
+import { notificationSenderFor, UPI_SENDERS, type Account } from '@tijori/core';
 import { addUpiNudgeListener, drainUpiNotifications } from '../modules/sms-reader';
 import { useAppState } from './app-state';
 import { alertIfAway } from './native-alerts';
 import { firstUpiTarget, linkUpi, upiAccount } from './upi-link';
 
 /**
- * Android only. Feeds Google Pay, PhonePe, Paytm and BHIM payment notifications into the same
- * capture pipeline as bank SMS. The native listener queues every one; this drains the queue on
+ * Android only. Feeds Google Pay, PhonePe, Paytm and BHIM payment notifications, and Google Wallet
+ * card taps, into the same capture pipeline as bank SMS. The native listener queues every one; this drains the queue on
  * launch, on each return to the app, and on each live nudge. A payment that also arrives as a bank
  * SMS is counted once (core's findEchoSource).
  */
@@ -20,11 +20,12 @@ export function NativeUpiInbox() {
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
     const drain = () => {
-      const items = drainUpiNotifications(upiSenderFor);
+      const items = drainUpiNotifications(notificationSenderFor);
       if (items.length === 0) return;
       // UPI money lands in a bank account. With none linked yet, use the first INR bank so the
       // payment is not dropped; Settings > UPI apps can change it.
-      if (!upiAccount(accountsRef.current)) {
+      // Wallet taps find their card by its digits and need no link.
+      if (items.some((n) => UPI_SENDERS.includes(n.sender)) && !upiAccount(accountsRef.current)) {
         const target = firstUpiTarget(accountsRef.current);
         if (target) linkUpi(accountsRef.current, target.id).forEach(saveAccount);
       }
