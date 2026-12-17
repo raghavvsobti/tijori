@@ -206,7 +206,7 @@ export default function Invest() {
       </Card>
 
       <Card>
-        <Row testID="invest.guidance" icon="insights" iconTone="purple" title="AI guidance" meta="Trend checks on your holdings, then ask Claude what to add, hold or trim. IPOs too." chevron onPress={() => router.push('/guidance')} last />
+        <Row testID="invest.guidance" icon="insights" iconTone="purple" title="AI guidance" meta="See which holdings are rising or falling. Ask Claude what to buy, keep or sell." chevron onPress={() => router.push('/guidance')} last />
       </Card>
 
       <Card>

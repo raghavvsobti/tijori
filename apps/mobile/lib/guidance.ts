@@ -70,6 +70,9 @@ export function technicals(closes: number[]): Technicals | null {
 
 export type Verdict = 'strong' | 'watch' | 'weak';
 
+/** Plain words for each verdict, used on screen and in the prompt. */
+export const VERDICT_WORD: Record<Verdict, string> = { strong: 'Rising', watch: 'Mixed', weak: 'Falling' };
+
 export interface HoldingInput {
   id: string;
   kind: 'stock' | 'fund';
@@ -104,54 +107,54 @@ export function judge(h: HoldingInput, tech: Technicals | null, weightPct: numbe
     if (tech.sma200 !== undefined) {
       if (tech.last > tech.sma200) {
         score += 1;
-        plus.push('Above its 200-day average: the long trend is up');
+        plus.push('Price is above its average price of the last 200 days. The long-term trend is up.');
       } else {
         score -= 1;
-        minus.push('Below its 200-day average: the long trend is down');
+        minus.push('Price is below its average price of the last 200 days. The long-term trend is down.');
       }
     }
     if (tech.sma50 !== undefined && tech.sma200 !== undefined) {
       if (tech.sma50 > tech.sma200) {
         score += 0.5;
-        plus.push('50-day average above the 200-day');
+        plus.push('The recent trend is stronger than the long-term trend.');
       } else {
         score -= 0.5;
-        minus.push('50-day average below the 200-day');
+        minus.push('The recent trend is weaker than the long-term trend.');
       }
     } else if (tech.sma50 !== undefined && tech.sma200 === undefined) {
       if (tech.last > tech.sma50) {
         score += 0.5;
-        plus.push('Above its 50-day average');
+        plus.push('Price is above its average price of the last 50 days.');
       } else {
         score -= 0.5;
-        minus.push('Below its 50-day average');
+        minus.push('Price is below its average price of the last 50 days.');
       }
     }
     if (tech.rsi14 !== undefined) {
       if (tech.rsi14 >= 70) {
         score -= 0.5;
-        note.push(`RSI ${round(tech.rsi14)}: overbought, pullbacks are common from here`);
+        note.push(`Price went up fast lately (RSI ${round(tech.rsi14)}). It often drops a little after this.`);
       } else if (tech.rsi14 <= 30) {
-        note.push(`RSI ${round(tech.rsi14)}: oversold, selling looks stretched`);
+        note.push(`Price fell fast lately (RSI ${round(tech.rsi14)}). It often bounces back a little after this.`);
       }
     }
     if (tech.fromHighPct <= -30) {
       score -= 1;
-      minus.push(`${round(-tech.fromHighPct)}% below its 52-week high`);
+      minus.push(`${round(-tech.fromHighPct)}% below its highest price this year.`);
     } else if (tech.fromHighPct >= -5) {
       score += 0.5;
-      plus.push('Near its 52-week high');
+      plus.push('Close to its highest price this year.');
     }
-    if (tech.change1yPct !== undefined) (tech.change1yPct >= 0 ? plus : minus).push(`${tech.change1yPct >= 0 ? 'Up' : 'Down'} ${round(Math.abs(tech.change1yPct))}% in a year`);
+    if (tech.change1yPct !== undefined) (tech.change1yPct >= 0 ? plus : minus).push(`${tech.change1yPct >= 0 ? 'Up' : 'Down'} ${round(Math.abs(tech.change1yPct))}% in the last year.`);
   } else {
-    note.push('No price history, so no trend check');
+    note.push('No price history found, so no trend check.');
   }
   if (h.investedMinor > 0 && gainPct <= -20) {
     score -= 0.5;
-    minus.push(`Down ${round(-gainPct)}% on what you paid`);
+    minus.push(`You are down ${round(-gainPct)}% on what you paid.`);
   }
-  if (gainPct >= 50 && tech?.rsi14 !== undefined && tech.rsi14 >= 70) note.push(`Up ${round(gainPct)}% on cost and overbought: a candidate to book some profit`);
-  if (weightPct >= 25 && h.kind === 'stock') note.push(`${round(weightPct)}% of your ${h.currency} holdings in this one share`);
+  if (gainPct >= 50 && tech?.rsi14 !== undefined && tech.rsi14 >= 70) note.push(`You are up ${round(gainPct)}% and the price rose fast lately. A good time to think about selling a part to lock in profit.`);
+  if (weightPct >= 25 && h.kind === 'stock') note.push(`${round(weightPct)}% of your ${h.currency} money is in this one share.`);
   const verdict: Verdict = !tech ? 'watch' : score >= 1.5 ? 'strong' : score <= -1 ? 'weak' : 'watch';
   const reasons = verdict === 'weak' ? [...minus, ...note, ...plus] : verdict === 'strong' ? [...plus, ...note, ...minus] : [...note, ...minus, ...plus];
   return { ...h, gainPct, weightPct, tech, verdict, reasons };
@@ -203,13 +206,13 @@ export function health(checks: HoldingCheck[], fixedByCurrency: Partial<Record<C
     const losers = mine.filter((c) => c.investedMinor > 0 && c.valueMinor < c.investedMinor).length;
     const weak = mine.filter((c) => c.verdict === 'weak').length;
     const notes: string[] = [];
-    if (top && top.weightPct >= 25 && mine.length > 1) notes.push(`${top.name} is ${round(top.weightPct)}% of it. One bad quarter there moves everything.`);
-    if (mine.length >= 4 && top3Pct >= 60) notes.push(`Top 3 holdings are ${round(top3Pct)}% of it.`);
-    if (shares >= 15) notes.push(`${shares} separate shares. Hard to track well; a few of them barely move the total.`);
-    if (weak) notes.push(`${weak} holding${weak === 1 ? '' : 's'} in a weak trend.`);
-    if (fixedMinor > 0 && equityPct >= 90) notes.push(`${round(equityPct)}% in market-linked holdings, little in fixed deposits.`);
-    if (fixedMinor > 0 && equityPct <= 20) notes.push(`Only ${round(equityPct)}% in shares and funds. Fixed deposits rarely beat inflation after tax.`);
-    if (!notes.length) notes.push('Spread looks balanced. No single holding dominates.');
+    if (top && top.weightPct >= 25 && mine.length > 1) notes.push(`${top.name} is ${round(top.weightPct)}% of your money here. If it falls, your whole portfolio falls.`);
+    if (mine.length >= 4 && top3Pct >= 60) notes.push(`Your top 3 holdings are ${round(top3Pct)}% of your money here.`);
+    if (shares >= 15) notes.push(`You hold ${shares} different shares. That is a lot to follow, and the small ones barely change your total.`);
+    if (weak) notes.push(`${weak} holding${weak === 1 ? ' is' : 's are'} falling.`);
+    if (fixedMinor > 0 && equityPct >= 90) notes.push(`${round(equityPct)}% is in shares and funds, and very little in FDs. Big market drops will hit you hard.`);
+    if (fixedMinor > 0 && equityPct <= 20) notes.push(`Only ${round(equityPct)}% is in shares and funds. FDs often grow slower than prices go up, after tax.`);
+    if (!notes.length) notes.push('Your money is well spread. No single holding is too big.');
     return { currency, totalMinor, investedMinor, gainPct: investedMinor > 0 ? pct(totalMinor, investedMinor) : 0, equityPct, fixedMinor, top, top3Pct, shares, funds, losers, notes };
   });
 }
@@ -247,7 +250,7 @@ export function guidancePrompt(checks: HoldingCheck[], healths: Health[], o: Pro
     const name = c.symbol && c.symbol !== c.name ? `${c.name} (${c.symbol})` : c.name;
     const cells = [name, c.kind === 'stock' ? 'Share' : 'Fund', `${fx(c.weightPct)}% of ${c.currency}`];
     if (o.amounts) cells.push(`${c.currency} ${money(c.valueMinor)}`, c.investedMinor ? `${c.currency} ${money(c.investedMinor)}` : 'n/a');
-    cells.push(c.investedMinor ? `${fx(c.gainPct)}%` : 'n/a', c.verdict, fx(t?.rsi14, 0), t ? `${fx(t.fromHighPct)}%` : 'n/a', t?.change1yPct !== undefined ? `${fx(t.change1yPct)}%` : 'n/a');
+    cells.push(c.investedMinor ? `${fx(c.gainPct)}%` : 'n/a', VERDICT_WORD[c.verdict], fx(t?.rsi14, 0), t ? `${fx(t.fromHighPct)}%` : 'n/a', t?.change1yPct !== undefined ? `${fx(t.change1yPct)}%` : 'n/a');
     lines.push(`| ${cells.join(' | ')} |`);
   }
   lines.push('');
@@ -261,7 +264,7 @@ export function guidancePrompt(checks: HoldingCheck[], healths: Health[], o: Pro
   if (o.residence) lines.push(`\nI live in ${o.residence}. Keep tax in mind (capital gains, holding periods, any NRI rules) when you suggest selling.`);
   lines.push('');
   lines.push('Give me:');
-  lines.push("1. For each holding: Add, Hold, Trim or Exit, with a confidence (high, medium, low) and 2 to 3 lines why, covering both fundamentals and the chart. Flag where my app's trend check is wrong.");
+  lines.push("1. For each holding: Buy more, Keep, Sell some, or Sell all, with a confidence (high, medium, low) and 2 to 3 lines why, covering both fundamentals and the chart. Flag where my app's trend check is wrong.");
   lines.push('2. The 3 best candidates to add money to right now, and the 3 best to sell or trim, ranked.');
   lines.push('3. Portfolio fixes: concentration, sector tilt, overlap between funds, too many small positions, the share of fixed deposits.');
   lines.push('4. New ideas: up to 5 listed shares or funds worth researching that fill a gap in my portfolio, with the reason and the main risk of each.');
@@ -270,7 +273,9 @@ export function guidancePrompt(checks: HoldingCheck[], healths: Health[], o: Pro
   );
   lines.push('6. What to watch in the next month: results dates, events, levels where your view changes.');
   lines.push('');
-  lines.push('Keep it practical. Use tables where they help. End with the 3 actions you would take first. I make my own decisions; treat this as research, not a recommendation I must follow.');
+  lines.push(
+    'Write in very simple English, like you are talking to a friend who is new to investing. Explain any finance word the first time you use it. Keep it practical. Use tables where they help. End with the 3 actions you would take first. I make my own decisions; treat this as research, not a recommendation I must follow.',
+  );
   return lines.join('\n');
 }
 
@@ -285,6 +290,6 @@ export function ipoPrompt(markets: string[], today: string): string {
     '3. Listed in the last 30 days: issue price, listing price, price today.',
     '4. For each open or upcoming one: business, revenue and profit trend, debt, valuation against listed peers, red flags in the offer document, and your view: apply for listing gains, apply for the long term, or skip. Give a confidence.',
     '',
-    'Say the date of each number. If something is not public yet, say so. This is research for my own decision.',
+    'Say the date of each number. If something is not public yet, say so. Write in very simple English and explain any finance word the first time you use it. This is research for my own decision.',
   ].join('\n');
 }

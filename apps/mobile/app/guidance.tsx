@@ -13,7 +13,7 @@ import { DEPOSITS_KEY, SIPS_KEY, STOCKS_KEY, type Deposit, type Sip, type Stock 
 import { foldRows, fundGroups, fundRow, stockRow } from '../lib/portfolio';
 import { fundKey, mfapiUrl, parseMfapi } from '../lib/holdings';
 import { parseSeries, yahooSymbol, type Fetcher } from '../lib/prices';
-import { checkAll, guidancePrompt, health, ipoPrompt, technicals, type HoldingCheck, type HoldingInput, type Technicals, type Verdict } from '../lib/guidance';
+import { VERDICT_WORD, checkAll, guidancePrompt, health, ipoPrompt, technicals, type HoldingCheck, type HoldingInput, type Technicals, type Verdict } from '../lib/guidance';
 
 const http = fetch as unknown as Fetcher;
 const HEADERS = { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' } };
@@ -44,9 +44,9 @@ async function fundCloses(code: string): Promise<number[]> {
 let cache: { day: string; techs: Record<string, Technicals | null> } | null = null;
 
 const LOOK: Record<Verdict, { label: string; group: string }> = {
-  weak: { label: 'Weak', group: 'Weak trend: review these first' },
-  watch: { label: 'Watch', group: 'Watch' },
-  strong: { label: 'Strong', group: 'Strong trend' },
+  weak: { label: VERDICT_WORD.weak, group: 'Falling: look at these first' },
+  watch: { label: VERDICT_WORD.watch, group: 'Mixed signals' },
+  strong: { label: VERDICT_WORD.strong, group: 'Rising' },
 };
 
 /** Investment guidance: trend and spread checks on the phone, then a prompt for the user's own Claude chat. */
@@ -125,17 +125,18 @@ export default function Guidance() {
   return (
     <SheetScreen testID="guidance.screen" title="AI guidance" left={<NavLink label="Done" onPress={() => router.back()} testID="guidance.close" />}>
       <Text style={{ fontSize: 15, lineHeight: 22, color: p.text, paddingHorizontal: 4 }}>
-        Tijori checks the trend of each holding and how your money is spread. Then it writes a prompt for Claude, which reads results, news and valuations and tells you what to add, hold or trim.
+        Tijori looks at the price of each share and fund over the last year, and shows which are rising and which are falling. Then it gives you a message to paste in Claude. Claude reads the news and company results and tells you what to
+        buy more of, keep, or sell.
       </Text>
 
       {!items.length ? (
-        <Empty testID="guidance.empty" title="No shares or funds yet" body="Add them in Investments, or connect Zerodha, Groww or a CAS. Then come back here." />
+        <Empty testID="guidance.empty" title="No shares or funds yet" body="Add them in Investments, or connect Zerodha, Groww or CAS. Then come back here." />
       ) : (
         <>
           <PrimaryButton testID="guidance.run" label={busy ? `Checking ${items.length} holdings…` : techs ? 'Check again' : `Check my ${items.length} holdings`} disabled={busy} onPress={() => void run()} />
           {techs ? (
             <Text testID="guidance.coverage" style={{ fontSize: 12, color: p.sub, paddingHorizontal: 4 }}>
-              {withData === checks.length ? `Price history found for all ${withData}.` : `Price history found for ${withData} of ${checks.length}. The rest show no trend.`}
+              {withData === checks.length ? `Found prices for all ${withData}.` : `Found prices for ${withData} of ${checks.length}. The rest have no trend.`}
             </Text>
           ) : null}
 
@@ -151,8 +152,8 @@ export default function Guidance() {
                   {[
                     h.shares ? `${h.shares} share${h.shares === 1 ? '' : 's'}` : '',
                     h.funds ? `${h.funds} fund${h.funds === 1 ? '' : 's'}` : '',
-                    h.losers ? `${h.losers} below cost` : '',
-                    h.fixedMinor ? `${Math.round(h.equityPct)}% market, ${100 - Math.round(h.equityPct)}% FDs` : '',
+                    h.losers ? `${h.losers} below what you paid` : '',
+                    h.fixedMinor ? `${Math.round(h.equityPct)}% in market, ${100 - Math.round(h.equityPct)}% in FDs` : '',
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -184,21 +185,21 @@ export default function Guidance() {
           <GroupLabel>Ask Claude</GroupLabel>
           <Card style={{ padding: 14, gap: 10 }}>
             <Text style={{ fontSize: 14, lineHeight: 20, color: p.text }}>
-              Copy the prompt, open Claude, paste it, and send. Turn on web search in Claude first, so it reads today’s prices, results and news. It runs in your own Claude plan, at no extra cost.
+              1. Copy the message.{'\n'}2. Open Claude and paste it.{'\n'}3. Turn on web search in Claude, then send.{'\n\n'}Claude reads today’s prices and news. It uses your own Claude plan, so it costs nothing extra.
             </Text>
-            <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>{techs ? 'The prompt includes the checks above.' : 'Run the check first for a better prompt. It works without it too.'}</Text>
+            <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>{techs ? 'The message includes the checks above.' : 'Tap the check button first for a better message. It works without it too.'}</Text>
           </Card>
           <Card>
-            <SettingRow testID="guidance.amounts" label="Include amounts" hint={amounts ? 'Values and what you paid go in the prompt' : 'Only weights and percentages go in the prompt'} switchValue={amounts} onSwitch={setAmounts} last />
+            <SettingRow testID="guidance.amounts" label="Include amounts" hint={amounts ? 'Your amounts go in the message' : 'Only percentages go in the message, no amounts'} switchValue={amounts} onSwitch={setAmounts} last />
           </Card>
-          <PrimaryButton testID="guidance.copy" label={copied === 'all' ? 'Copied. Paste it in Claude' : 'Copy portfolio prompt'} onPress={() => copy('all', guidancePrompt(checks, healths, { today, amounts, markets }))} />
-          <PrimaryButton testID="guidance.ipo" tone="plain" label={copied === 'ipo' ? 'Copied. Paste it in Claude' : 'Copy IPO and new listings prompt'} onPress={() => copy('ipo', ipoPrompt(markets, today))} />
+          <PrimaryButton testID="guidance.copy" label={copied === 'all' ? 'Copied. Now paste it in Claude' : 'Copy message for Claude'} onPress={() => copy('all', guidancePrompt(checks, healths, { today, amounts, markets }))} />
+          <PrimaryButton testID="guidance.ipo" tone="plain" label={copied === 'ipo' ? 'Copied. Now paste it in Claude' : 'Copy message about new IPOs'} onPress={() => copy('ipo', ipoPrompt(markets, today))} />
           <PrimaryButton testID="guidance.open" tone="plain" label="Open Claude" onPress={openClaude} />
         </>
       )}
 
       <Text testID="guidance.note" style={{ fontSize: 12, lineHeight: 17, color: p.sub, paddingHorizontal: 4 }}>
-        Research, not advice. The checks use past prices only and miss company news. Claude can be wrong or out of date. Check numbers before you buy or sell, and decide for yourself.
+        This is not financial advice. These checks only look at past prices, not company news. Claude makes mistakes too. Check the numbers yourself before you buy or sell.
       </Text>
     </SheetScreen>
   );
@@ -206,8 +207,7 @@ export default function Guidance() {
 
 function HoldingCard({ c, color, last, fmt }: { c: HoldingCheck; color: string; last: boolean; fmt: (m: number, c: CurrencyCode) => string }) {
   const { p } = useTheme();
-  const t = c.tech;
-  const facts = [`${c.weightPct.toFixed(1)}%`, c.investedMinor ? `${c.gainPct >= 0 ? '+' : ''}${c.gainPct.toFixed(1)}% on cost` : '', t?.rsi14 !== undefined ? `RSI ${Math.round(t.rsi14)}` : ''].filter(Boolean).join(' · ');
+  const facts = [`${Math.round(c.weightPct)}% of your money`, c.investedMinor ? `${c.gainPct >= 0 ? 'up' : 'down'} ${Math.abs(c.gainPct).toFixed(1)}%` : ''].filter(Boolean).join(' · ');
   return (
     <View testID={`guidance.holding.${c.id}`} style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 4, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: p.sep }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

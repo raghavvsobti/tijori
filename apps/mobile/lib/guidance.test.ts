@@ -31,17 +31,17 @@ describe('judge', () => {
     const down = judge(h('DOWN', 60, 100), technicals(falling), 10);
     expect(down.verdict).toBe('weak');
     expect(down.reasons[0]).toMatch(/200-day|below/);
-    expect(down.reasons.join(' ')).toMatch(/Down 40% on what you paid/);
+    expect(down.reasons.join(' ')).toMatch(/You are down 40% on what you paid/);
   });
 
   it('flags one share that is a big part of the portfolio', () => {
-    expect(judge(h('BIG', 100, 100), technicals(rising), 40).reasons.join(' ')).toMatch(/40% of your INR holdings/);
+    expect(judge(h('BIG', 100, 100), technicals(rising), 40).reasons.join(' ')).toMatch(/40% of your INR money is in this one share/);
   });
 
   it('says watch when there is no price history', () => {
     const c = judge(h('X', 100, 100), null, 5);
     expect(c.verdict).toBe('watch');
-    expect(c.reasons).toContain('No price history, so no trend check');
+    expect(c.reasons).toContain('No price history found, so no trend check.');
   });
 });
 
@@ -58,8 +58,8 @@ describe('portfolio', () => {
     expect(x!.top).toEqual({ name: 'A', weightPct: 60 });
     expect(x!.losers).toBe(1);
     expect(x!.equityPct).toBeCloseTo(10);
-    expect(x!.notes.join(' ')).toMatch(/A is 60%/);
-    expect(x!.notes.join(' ')).toMatch(/Only 10% in shares and funds/);
+    expect(x!.notes.join(' ')).toMatch(/A is 60% of your money here/);
+    expect(x!.notes.join(' ')).toMatch(/Only 10% is in shares and funds/);
   });
 
   it('writes a prompt with weights, and amounts only when asked', () => {
@@ -68,6 +68,8 @@ describe('portfolio', () => {
     expect(quiet).toContain('60.0% of INR');
     expect(quiet).not.toContain('600');
     expect(quiet).toMatch(/IPOs/);
+    expect(quiet).toMatch(/very simple English/);
+    expect(quiet).toContain('| Falling |');
     expect(guidancePrompt(checks, health(checks), { today: '2026-12-17', amounts: true })).toContain('INR 600');
   });
 
