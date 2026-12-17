@@ -34,8 +34,18 @@ export async function canLock(): Promise<boolean> {
   }
 }
 
+const askPhone = () => LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Tijori', cancelLabel: 'Cancel', disableDeviceFallback: false });
+
 export async function unlock(): Promise<boolean> {
-  const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Tijori', cancelLabel: 'Cancel', disableDeviceFallback: false });
+  let r = await askPhone();
+  // Android: a fingerprint sheet that closed without an answer (the app left the screen under it) leaves the
+  // phone thinking one is still up. Then every new ask ends at once with app_cancel and no sheet shows.
+  // Clear the old one and ask again.
+  if (!r.success && r.error === 'app_cancel') {
+    await LocalAuthentication.cancelAuthenticate().catch(() => undefined);
+    await new Promise((done) => setTimeout(done, 400));
+    r = await askPhone();
+  }
   return r.success;
 }
 
@@ -86,6 +96,8 @@ export function AppLock({ children }: { children: ReactNode }) {
         playUnlockHaptics();
         playOpen(open, () => setOpening(false));
       } else setFailed(true);
+    } catch {
+      setFailed(true);
     } finally {
       setScanning(false);
       // the PIN screen hands back 'active' a moment after it closes
