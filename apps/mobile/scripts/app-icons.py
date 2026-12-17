@@ -258,14 +258,14 @@ def main():
         render(svg(t, 1.5, with_bg=False, dy=-22), full, 1024)
         render(svg(t, 1.5, with_bg=False, dy=-22), f'assets/icons/{tid}-mark.png', 384)
         # Adaptive: launchers show the middle 72 of 108 units, and may mask it to a circle.
-        render(svg(t, 0.8, with_bg=False, dy=-10), f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png', 432)
+        render(svg(t, 0.97, with_bg=False, dy=-12), f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png', 432)
         Image.open(full).resize((192, 192), Image.LANCZOS).save(f'{res}/mipmap-nodpi/tijori_icon_{tid}.png')
         with open(f'{res}/mipmap-anydpi-v26/tijori_icon_{tid}.xml', 'w') as f:
             f.write(ADAPTIVE.format(id=tid))
         if tid == DEFAULT:
             Image.open(full).save('assets/icon.png')
             Image.open(f'assets/icons/{tid}-mark.png').save('assets/brand-mark.png')
-            render(svg(t, 0.8, with_bg=False, dy=-10), 'assets/adaptive-icon.png', 1024)
+            render(svg(t, 0.97, with_bg=False, dy=-12), 'assets/adaptive-icon.png', 1024)
         print('drew', tid)
 
 
