@@ -67,6 +67,24 @@ export async function shareText(name: string, text: string, mime: string): Promi
   await withoutLock(() => Sharing.shareAsync(f.uri, { mimeType: mime, dialogTitle: name }));
 }
 
+/** Saves bytes as a file and opens the share sheet. On the web it downloads the file. */
+export async function shareBytes(name: string, bytes: Uint8Array, mime: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return;
+  }
+  const f = new File(Paths.cache, name);
+  if (f.exists) f.delete();
+  f.create();
+  await f.write(bytes);
+  await withoutLock(() => Sharing.shareAsync(f.uri, { mimeType: mime, dialogTitle: name, UTI: 'org.openxmlformats.spreadsheetml.sheet' }));
+}
+
 /** Prints the HTML to a PDF file and opens the share sheet for it. */
 export async function sharePdf(name: string, html: string): Promise<void> {
   if (Platform.OS === 'web') return;

@@ -293,3 +293,8 @@ export function ipoPrompt(markets: string[], today: string): string {
     'Say the date of each number. If something is not public yet, say so. Write in very simple English and explain any finance word the first time you use it. This is research for my own decision.',
   ].join('\n');
 }
+
+/** Price checks of the day, kept while the app runs so reopening AI guidance or exporting does not fetch again. */
+let dayChecks: { day: string; techs: Record<string, Technicals | null> } | null = null;
+export const todaysTechs = (day: string): Record<string, Technicals | null> | null => (dayChecks?.day === day ? dayChecks.techs : null);
+export const keepTechs = (day: string, techs: Record<string, Technicals | null>): void => void (dayChecks = { day, techs });

@@ -12,8 +12,9 @@ import { todayIso } from '../lib/plans';
 import { DEPOSITS_KEY, SIPS_KEY, STOCKS_KEY, type Deposit, type Sip, type Stock } from '../lib/investments';
 import { foldRows, fundGroups, fundRow, stockRow } from '../lib/portfolio';
 import { fundKey, mfapiUrl, parseMfapi } from '../lib/holdings';
+import { shareInvestments } from '../lib/invest-export-share';
 import { parseSeries, yahooSymbol, type Fetcher } from '../lib/prices';
-import { VERDICT_WORD, checkAll, guidancePrompt, health, ipoPrompt, technicals, type HoldingCheck, type HoldingInput, type Technicals, type Verdict } from '../lib/guidance';
+import { VERDICT_WORD, checkAll, guidancePrompt, health, ipoPrompt, keepTechs, technicals, todaysTechs, type HoldingCheck, type HoldingInput, type Technicals, type Verdict } from '../lib/guidance';
 
 const http = fetch as unknown as Fetcher;
 const HEADERS = { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' } };
@@ -40,9 +41,6 @@ async function fundCloses(code: string): Promise<number[]> {
   }
 }
 
-/** Price checks of the day, kept while the app runs so reopening the screen does not fetch again. */
-let cache: { day: string; techs: Record<string, Technicals | null> } | null = null;
-
 const LOOK: Record<Verdict, { label: string; group: string }> = {
   weak: { label: VERDICT_WORD.weak, group: 'Falling: look at these first' },
   watch: { label: VERDICT_WORD.watch, group: 'Mixed signals' },
@@ -58,10 +56,11 @@ export default function Guidance() {
   const [sips] = usePersisted<Sip[]>(settings, SIPS_KEY, []);
   const [deposits] = usePersisted<Deposit[]>(settings, DEPOSITS_KEY, []);
   const today = todayIso();
-  const [techs, setTechs] = useState<Record<string, Technicals | null> | null>(cache?.day === today ? cache.techs : null);
+  const [techs, setTechs] = useState<Record<string, Technicals | null> | null>(todaysTechs(today));
   const [busy, setBusy] = useState(false);
   const [amounts, setAmounts] = useState(false);
   const [copied, setCopied] = useState('');
+  const [saving, setSaving] = useState(false);
 
   // One line per holding. Funds held in two places (a folio and demat) count once.
   const { items, codeOf, stockOf } = useMemo(() => {
@@ -104,7 +103,7 @@ export default function Guidance() {
         out[h.id] = technicals(closes);
       }),
     );
-    cache = { day: today, techs: out };
+    keepTechs(today, out);
     setTechs(out);
     setBusy(false);
   };
@@ -195,6 +194,24 @@ export default function Guidance() {
           <PrimaryButton testID="guidance.copy" label={copied === 'all' ? 'Copied. Now paste it in Claude' : 'Copy message for Claude'} onPress={() => copy('all', guidancePrompt(checks, healths, { today, amounts, markets }))} />
           <PrimaryButton testID="guidance.ipo" tone="plain" label={copied === 'ipo' ? 'Copied. Now paste it in Claude' : 'Copy message about new IPOs'} onPress={() => copy('ipo', ipoPrompt(markets, today))} />
           <PrimaryButton testID="guidance.open" tone="plain" label="Open Claude" onPress={openClaude} />
+
+          <GroupLabel>Excel file</GroupLabel>
+          <Card style={{ padding: 14, gap: 6 }}>
+            <Text style={{ fontSize: 14, lineHeight: 20, color: p.text }}>All your shares, funds and FDs in one Excel file, with totals by group.</Text>
+            <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>{techs ? 'The file shows the rising and falling checks above.' : 'Tap the check button first to add rising and falling to the file.'}</Text>
+          </Card>
+          <PrimaryButton
+            testID="guidance.excel"
+            tone="plain"
+            label={saving ? 'Making the file…' : 'Save as Excel file'}
+            disabled={saving}
+            onPress={() => {
+              setSaving(true);
+              void shareInvestments(stocks, sips, deposits, today)
+                .catch(() => undefined)
+                .finally(() => setSaving(false));
+            }}
+          />
         </>
       )}
 
