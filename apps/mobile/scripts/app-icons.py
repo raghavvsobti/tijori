@@ -3,7 +3,7 @@
 
 Writes, per theme:
   assets/icons/<id>-mark.png            384 in-app brand mark (safe fills more of it)
-  modules/sms-reader/android/src/main/res/drawable-nodpi/tijori_icon_<id>_fg.png / _bg.png   adaptive layers
+  modules/sms-reader/android/src/main/res/drawable-nodpi/tijori_icon_<id>_fg.png   adaptive foreground (the background is transparent: just the safe)
   modules/sms-reader/android/src/main/res/mipmap-nodpi/tijori_icon_<id>.png                  pre-Android-8 icon
   modules/sms-reader/android/src/main/res/mipmap-anydpi-v26/tijori_icon_<id>.xml             adaptive icon
 The default theme also becomes assets/icon.png, adaptive-icon.png, adaptive-icon-bg.png and brand-mark.png.
@@ -177,7 +177,7 @@ def glint(x, y, r):
 def safe(t):
     """The safe, drawn around (0,0) with a 600 wide body."""
     s = ['<g>']
-    s.append('<rect x="-290" y="-262" width="580" height="590" rx="120" fill="#000" fill-opacity="0.75" filter="url(#shadow)"/>')
+    s.append('<rect x="-290" y="-262" width="580" height="590" rx="120" fill="#000" fill-opacity="0.45" filter="url(#shadow)"/>')
     # Feet.
     s.append('<rect x="-230" y="282" width="78" height="34" rx="9" fill="url(#trimH)" stroke="#000" stroke-opacity="0.45" stroke-width="2"/>')
     s.append('<rect x="152" y="282" width="78" height="34" rx="9" fill="url(#trimH)" stroke="#000" stroke-opacity="0.45" stroke-width="2"/>')
@@ -241,7 +241,7 @@ def render(src, out, size):
 
 ADAPTIVE = '''<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-  <background android:drawable="@drawable/tijori_icon_{id}_bg"/>
+  <background android:drawable="@android:color/transparent"/>
   <foreground android:drawable="@drawable/tijori_icon_{id}_fg"/>
 </adaptive-icon>
 '''
@@ -255,19 +255,17 @@ def main():
     for tid in only:
         t = THEMES[tid]
         full = os.path.join(tempfile.gettempdir(), f'tijori-icon-{tid}.png')
-        render(svg(t, 1.0, dy=-14), full, 1024)
-        render(svg(t, 1.32, dy=-16), f'assets/icons/{tid}-mark.png', 384)
+        render(svg(t, 1.5, with_bg=False, dy=-22), full, 1024)
+        render(svg(t, 1.5, with_bg=False, dy=-22), f'assets/icons/{tid}-mark.png', 384)
         # Adaptive: launchers show the middle 72 of 108 units, and may mask it to a circle.
-        render(svg(t, 0.74, with_bg=False, dy=-8), f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png', 432)
-        render(svg(t, 1, with_safe=False), f'{res}/drawable-nodpi/tijori_icon_{tid}_bg.png', 432)
+        render(svg(t, 0.8, with_bg=False, dy=-10), f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png', 432)
         Image.open(full).resize((192, 192), Image.LANCZOS).save(f'{res}/mipmap-nodpi/tijori_icon_{tid}.png')
         with open(f'{res}/mipmap-anydpi-v26/tijori_icon_{tid}.xml', 'w') as f:
             f.write(ADAPTIVE.format(id=tid))
         if tid == DEFAULT:
             Image.open(full).save('assets/icon.png')
             Image.open(f'assets/icons/{tid}-mark.png').save('assets/brand-mark.png')
-            render(svg(t, 0.74, with_bg=False, dy=-8), 'assets/adaptive-icon.png', 1024)
-            render(svg(t, 1, with_safe=False), 'assets/adaptive-icon-bg.png', 1024)
+            render(svg(t, 0.8, with_bg=False, dy=-10), 'assets/adaptive-icon.png', 1024)
         print('drew', tid)
 
 

@@ -40,7 +40,7 @@ export function IconTile({ name, tint, size = 32 }: { name: IconName; tint: Tone
 /** Tijori's mark: the same safe as the launcher icon, in the icon theme the user picked. `icon` shows one theme instead. */
 export function BrandMark({ size = 34, icon }: { size?: number; icon?: AppIconId }) {
   const current = useCurrentAppIcon();
-  return <Image source={MARKS[icon ?? current]} accessibilityLabel="Tijori" style={{ width: size, height: size, borderRadius: size * 0.24 }} />;
+  return <Image source={MARKS[icon ?? current]} accessibilityLabel="Tijori" style={{ width: size, height: size }} />;
 }
 
 /** A tab screen: a fixed header (Tijori mark, title, round action buttons) over scrolling content.
