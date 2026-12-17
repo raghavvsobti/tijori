@@ -242,6 +242,7 @@ export default function Settings() {
             onPress={() => router.push('/lock-door')}
           />
         ) : null}
+        <SettingRow testID="settings.updates" icon="refresh" iconTone="blue" label="App updates" hint="See which version runs, and get the newest now" onPress={() => router.push('/app-updates')} />
         <SettingRow
           testID="settings.appIcon"
           icon="metal"
