@@ -12,7 +12,6 @@ import { todayIso } from '../lib/plans';
 import { DEPOSITS_KEY, SIPS_KEY, STOCKS_KEY, type Deposit, type Sip, type Stock } from '../lib/investments';
 import { foldRows, fundGroups, fundRow, stockRow } from '../lib/portfolio';
 import { fundKey, mfapiUrl, parseMfapi } from '../lib/holdings';
-import { shareInvestments } from '../lib/invest-export-share';
 import { parseSeries, yahooSymbol, type Fetcher } from '../lib/prices';
 import { VERDICT_WORD, checkAll, guidancePrompt, health, ipoPrompt, keepTechs, technicals, todaysTechs, type HoldingCheck, type HoldingInput, type Technicals, type Verdict } from '../lib/guidance';
 
@@ -60,7 +59,6 @@ export default function Guidance() {
   const [busy, setBusy] = useState(false);
   const [amounts, setAmounts] = useState(false);
   const [copied, setCopied] = useState('');
-  const [saving, setSaving] = useState(false);
 
   // One line per holding. Funds held in two places (a folio and demat) count once.
   const { items, codeOf, stockOf } = useMemo(() => {
@@ -197,21 +195,10 @@ export default function Guidance() {
 
           <GroupLabel>Excel file</GroupLabel>
           <Card style={{ padding: 14, gap: 6 }}>
-            <Text style={{ fontSize: 14, lineHeight: 20, color: p.text }}>All your shares, funds and FDs in one Excel file, with totals by group.</Text>
+            <Text style={{ fontSize: 14, lineHeight: 20, color: p.text }}>Pick FDs, funds, stocks and more. Get one Excel file with totals by group.</Text>
             <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>{techs ? 'The file shows the rising and falling checks above.' : 'Tap the check button first to add rising and falling to the file.'}</Text>
           </Card>
-          <PrimaryButton
-            testID="guidance.excel"
-            tone="plain"
-            label={saving ? 'Making the file…' : 'Save as Excel file'}
-            disabled={saving}
-            onPress={() => {
-              setSaving(true);
-              void shareInvestments(stocks, sips, deposits, today)
-                .catch(() => undefined)
-                .finally(() => setSaving(false));
-            }}
-          />
+          <PrimaryButton testID="guidance.excel" tone="plain" label="Save as Excel file" onPress={() => router.push('/export-invest')} />
         </>
       )}
 

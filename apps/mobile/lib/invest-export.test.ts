@@ -80,8 +80,37 @@ describe('investments export', () => {
     expect(String(bse[10]!.v)).toMatch(/^50 units\. /);
   });
 
+  it('puts FDs, property and gold in Holdings, and leaves out the kinds not picked', () => {
+    const properties = [{ id: 'p1', name: 'Flat in Pune', kind: 'Apartment' as const, currency: 'INR' as const, boughtMinor: 50_00_000_00, valueMinor: 70_00_000_00, photos: [], docs: [] }];
+    const assets = [
+      { id: 'a1', name: 'Gold coins', kind: 'Gold' as const, currency: 'INR' as const, valueMinor: 3_00_000_00, investedMinor: 2_00_000_00, grams: 25 },
+      { id: 'a2', name: 'EPF', kind: 'PF / PPF' as const, currency: 'INR' as const, valueMinor: 9_00_000_00 },
+    ];
+    const all = investmentSheets({ stocks, sips, deposits, properties, assets, today: '2026-12-17' })[0]!;
+    const labels = all.rows.map((r) => r[0]?.v);
+    expect(labels).toEqual(expect.arrayContaining(['HDFC Bank FD', 'Flat in Pune', 'Gold coins', 'EPF']));
+    const fd = all.rows.find((r) => r[0]?.v === 'HDFC Bank FD')!;
+    expect(fd[3]!.v).toBe('Fixed deposits');
+    expect(fd[9]!.v).toBe('Fixed rate');
+    expect(Number(fd[5]!.v)).toBeGreaterThan(Number(fd[4]!.v));
+
+    const some = investmentSheets({ stocks, sips, deposits, properties, assets, kinds: ['sips', 'metals'], today: '2026-12-17' });
+    expect(some.map((x) => x.name)).toEqual(['Holdings', 'Summary', 'Notes']);
+    const got = some[0]!.rows
+      .slice(4)
+      .map((r) => r[1]?.v)
+      .filter(Boolean);
+    expect(new Set(got)).toEqual(new Set(['Fund', 'Gold']));
+  });
+
   it('writes a zip that starts like an xlsx', () => {
-    const bytes = investmentWorkbook({ stocks, sips, deposits, today: '2026-12-17' });
+    const bytes = investmentWorkbook({
+      stocks,
+      sips,
+      deposits,
+      properties: [{ id: 'p1', name: 'Flat in Pune', kind: 'Apartment', currency: 'INR', boughtMinor: 50_00_000_00, valueMinor: 70_00_000_00, photos: [], docs: [] }],
+      today: '2026-12-17',
+    });
     expect([...bytes.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
     expect(exportFileName('2026-12-17')).toBe('Tijori investments 17 Dec 2026.xlsx');
     if (process.env.TIJORI_XLSX_OUT) writeFileSync(process.env.TIJORI_XLSX_OUT, bytes);

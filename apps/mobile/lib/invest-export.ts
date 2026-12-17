@@ -1,7 +1,8 @@
 import type { CurrencyCode, IsoDate } from '@tijori/core';
 import { dayMonthYear } from './calendar';
+import { isMetal, type AssetKind, type OtherAsset, type Property } from './assets';
 import { fundKey, isEtf } from './holdings';
-import { depositHeld, depositMaturity, depositNow, type Deposit, type Sip, type Stock } from './investments';
+import { depositHeld, depositMaturity, depositNow, depositProgress, type Deposit, type Sip, type Stock } from './investments';
 import { foldRows, fundGroups, fundRow, stockRow, type HoldingRow } from './portfolio';
 import { VERDICT_WORD, type HoldingCheck } from './guidance';
 import { workbook, type Cell, type Look, type Sheet } from './xlsx';
@@ -16,7 +17,20 @@ export function holdingLines(stocks: readonly Stock[], sips: readonly Sip[]): Ho
   return [...stocks.map(stockRow), ...funds].filter((r) => r.current > 0 || r.invested > 0);
 }
 
-export type Kind = 'Share' | 'ETF' | 'Fund';
+export type Kind = 'Share' | 'ETF' | 'Fund' | 'FD' | 'RD' | 'Property' | AssetKind;
+
+/** The kinds of investment the user can pick before exporting, the same as on the Investments screen. */
+export type ExportKind = 'deposits' | 'sips' | 'stocks' | 'property' | 'metals' | 'other';
+export const EXPORT_KINDS: { key: ExportKind; label: string }[] = [
+  { key: 'deposits', label: 'Fixed deposits and RDs' },
+  { key: 'sips', label: 'Mutual funds' },
+  { key: 'stocks', label: 'Stocks and ETFs' },
+  { key: 'property', label: 'Property' },
+  { key: 'metals', label: 'Gold and silver' },
+  { key: 'other', label: 'PF, crypto and other' },
+];
+/** Settings key: the kinds picked for the last export. */
+export const EXPORT_KINDS_KEY = 'exportKinds';
 
 const ETF_CATEGORY: [RegExp, string][] = [
   [/JUNIOR|NEXT\s*50/i, 'Index: Next 50'],
@@ -78,7 +92,19 @@ export function labelsFor(r: Pick<HoldingRow, 'kind' | 'name' | 'code' | 'curren
 }
 
 /** Order of the groups in the summary. */
-const GROUP_ORDER = ['Index ETFs and funds', 'Mid and small cap funds', 'Flexi cap and multi asset funds', 'Other funds', 'Debt funds', 'Gold and silver', 'Shares: Tata group', 'Shares: others'];
+const GROUP_ORDER = [
+  'Fixed deposits',
+  'Property',
+  'PF, crypto and other',
+  'Index ETFs and funds',
+  'Mid and small cap funds',
+  'Flexi cap and multi asset funds',
+  'Other funds',
+  'Debt funds',
+  'Gold and silver',
+  'Shares: Tata group',
+  'Shares: others',
+];
 
 const SYMBOL: Partial<Record<CurrencyCode, string>> = { INR: '₹', USD: '$', AED: 'AED ' };
 const symbol = (c: CurrencyCode) => SYMBOL[c] ?? `${c} `;
@@ -89,17 +115,90 @@ const BLUE = '0000FF';
 const GREY = '666666';
 const HEAD: Look = { bold: true, color: 'FFFFFF', fill: '1F3A93' };
 const TOTAL = 'E8ECF8';
-const TREND_FILL: Record<string, string> = { Rising: 'C8F2E6', Mixed: 'FFF3B0', Falling: 'FFD3CC' };
+const TREND_FILL: Record<string, string> = { Rising: 'C8F2E6', Mixed: 'FFF3B0', Falling: 'FFD3CC', 'Fixed rate': 'DDEBFF', 'Daily rate': 'FFF0D6' };
 
 const t = (v: string, look?: Look): Cell => (look ? { v, look } : { v });
 const ref = (sheet: string) => `'${sheet.replace(/'/g, "''")}'!`;
 const rupees = (minor: number) => Math.round(minor) / 100;
 const div = (a: number, b: number) => (b === 0 ? 0 : a / b);
 
+/** One line of a Holdings sheet: a share, ETF, fund or deposit. Money in minor units. */
+interface Line extends Labels {
+  id: string;
+  label: string;
+  currency: CurrencyCode;
+  invested: number;
+  current: number;
+  units: number;
+  /** Set for deposits, property and other assets, which have no price trend. */
+  note?: string;
+  trend?: string;
+}
+
+/** Property as a Holdings line: what was paid and what it would sell for today. */
+export function propertyLine(x: Property): Line {
+  return {
+    id: x.id,
+    label: x.name,
+    type: 'Property',
+    category: [x.kind, x.location].filter(Boolean).join(', '),
+    group: 'Property',
+    currency: x.currency,
+    invested: x.boughtMinor ?? x.valueMinor,
+    current: x.valueMinor,
+    units: 0,
+    trend: 'Your estimate',
+    note: [x.boughtOn ? `Bought on ${dayMonthYear(x.boughtOn)}.` : '', x.loanMinor ? `Loan left: ${symbol(x.currency).trim()} ${rupees(x.loanMinor).toLocaleString('en-IN')}.` : ''].filter(Boolean).join(' '),
+  };
+}
+
+/** Gold, silver, PF, crypto and other assets as Holdings lines. */
+export function assetLine(x: OtherAsset): Line {
+  const metal = isMetal(x.kind);
+  return {
+    id: x.id,
+    label: x.name,
+    type: x.kind,
+    category: metal ? [x.grams ? `${x.grams} g` : '', x.purity ?? ''].filter(Boolean).join(', ') || x.kind : x.kind,
+    group: metal ? 'Gold and silver' : 'PF, crypto and other',
+    currency: x.currency,
+    invested: x.investedMinor ?? x.valueMinor,
+    current: x.valueMinor,
+    units: 0,
+    trend: metal ? 'Daily rate' : 'Your estimate',
+    note: x.boughtOn ? `Bought on ${dayMonthYear(x.boughtOn)}.` : '',
+  };
+}
+
+/** A deposit as a Holdings line. Its value today is what went in plus the interest earned so far. */
+export function depositLine(d: Deposit, today: IsoDate): Line {
+  const term = depositNow(d, today).term;
+  const m = depositMaturity(term);
+  const held = depositHeld(term, today);
+  const { pct } = depositProgress(d, today);
+  return {
+    id: d.id,
+    label: `${d.bank} ${d.kind}${d.ref ? ` ${d.ref}` : ''}`,
+    type: d.kind,
+    category: `${d.ratePct}% a year`,
+    group: 'Fixed deposits',
+    currency: d.currency,
+    invested: held,
+    current: held + Math.round((m.interest.minor * pct) / 100),
+    units: 0,
+    trend: 'Fixed rate',
+    note: `Matures on ${dayMonthYear(m.maturesOn)} at ${symbol(d.currency).trim()} ${rupees(m.maturityValue.minor).toLocaleString('en-IN')}.${d.autoRenew ? ' Renews by itself.' : ''}`,
+  };
+}
+
 export interface ExportInput {
   stocks: readonly Stock[];
   sips: readonly Sip[];
   deposits: readonly Deposit[];
+  properties?: readonly Property[];
+  assets?: readonly OtherAsset[];
+  /** The kinds to put in the file. All of them when absent. */
+  kinds?: readonly ExportKind[];
   /** Results of the AI guidance check, when the user ran it today. */
   checks?: readonly HoldingCheck[] | null;
   today: IsoDate;
@@ -107,9 +206,16 @@ export interface ExportInput {
 
 /** The workbook as sheets: one Holdings sheet per currency, then Summary, Fixed deposits and Notes. */
 export function investmentSheets(input: ExportInput): Sheet[] {
-  const lines = holdingLines(input.stocks, input.sips);
+  const want = (k: ExportKind) => !input.kinds || input.kinds.includes(k);
+  const withDeposits = want('deposits') && input.deposits.length > 0;
+  const lines: Line[] = [
+    ...holdingLines(want('stocks') ? input.stocks : [], want('sips') ? input.sips : []).map((r) => ({ ...r, ...labelsFor(r), label: r.kind === 'stock' ? r.code || r.name : r.name, units: r.units })),
+    ...(withDeposits ? input.deposits.map((d) => depositLine(d, input.today)) : []),
+    ...(want('property') ? (input.properties ?? []).map(propertyLine) : []),
+    ...(input.assets ?? []).filter((a) => want(isMetal(a.kind) ? 'metals' : 'other')).map(assetLine),
+  ];
   const byId = new Map((input.checks ?? []).map((c) => [c.id, c]));
-  const currencies = [...new Set([...lines.map((r) => r.currency), ...input.deposits.map((d) => d.currency)])].sort((a, b) => (a === 'INR' ? -1 : b === 'INR' ? 1 : a.localeCompare(b)));
+  const currencies = [...new Set(lines.map((r) => r.currency))].sort((a, b) => (a === 'INR' ? -1 : b === 'INR' ? 1 : a.localeCompare(b)));
   const holdingCurrencies = currencies.filter((c) => lines.some((r) => r.currency === c));
   const many = holdingCurrencies.length > 1;
   const date = dayMonthYear(input.today);
@@ -117,14 +223,11 @@ export function investmentSheets(input: ExportInput): Sheet[] {
   const sheets: Sheet[] = [];
 
   // Totals per currency, for the summary.
-  const totals = new Map<CurrencyCode, { sheet: string; first: number; last: number; rows: (HoldingRow & Labels)[]; invested: number; current: number }>();
+  const totals = new Map<CurrencyCode, { sheet: string; first: number; last: number; rows: Line[]; invested: number; current: number }>();
 
   for (const c of holdingCurrencies) {
     const name = many ? `Holdings ${c}` : 'Holdings';
-    const rows = lines
-      .filter((r) => r.currency === c)
-      .map((r) => ({ ...r, ...labelsFor(r) }))
-      .sort((a, b) => b.current - a.current);
+    const rows = lines.filter((r) => r.currency === c).sort((a, b) => b.current - a.current);
     const money: Look = { format: moneyFormat(c), border: true };
     const input$: Look = { ...money, color: BLUE };
     const pct: Look = { format: PCT, border: true };
@@ -142,11 +245,11 @@ export function investmentSheets(input: ExportInput): Sheet[] {
       const inv = rupees(r.invested);
       const cur = rupees(r.current);
       const check = byId.get(r.id);
-      const trend = !checked ? 'Not checked' : !check?.tech ? 'No price data' : VERDICT_WORD[check.verdict];
+      const trend = r.trend ? r.trend : !checked ? 'Not checked' : !check?.tech ? 'No price data' : VERDICT_WORD[check.verdict];
       const units = r.units ? `${Number(r.units.toFixed(4)).toLocaleString('en-IN')} units. ` : '';
-      const note = `${units}${check ? check.reasons.slice(0, 2).join(' ') : ''}`.trim();
+      const note = r.note ?? `${units}${check ? check.reasons.slice(0, 2).join(' ') : ''}`.trim();
       return [
-        t(r.kind === 'stock' ? r.code || r.name : r.name, cell),
+        t(r.label, cell),
         t(r.type, cell),
         t(r.category, cell),
         t(r.group, cell),
@@ -193,7 +296,9 @@ export function investmentSheets(input: ExportInput): Sheet[] {
 
   // Fixed deposits and RDs.
   const depName = 'Fixed deposits';
-  const deps = [...input.deposits].sort((a, b) => a.currency.localeCompare(b.currency) || depositMaturity(depositNow(a, input.today).term).maturesOn.localeCompare(depositMaturity(depositNow(b, input.today).term).maturesOn));
+  const deps = (withDeposits ? [...input.deposits] : []).sort(
+    (a, b) => a.currency.localeCompare(b.currency) || depositMaturity(depositNow(a, input.today).term).maturesOn.localeCompare(depositMaturity(depositNow(b, input.today).term).maturesOn),
+  );
   const depFirst = 5;
   const depLast = depFirst + deps.length - 1;
   if (deps.length) {
@@ -231,7 +336,6 @@ export function investmentSheets(input: ExportInput): Sheet[] {
   const sum: (Cell | null)[][] = [];
   for (const c of currencies) {
     const tot = totals.get(c);
-    const fds = deps.filter((d) => d.currency === c).reduce((s, d) => s + rupees(depositHeld(depositNow(d, input.today).term, input.today)), 0);
     const money: Look = { format: moneyFormat(c) };
     const s = symbol(c).trim();
     if (sum.length) sum.push([], []);
@@ -270,30 +374,12 @@ export function investmentSheets(input: ExportInput): Sheet[] {
         { f: `IF(ABS(D${totalAt}-${h}F${tot.last + 1})<1,"Matches Holdings total","Check groups")`, v: 'Matches Holdings total', look: b },
       ]);
       sum.push([], [t('By type', b)]);
-      for (const k of ['Share', 'ETF', 'Fund'] as const) {
+      for (const k of [...new Set(tot.rows.map((r) => r.type))]) {
         const cur = tot.rows.filter((r) => r.type === k).reduce((x, r) => x + rupees(r.current), 0);
         if (!cur) continue;
         const n = sum.length + 1;
         sum.push([t(k), null, null, { f: `SUMIFS(${rng('F')},${rng('B')},A${n})`, v: cur, look: money }, null, null, { f: `IF($D$${totalAt}=0,0,D${n}/$D$${totalAt})`, v: div(cur, tot.current), look: { format: PCT } }]);
       }
-    }
-    if (fds) {
-      const b: Look = { bold: true };
-      const d = ref(depName);
-      sum.push([], [t('Market money and fixed deposits', b)]);
-      const mRow = sum.length + 1;
-      const market = tot?.current ?? 0;
-      sum.push([t('Shares, funds and ETFs'), null, null, { v: market, look: { ...money, color: BLUE } }, null, null, { f: `IF(D${mRow + 2}=0,0,D${mRow}/D${mRow + 2})`, v: div(market, market + fds), look: { format: PCT } }]);
-      sum.push([
-        t('Fixed deposits and RDs'),
-        null,
-        null,
-        { f: `SUMIFS(${d}$D$${depFirst}:$D$${depLast},${d}$C$${depFirst}:$C$${depLast},"${c}")`, v: fds, look: money },
-        null,
-        null,
-        { f: `IF(D${mRow + 2}=0,0,D${mRow + 1}/D${mRow + 2})`, v: div(fds, market + fds), look: { format: PCT } },
-      ]);
-      sum.push([t('Total', b), null, null, { f: `D${mRow}+D${mRow + 1}`, v: market + fds, look: { ...money, bold: true } }, null, null, { f: `G${mRow}+G${mRow + 1}`, v: 1, look: { format: PCT, bold: true } }]);
     }
   }
   sheets.splice(holdingCurrencies.length, 0, { name: 'Summary', widths: [34, 10, 15, 17, 14, 10, 11, 24], rows: sum });
@@ -305,7 +391,13 @@ export function investmentSheets(input: ExportInput): Sheet[] {
     checked
       ? 'Price trend: Tijori compared each price with its 50 day and 200 day average, its high this year and its change in a year. Rising means most signs look good. Mixed means some good, some not. Falling means look at it first.'
       : 'Price trend: open AI guidance in Tijori and tap the check button, then export again to fill this column.',
-    deps.length ? 'Fixed deposits are on their own sheet. They are not in the Holdings totals.' : '',
+    withDeposits ? 'Fixed deposits and RDs are lines in Holdings, in the group Fixed deposits, and on their own sheet. Their value today is what went in plus the interest earned so far, before tax.' : '',
+    'Property and other assets show the value you typed in Tijori. Gold and silver follow the daily rate.',
+    input.kinds
+      ? `In this file: ${EXPORT_KINDS.filter((k) => want(k.key))
+          .map((k) => k.label.toLowerCase())
+          .join(', ')}.`
+      : '',
     'This file is for your own records. It is not financial advice.',
   ].filter(Boolean);
   sheets.push({ name: 'Notes', widths: [110], rows: [[t('Notes', { bold: true, size: 14 })], ...notes.map((n) => [t(n, { wrap: true })])] });

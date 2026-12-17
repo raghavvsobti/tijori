@@ -22,6 +22,7 @@ export const KNOWN_SETTING_KEYS = [
   'appLock',
   'lockDoor',
   'appIcon',
+  'exportKinds',
   'billSplits',
   'byaazLoans',
   'byaazInvoiceNo',

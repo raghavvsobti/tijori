@@ -8,7 +8,6 @@ import { Donut } from '../../components/charts';
 import { useAppState } from '../../lib/app-state';
 import { MARKET_CURRENCY, depositHeld, depositProgress, sipValue, stockValue, upcomingInvestments } from '../../lib/investments';
 import { todayIso } from '../../lib/plans';
-import { shareInvestments } from '../../lib/invest-export-share';
 import { COUNT_OFF_KEY, isMetal } from '../../lib/assets';
 import { usePersisted } from '../../lib/persisted';
 import { useNetWorth } from '../../lib/use-networth';
@@ -69,8 +68,6 @@ export default function Invest() {
   const pots = accounts.filter((a) => a.kind === 'pot');
   const [, setOff] = usePersisted<string[]>(settings, COUNT_OFF_KEY, []);
   const [picking, setPicking] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
   const { holdings: h, currencies, off } = useNetWorth();
   const today = todayIso();
   const [cur, setCur] = useState<CurrencyCode | null>(null);
@@ -102,18 +99,6 @@ export default function Invest() {
       .reduce((s, x) => s + x.valueMinor, 0),
   };
   const counted = (k: Kind) => !off.includes(k);
-  const exportExcel = async () => {
-    if (exporting) return;
-    setExporting(true);
-    setExportError('');
-    try {
-      await shareInvestments(h.stocks, h.sips, h.deposits, today);
-    } catch (e) {
-      setExportError(`Could not make the file. ${e instanceof Error ? e.message : ''}`.trim());
-    } finally {
-      setExporting(false);
-    }
-  };
   const paid =
     (counted('deposits') ? deposits.reduce((s, d) => s + depositHeld(d, today), 0) : 0) +
     (counted('sips') ? mine(h.sips).reduce((s, x) => s + x.investedMinor, 0) : 0) +
@@ -222,15 +207,7 @@ export default function Invest() {
 
       <Card>
         <Row testID="invest.guidance" icon="insights" iconTone="purple" title="AI guidance" meta="See which holdings are rising or falling. Ask Claude what to buy, keep or sell." chevron onPress={() => router.push('/guidance')} />
-        <Row
-          testID="invest.export"
-          icon="doc"
-          iconTone="green"
-          title={exporting ? 'Making the Excel file…' : 'Export to Excel'}
-          meta={exportError || 'All your shares, funds and FDs in one Excel file, with totals.'}
-          onPress={() => void exportExcel()}
-          last
-        />
+        <Row testID="invest.export" icon="doc" iconTone="green" title="Export to Excel" meta="Pick FDs, funds, stocks and more. Get one Excel file with totals." chevron onPress={() => router.push('/export-invest')} last />
       </Card>
 
       <Card>
