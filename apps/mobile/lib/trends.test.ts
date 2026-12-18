@@ -63,9 +63,12 @@ describe('budgetIdeas', () => {
 
 describe('spentInRows', () => {
   it('sums one currency and gives up on a mix', () => {
-    expect(spentInRows([e('2026-12-03', 100), e('2026-12-03', 250), e('2026-12-03', 900, 'x', 'transfer')])).toEqual({ minor: 350, currency: 'AED' });
-    expect(spentInRows([e('2026-12-03', 100), e('2026-12-03', 250, 'x', 'expense', 'INR')])).toBeNull();
-    expect(spentInRows([])).toBeNull();
+    expect(spentInRows([e('2026-12-03', 100), e('2026-12-03', 250), e('2026-12-03', 900, 'x', 'transfer')])).toEqual([{ minor: 350, currency: 'AED' }]);
+    expect(spentInRows([e('2026-12-03', 100), e('2026-12-03', 250, 'x', 'expense', 'INR')])).toEqual([
+      { minor: 100, currency: 'AED' },
+      { minor: 250, currency: 'INR' },
+    ]);
+    expect(spentInRows([])).toEqual([]);
   });
 });
 

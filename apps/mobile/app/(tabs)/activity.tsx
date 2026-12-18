@@ -132,9 +132,9 @@ export default function Activity() {
               <GroupLabel>{g.day}</GroupLabel>
               {(() => {
                 const sum = spentInRows(g.rows);
-                return sum && g.rows.length > 1 ? (
+                return sum.length ? (
                   <Text testID={`activity.day-total.${g.day}`} style={{ marginRight: 4, fontSize: 13, fontWeight: '600', color: p.sub }}>
-                    Spent {formatMoney(money(sum.minor, sum.currency))}
+                    Spent {sum.map((x) => formatMoney(money(x.minor, x.currency))).join(' + ')}
                   </Text>
                 ) : null;
               })()}

@@ -104,17 +104,11 @@ export function budgetIdeas(entries: readonly Entry[], budgets: readonly Budget[
     .map((r) => ({ ...r, limitMinor: roundUpNice(r.usualMinor) }));
 }
 
-/** What was spent in a list of entries, when they share one currency. Null with mixed currencies or no spending. */
-export function spentInRows(rows: readonly Entry[]): { minor: number; currency: CurrencyCode } | null {
-  let minor = 0;
-  let currency: CurrencyCode | null = null;
-  for (const e of rows) {
-    if (!isSpending(e)) continue;
-    if (currency && currency !== e.money.currency) return null;
-    currency = e.money.currency;
-    minor += -e.money.minor;
-  }
-  return currency && minor > 0 ? { minor, currency } : null;
+/** What was spent in a list of entries, one total per currency. Empty when nothing was spent. */
+export function spentInRows(rows: readonly Entry[]): { minor: number; currency: CurrencyCode }[] {
+  const by = new Map<CurrencyCode, number>();
+  for (const e of rows) if (isSpending(e)) by.set(e.money.currency, (by.get(e.money.currency) ?? 0) - e.money.minor);
+  return [...by].filter(([, minor]) => minor > 0).map(([currency, minor]) => ({ minor, currency }));
 }
 
 /**
