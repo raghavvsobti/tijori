@@ -5,7 +5,6 @@ Writes, per theme:
   assets/icons/<id>-mark.png            384 in-app brand mark (safe fills more of it)
   modules/sms-reader/android/src/main/res/drawable-nodpi/tijori_icon_<id>_fg.png   adaptive foreground (the background is transparent: just the safe)
   modules/sms-reader/android/src/main/res/mipmap-nodpi/tijori_icon_<id>.png                  pre-Android-8 icon
-  modules/sms-reader/android/src/main/res/mipmap-anydpi-v26/tijori_icon_<id>.xml             adaptive icon
 The default theme also becomes assets/icon.png, adaptive-icon.png, adaptive-icon-bg.png and brand-mark.png.
 
 Needs rsvg-convert and Pillow. Run from apps/mobile:  python3 scripts/app-icons.py
@@ -255,7 +254,7 @@ ADAPTIVE = '''<?xml version="1.0" encoding="utf-8"?>
 def main():
     only = sys.argv[1:] or list(THEMES)
     res = 'modules/sms-reader/android/src/main/res'
-    for d in ('assets/icons', f'{res}/drawable-nodpi', f'{res}/mipmap-nodpi', f'{res}/mipmap-anydpi-v26'):
+    for d in ('assets/icons', f'{res}/drawable-nodpi', f'{res}/mipmap-nodpi'):
         os.makedirs(d, exist_ok=True)
     for tid in only:
         t = THEMES[tid]
@@ -267,9 +266,9 @@ def main():
         render(svg(t, 0.86, with_bg=False, dy=-14, simple=True), f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png', 432)
         small = os.path.join(tempfile.gettempdir(), f'tijori-icon-{tid}-simple.png')
         render(svg(t, 1.5, with_bg=False, dy=-22, simple=True), small, 1024)
-        Image.open(small).resize((192, 192), Image.LANCZOS).save(f'{res}/mipmap-nodpi/tijori_icon_{tid}.png')
-        with open(f'{res}/mipmap-anydpi-v26/tijori_icon_{tid}.xml', 'w') as f:
-            f.write(ADAPTIVE.format(id=tid))
+        Image.open(small).resize((384, 384), Image.LANCZOS).save(f'{res}/mipmap-nodpi/tijori_icon_{tid}.png')
+        # No adaptive icon on purpose: some launchers (Samsung) paint its clear parts black.
+        # A plain PNG icon is shown as it is, so only the safe shows.
         if tid == DEFAULT:
             Image.open(full).save('assets/icon.png')
             Image.open(f'assets/icons/{tid}-mark.png').save('assets/brand-mark.png')
