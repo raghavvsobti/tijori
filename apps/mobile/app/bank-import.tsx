@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { Text } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -15,14 +15,32 @@ import { readXls } from '../lib/xls';
 export default function BankImport() {
   const router = useRouter();
   const { p } = useTheme();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, file } = useLocalSearchParams<{ id?: string; file?: string }>();
   const { accounts, store, replaceEntries } = useAppState();
   const acc = accounts.find((a) => a.id === id);
   const [parsed, setParsed] = useState<{ st: ParsedStatement; plan: StatementPlan } | null>(null);
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/banks'));
+  const shared = useRef('');
+  useEffect(() => {
+    if (!file || !acc || shared.current === file) return;
+    shared.current = file;
+    new File(file)
+      .arrayBuffer()
+      .then((b) => load(new Uint8Array(b)))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not read this file'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file, acc?.id]);
   if (!acc) return null;
   const fm = (minor: number) => formatMoney(money(minor, acc.currency));
+
+  const load = (bytes: Uint8Array) => {
+    if (!acc) return;
+    const isXls = bytes[0] === 0xd0 && bytes[1] === 0xcf;
+    const st = parseBankStatement(isXls ? { rows: readXls(bytes) } : { text: new TextDecoder('utf-8').decode(bytes) });
+    if (st.currency && st.currency !== acc.currency) throw new Error(`This statement is in ${st.currency}. ${acc.institution} is in ${acc.currency}.`);
+    setParsed({ st, plan: planBankImport(st, store.entries(), acc.id, acc.currency, store.recentMessages()) });
+  };
 
   const pick = async () => {
     setError('');
@@ -31,11 +49,7 @@ export default function BankImport() {
       if (Platform.OS === 'web') throw new Error('Pick the file on the phone');
       const r = await withoutLock(() => File.pickFileAsync({ mimeTypes: ['*/*'] }));
       if (r.canceled || !r.result) return;
-      const bytes = new Uint8Array(await r.result.arrayBuffer());
-      const isXls = bytes[0] === 0xd0 && bytes[1] === 0xcf;
-      const st = parseBankStatement(isXls ? { rows: readXls(bytes) } : { text: new TextDecoder('utf-8').decode(bytes) });
-      if (st.currency && st.currency !== acc.currency) throw new Error(`This statement is in ${st.currency}. ${acc.institution} is in ${acc.currency}.`);
-      setParsed({ st, plan: planBankImport(st, store.entries(), acc.id, acc.currency, store.recentMessages()) });
+      load(new Uint8Array(await r.result.arrayBuffer()));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not read this file');
     }

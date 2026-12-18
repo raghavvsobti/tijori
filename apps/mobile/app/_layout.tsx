@@ -7,6 +7,7 @@ import { ThemeProvider, useTheme } from '../lib/theme';
 import { isTestMode } from '../lib/test-mode';
 import { NativeSmsInbox } from '../lib/native-sms-inbox';
 import { NativeUpiInbox } from '../lib/native-upi-inbox';
+import { SharedFileWatch } from '../lib/shared-file-watch';
 import { AppIconSync } from '../lib/app-icon-sync';
 import { NativeAlertWatch } from '../lib/native-alerts';
 import { ReminderSync } from '../lib/reminder-sync';
@@ -30,6 +31,7 @@ export default function RootLayout() {
       <NativeSmsInbox />
       <NativeUpiInbox />
       <AppIconSync />
+      <SharedFileWatch />
       <NativeAlertWatch />
       <ReminderSync />
       <PriceSync />
@@ -52,6 +54,7 @@ export default function RootLayout() {
             <Stack.Screen name="guidance" options={{ presentation: 'modal' }} />
             <Stack.Screen name="app-updates" options={{ presentation: 'modal' }} />
             <Stack.Screen name="export-invest" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="share-in" options={{ presentation: 'modal' }} />
             <Stack.Screen name="invoices" options={{ presentation: 'modal' }} />
             <Stack.Screen name="invoice" options={{ presentation: 'modal' }} />
             <Stack.Screen name="invoice-edit" options={{ presentation: 'modal' }} />

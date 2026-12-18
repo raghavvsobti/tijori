@@ -14,7 +14,7 @@ import { FormSwitch, isDate } from '../components/form';
 import type { Entry } from '@tijori/core';
 import { accountLabel } from '../lib/present';
 import { categoryLook, tone, useTheme } from '../lib/theme';
-import { RECEIPTS_KEY, removeAttachment, takeBillPhoto, type Receipts } from '../lib/attachments';
+import { RECEIPTS_KEY, keepBill, removeAttachment, takeBillPhoto, type Receipts } from '../lib/attachments';
 import type { Attachment } from '../lib/assets';
 import { usePersisted } from '../lib/persisted';
 import { readReceipt } from '../lib/receipt';
@@ -27,19 +27,20 @@ type Kind = 'expense' | 'income';
 export default function AddLog() {
   const router = useRouter();
   const { p } = useTheme();
-  const params = useLocalSearchParams<{ account?: string; category?: string; amount?: string }>();
+  const params = useLocalSearchParams<{ account?: string; category?: string; amount?: string; merchant?: string; date?: string; bill?: string; billName?: string; billMime?: string; note?: string }>();
   const { accounts, categories, addEntry, addPastEntry, store, settings } = useAppState();
   const [receipts, setReceipts] = usePersisted<Receipts>(settings, RECEIPTS_KEY, {});
-  const [bill, setBill] = useState<Attachment | null>(null);
+  // A bill shared to Tijori arrives as a file in the cache; keep a copy so it stays with the entry.
+  const [bill, setBill] = useState<Attachment | null>(() => (params.bill ? keepBill(params.bill, params.billName ?? 'bill', params.billMime) : null));
   const [scanning, setScanning] = useState(false);
-  const [scanNote, setScanNote] = useState('');
+  const [scanNote, setScanNote] = useState(params.bill ? (params.note ?? (params.amount ? 'Filled from the bill. Check the amount before you save.' : 'Could not find the total. Type it in.')) : '');
   const [kind, setKind] = useState<Kind>('expense');
   const [accountId, setAccountId] = useState(params.account ?? accounts.find((a) => a.kind !== 'cash')?.id ?? accounts[0]?.id ?? '');
   const [amountText, setAmountText] = useState(params.amount && /^[\d.,]+$/.test(params.amount) ? params.amount : '');
-  const [merchant, setMerchant] = useState('');
+  const [merchant, setMerchant] = useState(params.merchant ?? '');
   const [categoryId, setCategoryId] = useState<string | undefined>(params.category);
   const [error, setError] = useState('');
-  const [date, setDate] = useState(nowLocal().slice(0, 10));
+  const [date, setDate] = useState(params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) && params.date <= nowLocal().slice(0, 10) ? params.date : nowLocal().slice(0, 10));
   // null until the user flips the switch: a card defaults to "not in what I owe", anything else to "already in my balance".
   const [keepChoice, setKeep] = useState<boolean | null>(null);
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];

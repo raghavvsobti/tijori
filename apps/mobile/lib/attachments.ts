@@ -8,6 +8,9 @@ import type { Attachment } from './assets';
 /** Photos and documents live in the app's own folder, so they stay even if the original is deleted. */
 const keep = (uri: string, name: string, mime?: string | null): Attachment => keepFile('attachments', uri, name, mime);
 
+/** Keeps a shared bill file (photo or PDF) in the app's own folder. */
+export const keepBill = (uri: string, name: string, mime?: string | null): Attachment => keep(uri, name, mime);
+
 export async function pickPhotos(): Promise<Attachment[]> {
   return withoutLock(async () => {
     if (Platform.OS === 'web') return [];

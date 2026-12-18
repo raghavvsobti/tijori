@@ -40,7 +40,29 @@ class SmsReaderModule : Module() {
 
     // Fires once per native-reported SMS, backlog and live alike is NOT funneled through here —
     // only new, post-registration messages are; the backlog is read once via scanInbox() instead.
-    Events("onSmsReceived", "onUpiNotification")
+    Events("onSmsReceived", "onUpiNotification", "onSharedFile")
+
+    // A file shared to Tijori while it is already open. The JS side then calls takeSharedFile().
+    OnNewIntent { intent ->
+      if (SharedFiles.streamOf(intent) != null) {
+        SharedFiles.pending = intent
+        sendEvent("onSharedFile", mapOf("at" to System.currentTimeMillis().toDouble()))
+      }
+    }
+
+    // The file from "Share > Tijori", copied into the cache, or null. Each share is handed out once.
+    AsyncFunction("takeSharedFile") {
+      val intent = SharedFiles.pending ?: appContext.currentActivity?.intent
+      SharedFiles.pending = null
+      val uri = SharedFiles.streamOf(intent) ?: return@AsyncFunction null
+      val type = intent?.type
+      intent?.action = Intent.ACTION_MAIN
+      intent?.removeExtra(Intent.EXTRA_STREAM)
+      SharedFiles.copyIn(reactContext(), uri, type)
+    }
+
+    // A file opened with Tijori (content:// or file://), copied into the cache.
+    AsyncFunction("copySharedFile") { uri: String -> SharedFiles.copyIn(reactContext(), Uri.parse(uri), null) }
 
     // UPI app notifications (Google Pay, PhonePe, Paytm, BHIM). Needs Notification access, which
     // only the user can turn on, in system settings.

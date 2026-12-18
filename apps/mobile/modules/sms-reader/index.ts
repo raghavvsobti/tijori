@@ -35,6 +35,17 @@ interface SmsReaderNativeModule {
   setWatch(senders: string[], tracking: boolean): void;
   readPdfText(uri: string, password: string): Promise<string>;
   readImageText(uri: string): Promise<string>;
+  takeSharedFile?(): Promise<SharedFile | null>;
+  copySharedFile?(uri: string): Promise<SharedFile>;
+  addListener(eventName: 'onSharedFile', listener: () => void): EventSubscription;
+}
+
+/** A file shared to Tijori from another app, copied into the app's cache. */
+export interface SharedFile {
+  uri: string;
+  name: string;
+  mime: string;
+  size: number;
 }
 
 // requireOptionalNativeModule (unlike requireNativeModule) returns null instead of throwing when
@@ -212,4 +223,20 @@ export function setWidgets(json: string): void {
 /** Switches the launcher icon to a theme from lib/app-icon.ts. Android only. */
 export function setAppIcon(id: string): void {
   droid?.setAppIcon?.(id);
+}
+
+/** The file from "Share > Tijori", once. Null when there is none or the build cannot take shares. */
+export async function takeSharedFile(): Promise<SharedFile | null> {
+  return droid?.takeSharedFile ? droid.takeSharedFile() : null;
+}
+
+/** Copies a file opened with Tijori into the cache. */
+export async function copySharedFile(uri: string): Promise<SharedFile> {
+  if (!droid?.copySharedFile) throw new Error('Opening shared files needs the newest app. Install the latest APK.');
+  return droid.copySharedFile(uri);
+}
+
+/** Calls back when a file is shared to Tijori while it is open. */
+export function onSharedFile(listener: () => void): EventSubscription | null {
+  return droid?.takeSharedFile ? droid.addListener('onSharedFile', listener) : null;
 }
