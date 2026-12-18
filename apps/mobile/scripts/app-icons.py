@@ -216,6 +216,29 @@ def safe(t, simple=False):
     return ''.join(s)
 
 
+def bleed(t):
+    """The safe's door filling the whole icon: metal to every edge, so the launcher's own shape is the safe. No clear pixels."""
+    k = 1.06
+    s = ['<rect width="1024" height="1024" fill="url(#rim)"/>', '<rect x="14" y="14" width="996" height="996" fill="url(#body)"/>']
+    s.append(f'<g transform="translate(512,512) scale({k})">')
+    s.append('<rect x="-256" y="-256" width="512" height="512" rx="82" fill="#000" fill-opacity="0.55"/>')
+    s.append('<rect x="-250" y="-250" width="500" height="500" rx="78" fill="url(#rimIn)"/>')
+    s.append('<rect x="-242" y="-242" width="484" height="484" rx="72" fill="url(#door)"/>')
+    s.append('</g>')
+    s.append(f'<g style="mix-blend-mode:overlay"><rect width="1024" height="1024" filter="url(#brushed)" opacity="{t["brushed"]}"/></g>')
+    s.append(f'<g style="mix-blend-mode:soft-light"><rect width="1024" height="1024" fill="url(#env)" opacity="{t.get("env", 0.9)}"/></g>')
+    s.append('<rect width="1024" height="1024" fill="url(#sheen)"/>')
+    s.append(f'<g transform="translate(512,512) scale({k})">')
+    s.append('<rect x="-242" y="-242" width="484" height="484" rx="72" fill="url(#recess)"/>')
+    s.append('<path d="M-150,-246 L150,-246" stroke="#fff" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round"/>')
+    for x, y in ((-200, -200), (200, -200), (-200, 200), (200, 200)):
+        s.append(bolt(x, y, 15))
+    s.append(dial(t, -70, 0, R=146, simple=True))
+    s.append(handle(160, 0, 1.0))
+    s.append('</g>')
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>{defs(t)}</defs>{"".join(s)}</svg>'
+
+
 def background(t, size=1024):
     return f'''<rect width="{size}" height="{size}" fill="url(#bg)"/>
   <circle cx="{size / 2}" cy="{size * 0.46}" r="{size * 0.52}" fill="url(#glow)"/>
@@ -245,7 +268,7 @@ def render(src, out, size):
 
 ADAPTIVE = '''<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-  <background android:drawable="@android:color/transparent"/>
+  <background android:drawable="@drawable/tijori_icon_{id}_fg"/>
   <foreground android:drawable="@drawable/tijori_icon_{id}_fg"/>
 </adaptive-icon>
 '''
@@ -254,7 +277,7 @@ ADAPTIVE = '''<?xml version="1.0" encoding="utf-8"?>
 def main():
     only = sys.argv[1:] or list(THEMES)
     res = 'modules/sms-reader/android/src/main/res'
-    for d in ('assets/icons', f'{res}/drawable-nodpi', f'{res}/mipmap-nodpi'):
+    for d in ('assets/icons', f'{res}/drawable-nodpi', f'{res}/mipmap-nodpi', f'{res}/mipmap-anydpi-v26'):
         os.makedirs(d, exist_ok=True)
     for tid in only:
         t = THEMES[tid]
@@ -262,17 +285,18 @@ def main():
         render(svg(t, 1.5, with_bg=False, dy=-22), full, 1024)
         render(svg(t, 1.5, with_bg=False, dy=-22), f'assets/icons/{tid}-mark.png', 384)
         # Adaptive: launchers show the middle 72 of 108 units, and may mask it to a circle.
-        # Scale 0.86 keeps the rounded corners inside a round mask (radius 36 of 108 units) as well as a squircle.
-        render(svg(t, 0.86, with_bg=False, dy=-14, simple=True), f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png', 432)
+        # Full bleed: launchers cut the icon to their own shape and fill clear parts (black or white), so leave none.
+        render(bleed(t), f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png', 432)
+        Image.open(f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png').convert('RGB').save(f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png')
         small = os.path.join(tempfile.gettempdir(), f'tijori-icon-{tid}-simple.png')
         render(svg(t, 1.5, with_bg=False, dy=-22, simple=True), small, 1024)
         Image.open(small).resize((384, 384), Image.LANCZOS).save(f'{res}/mipmap-nodpi/tijori_icon_{tid}.png')
-        # No adaptive icon on purpose: some launchers (Samsung) paint its clear parts black.
-        # A plain PNG icon is shown as it is, so only the safe shows.
+        with open(f'{res}/mipmap-anydpi-v26/tijori_icon_{tid}.xml', 'w') as f:
+            f.write(ADAPTIVE.format(id=tid))
         if tid == DEFAULT:
             Image.open(full).save('assets/icon.png')
             Image.open(f'assets/icons/{tid}-mark.png').save('assets/brand-mark.png')
-            render(svg(t, 0.86, with_bg=False, dy=-14, simple=True), 'assets/adaptive-icon.png', 1024)
+            render(bleed(t), 'assets/adaptive-icon.png', 1024)
         print('drew', tid)
 
 
