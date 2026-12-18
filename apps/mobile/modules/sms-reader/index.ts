@@ -36,6 +36,10 @@ interface SmsReaderNativeModule {
   readPdfText(uri: string, password: string): Promise<string>;
   readImageText(uri: string): Promise<string>;
   takeSharedFile?(): Promise<SharedFile | null>;
+  appBuild?(): number;
+  canInstallApps?(): boolean;
+  openInstallSettings?(): void;
+  installApk?(contentUri: string): void;
   copySharedFile?(uri: string): Promise<SharedFile>;
   addListener(eventName: 'onSharedFile', listener: () => void): EventSubscription;
 }
@@ -240,3 +244,12 @@ export async function copySharedFile(uri: string): Promise<SharedFile> {
 export function onSharedFile(listener: () => void): EventSubscription | null {
   return droid?.takeSharedFile ? droid.addListener('onSharedFile', listener) : null;
 }
+
+/** The installed APK's number (apk-N), or null on builds that cannot tell. */
+export const appBuild = (): number | null => (droid?.appBuild ? droid.appBuild() : null);
+/** True when this build can install a downloaded APK itself. */
+export const canInstallApk = (): boolean => !!droid?.installApk;
+/** False until the user lets Tijori install apps. */
+export const canInstallApps = (): boolean => droid?.canInstallApps?.() ?? false;
+export const openInstallSettings = (): void => droid?.openInstallSettings?.();
+export const installApk = (contentUri: string): void => droid?.installApk?.(contentUri);

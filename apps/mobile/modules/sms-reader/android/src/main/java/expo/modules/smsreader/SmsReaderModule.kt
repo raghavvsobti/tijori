@@ -61,6 +61,34 @@ class SmsReaderModule : Module() {
       SharedFiles.copyIn(reactContext(), uri, type)
     }
 
+    // The build number of the installed APK (its versionCode). CI sets it to the APK's number, apk-N.
+    Function("appBuild") {
+      val ctx = reactContext()
+      val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+      (if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()).toDouble()
+    }
+
+    // Android asks once if Tijori may install apps. False until the user allows it.
+    Function("canInstallApps") {
+      if (Build.VERSION.SDK_INT >= 26) reactContext().packageManager.canRequestPackageInstalls() else true
+    }
+
+    // Opens the setting where the user allows Tijori to install apps.
+    Function("openInstallSettings") {
+      val ctx = reactContext()
+      val i = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      ctx.startActivity(i)
+    }
+
+    // Hands a downloaded APK (as a content:// address) to Android's installer.
+    Function("installApk") { contentUri: String ->
+      val i = Intent(Intent.ACTION_VIEW)
+      i.setDataAndType(Uri.parse(contentUri), "application/vnd.android.package-archive")
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      reactContext().startActivity(i)
+    }
+
     // A file opened with Tijori (content:// or file://), copied into the cache.
     AsyncFunction("copySharedFile") { uri: String -> SharedFiles.copyIn(reactContext(), Uri.parse(uri), null) }
 

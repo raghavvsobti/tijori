@@ -8,6 +8,7 @@ import { isTestMode } from '../lib/test-mode';
 import { NativeSmsInbox } from '../lib/native-sms-inbox';
 import { NativeUpiInbox } from '../lib/native-upi-inbox';
 import { SharedFileWatch } from '../lib/shared-file-watch';
+import { UpdateBanner } from '../components/update-banner';
 import { AppIconSync } from '../lib/app-icon-sync';
 import { NativeAlertWatch } from '../lib/native-alerts';
 import { ReminderSync } from '../lib/reminder-sync';
@@ -67,6 +68,7 @@ export default function RootLayout() {
             <Stack.Screen name="afford" options={{ presentation: 'modal' }} />
             <Stack.Screen name="sms-in" options={{ animation: 'none' }} />
           </Stack>
+          <UpdateBanner />
         </AppLock>
       </Themed>
     </AppStateProvider>

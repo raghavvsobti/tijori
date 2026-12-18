@@ -6,6 +6,8 @@ import * as Updates from 'expo-updates';
 import { Text } from '../components/text';
 import { Card, GroupLabel, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
 import { useTheme } from '../lib/theme';
+import { findUpdate, installRelease } from '../lib/app-update';
+import { appBuild } from '../modules/sms-reader';
 
 /** Which app code is running (built into the APK, or an update), and a button to get the newest one now. */
 export default function AppUpdates() {
@@ -22,6 +24,7 @@ export default function AppUpdates() {
     ['From', Updates.createdAt ? Updates.createdAt.toLocaleString() : 'Unknown'],
     ['Channel', Updates.channel ?? 'None'],
     ['Version', Updates.runtimeVersion ?? 'Unknown'],
+    ['App build', appBuild()?.toString() ?? 'Older than apk-244'],
     ['Update ID', Updates.updateId ? Updates.updateId.slice(0, 8) : 'None'],
   ];
   if (Updates.isEmergencyLaunch) facts.push(['Problem', `The last update failed to start, so Tijori went back to the built-in code. ${Updates.emergencyLaunchReason ?? ''}`.trim()]);
@@ -30,6 +33,19 @@ export default function AppUpdates() {
     setBusy(true);
     setStatus('Checking…');
     try {
+      // A newer APK has everything, so look for that first.
+      const apk = await findUpdate().catch(() => null);
+      if (apk?.kind === 'apk') {
+        setStatus(`New app version ${apk.release.build}. Downloading…`);
+        const r = await installRelease(apk.release, (x) => setStatus(`Downloading the new app… ${Math.round(x * 100)}%`));
+        setStatus(r === 'allow' ? 'Allow Tijori to install apps, then tap the button again.' : r === 'browser' ? 'The download opened in your browser. Tap the file when it finishes.' : 'Android will now ask to install. Your data stays.');
+        return;
+      }
+      if (apk?.kind === 'ota') {
+        setStatus('Done. Restarting Tijori…');
+        await Updates.reloadAsync();
+        return;
+      }
       const r = await Updates.checkForUpdateAsync();
       if (!r.isAvailable) {
         setStatus(r.reason ? `No new update. Reason: ${r.reason}` : 'You have the newest version.');

@@ -60,6 +60,13 @@ jobs:
           cat >> android/app/build.gradle <<'GRADLE'
           android { lint { checkReleaseBuilds = false; abortOnError = false } }
           GRADLE
+      - name: Number the build
+        working-directory: apps/mobile/android
+        # versionCode is the APK's number (apk-N), so the app can tell when a newer APK is out.
+        run: |
+          cat >> app/build.gradle <<GRADLE
+          android { defaultConfig { versionCode ${GITHUB_RUN_NUMBER} } }
+          GRADLE
       - name: Use the release key when it exists
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
