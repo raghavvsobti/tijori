@@ -108,27 +108,28 @@ def hinge(y):
     <rect x="-18" y="-40" width="6" height="80" rx="3" fill="#fff" fill-opacity="0.35"/></g>'''
 
 
-def dial(t, cx, cy, R=132):
+def dial(t, cx, cy, R=132, simple=False):
     out = [f'<g transform="translate({cx},{cy})">']
     out.append(f'<circle r="{R + 16}" fill="#000" fill-opacity="0.45" filter="url(#soft)" transform="translate(0,10)"/>')
     out.append(f'<circle r="{R + 12}" fill="url(#trim)"/><circle r="{R + 12}" fill="none" stroke="#000" stroke-opacity="0.4" stroke-width="2"/>')
     out.append(f'<circle r="{R}" fill="url(#rimIn)"/>')
     out.append(f'<circle r="{R - 10}" fill="url(#face)"/>')
-    for i in range(100):
+    for i in range(0, 100, 5 if simple else 1):
         a = math.radians(i * 3.6 - 90)
         long = i % 10 == 0
         mid = i % 5 == 0
         r1 = R - 14
         r2 = r1 - (22 if long else 14 if mid else 9)
-        w = 3.2 if long else 2 if mid else 1.3
+        w = (6 if long else 3.5) if simple else 3.2 if long else 2 if mid else 1.3
         out.append(f'<line x1="{r1 * math.cos(a):.1f}" y1="{r1 * math.sin(a):.1f}" x2="{r2 * math.cos(a):.1f}" y2="{r2 * math.sin(a):.1f}" stroke="{t["numeral"]}" stroke-opacity="{1 if long else 0.85}" stroke-width="{w}"/>')
-    for i in range(0, 100, 10):
+    # Numbers are lost at launcher size, so the simple dial has only bold ticks.
+    for i in range(0, 0 if simple else 100, 10):
         a = math.radians(i * 3.6 - 90)
         r = R - 52
         x, y = r * math.cos(a), r * math.sin(a)
         out.append(f'<text x="{x:.1f}" y="{y:.1f}" transform="rotate({i * 3.6:.1f} {x:.1f} {y:.1f})" font-family="DejaVu Sans" font-weight="bold" font-size="19" fill="{t["numeral"]}" text-anchor="middle" dominant-baseline="central">{i}</text>')
     # Knurled grip, then the polished knob.
-    kr = R * 0.47
+    kr = R * (0.52 if simple else 0.47)
     out.append(f'<circle r="{kr + 10}" fill="#000" fill-opacity="0.6" filter="url(#soft)" transform="translate(0,6)"/>')
     out.append(f'<circle r="{kr + 6}" fill="url(#trimV)"/>')
     for i in range(72):
@@ -145,9 +146,9 @@ def dial(t, cx, cy, R=132):
     return ''.join(out)
 
 
-def handle(cx, cy):
+def handle(cx, cy, k=1.0):
     # A spoked wheel: three polished spokes with ball ends.
-    out = [f'<g transform="translate({cx},{cy})">', '<g transform="translate(0,9)" opacity="0.55" filter="url(#soft)"><circle r="30" fill="#000"/>']
+    out = [f'<g transform="translate({cx},{cy}) scale({k})">', '<g transform="translate(0,9)" opacity="0.55" filter="url(#soft)"><circle r="30" fill="#000"/>']
     for k in range(3):
         a = math.radians(k * 120 - 90)
         out.append(f'<line x1="0" y1="0" x2="{56 * math.cos(a):.1f}" y2="{56 * math.sin(a):.1f}" stroke="#000" stroke-width="18" stroke-linecap="round"/><circle cx="{62 * math.cos(a):.1f}" cy="{62 * math.sin(a):.1f}" r="17" fill="#000"/>')
@@ -174,8 +175,8 @@ def glint(x, y, r):
     <path d="M0,{-r} Q{r * 0.08},{-r * 0.08} {r},0 Q{r * 0.08},{r * 0.08} 0,{r} Q{-r * 0.08},{r * 0.08} {-r},0 Q{-r * 0.08},{-r * 0.08} 0,{-r} Z" fill="#fff"/></g>'''
 
 
-def safe(t):
-    """The safe, drawn around (0,0) with a 600 wide body."""
+def safe(t, simple=False):
+    """The safe, drawn around (0,0) with a 600 wide body. Simple: fewer, bigger parts for launcher size."""
     s = ['<g>']
     s.append('<rect x="-290" y="-262" width="580" height="590" rx="120" fill="#000" fill-opacity="0.45" filter="url(#shadow)"/>')
     # Feet.
@@ -204,9 +205,13 @@ def safe(t):
         s.append(bolt(x, y))
     s.append(hinge(-150))
     s.append(hinge(150))
-    s.append(dial(t, -52, 6))
-    s.append(handle(170, 6))
-    if t.get('glints'):
+    if simple:
+        s.append(dial(t, -68, 6, R=148, simple=True))
+        s.append(handle(178, 6, 1.1))
+    else:
+        s.append(dial(t, -52, 6))
+        s.append(handle(170, 6))
+    if t.get('glints') and not simple:
         s.append(glint(238, -262, 34) + glint(-148, -96, 20))
     s.append('</g>')
     return ''.join(s)
@@ -218,8 +223,8 @@ def background(t, size=1024):
   <rect width="{size}" height="{size}" filter="url(#grain)" opacity="0.08"/>'''
 
 
-def svg(t, scale, with_bg=True, with_safe=True, dy=0):
-    body = safe(t) if with_safe else ''
+def svg(t, scale, with_bg=True, with_safe=True, dy=0, simple=False):
+    body = safe(t, simple) if with_safe else ''
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>{defs(t)}</defs>
   {background(t) if with_bg else ''}
   <g transform="translate(512,{512 + dy}) scale({scale})">{body}</g></svg>'''
@@ -258,14 +263,17 @@ def main():
         render(svg(t, 1.5, with_bg=False, dy=-22), full, 1024)
         render(svg(t, 1.5, with_bg=False, dy=-22), f'assets/icons/{tid}-mark.png', 384)
         # Adaptive: launchers show the middle 72 of 108 units, and may mask it to a circle.
-        render(svg(t, 0.97, with_bg=False, dy=-12), f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png', 432)
-        Image.open(full).resize((192, 192), Image.LANCZOS).save(f'{res}/mipmap-nodpi/tijori_icon_{tid}.png')
+        # Scale 0.86 keeps the rounded corners inside a round mask (radius 36 of 108 units) as well as a squircle.
+        render(svg(t, 0.86, with_bg=False, dy=-14, simple=True), f'{res}/drawable-nodpi/tijori_icon_{tid}_fg.png', 432)
+        small = os.path.join(tempfile.gettempdir(), f'tijori-icon-{tid}-simple.png')
+        render(svg(t, 1.5, with_bg=False, dy=-22, simple=True), small, 1024)
+        Image.open(small).resize((192, 192), Image.LANCZOS).save(f'{res}/mipmap-nodpi/tijori_icon_{tid}.png')
         with open(f'{res}/mipmap-anydpi-v26/tijori_icon_{tid}.xml', 'w') as f:
             f.write(ADAPTIVE.format(id=tid))
         if tid == DEFAULT:
             Image.open(full).save('assets/icon.png')
             Image.open(f'assets/icons/{tid}-mark.png').save('assets/brand-mark.png')
-            render(svg(t, 0.97, with_bg=False, dy=-12), 'assets/adaptive-icon.png', 1024)
+            render(svg(t, 0.86, with_bg=False, dy=-14, simple=True), 'assets/adaptive-icon.png', 1024)
         print('drew', tid)
 
 
