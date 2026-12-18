@@ -37,7 +37,7 @@ export function fileKindOf(name: string, mime: string, head?: Uint8Array): FileK
 
 /** Which file kinds each choice can read today. */
 const READS: Record<ShareChoice, FileKind[]> = {
-  bank: ['xls', 'csv'],
+  bank: ['xls', 'csv', 'pdf'],
   card: ['xls', 'csv'],
   receipt: ['image', 'pdf'],
   invoice: ['image', 'pdf'],
@@ -55,7 +55,7 @@ export function invalidFormat(choice: ShareChoice, kind: FileKind): string {
     case 'card':
       return kind === 'xlsx'
         ? 'Invalid format. Tijori reads statements as .xls or .csv files, not .xlsx. Download the .xls or .csv statement from your bank and share it again.'
-        : `Invalid format. Tijori cannot read a ${got} statement yet. Download the .xls or .csv statement from your bank and share it again.`;
+        : `Invalid format. Tijori cannot read a ${got} ${choice} statement yet. ${choice === 'bank' ? 'Axis works as a PDF. For other banks, ' : ''}Download the .xls or .csv statement and share it again.`;
     case 'receipt':
     case 'invoice':
       return `Invalid format. Share a photo or a PDF of the ${choice === 'receipt' ? 'bill' : 'invoice'}, not a ${got} file.`;
@@ -80,9 +80,9 @@ export function guessChoice(kind: FileKind, text = ''): ShareChoice | null {
 const BANK_NAME: Record<BankFormat, RegExp> = { liv: /\bliv\b/i, axis: /axis/i, hdfc: /hdfc/i };
 
 /** Accounts that could take this statement, the likely one first. */
-export function accountsFor(choice: 'bank' | 'card', accounts: readonly Account[], format?: BankFormat, currency?: string): { account: Account; likely: boolean }[] {
+export function accountsFor(choice: 'bank' | 'card', accounts: readonly Account[], format?: BankFormat, currency?: string, last4?: string): { account: Account; likely: boolean }[] {
   const fits = accounts.filter((a) => a.kind === choice && (!currency || a.currency === currency));
-  return fits.map((account) => ({ account, likely: !!format && BANK_NAME[format].test(account.institution) })).sort((a, b) => Number(b.likely) - Number(a.likely));
+  return fits.map((account) => ({ account, likely: last4 && account.last4 ? account.last4 === last4 : !!format && BANK_NAME[format].test(account.institution) })).sort((a, b) => Number(b.likely) - Number(a.likely));
 }
 
 /** One of the user's own invoices whose number is in the text, so it can be marked paid. */
@@ -90,3 +90,8 @@ export function findInvoice<T extends { id: string; number: string }>(text: stri
   const flat = text.replace(/\s+/g, ' ').toUpperCase();
   return invoices.find((i) => i.number.trim().length >= 3 && flat.includes(i.number.trim().toUpperCase()));
 }
+
+/** Text of a shared PDF the user already unlocked, so the import screen does not ask for the password again. Kept in memory only. */
+const pdfTexts = new Map<string, string>();
+export const rememberPdfText = (uri: string, text: string): void => void pdfTexts.set(uri, text);
+export const recallPdfText = (uri: string): string | undefined => pdfTexts.get(uri);

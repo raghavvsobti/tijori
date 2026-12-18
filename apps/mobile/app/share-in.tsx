@@ -10,7 +10,7 @@ import { parseBankStatement, type ParsedStatement } from '../lib/bank-import';
 import { INVOICES_KEY, type Invoice } from '../lib/invoice/model';
 import { usePersisted } from '../lib/persisted';
 import { readReceipt } from '../lib/receipt';
-import { CHOICES, KIND_LABEL, accountsFor, fileKindOf, findInvoice, guessChoice, invalidFormat, type FileKind, type ShareChoice } from '../lib/share-in';
+import { CHOICES, KIND_LABEL, accountsFor, fileKindOf, findInvoice, guessChoice, invalidFormat, rememberPdfText, type FileKind, type ShareChoice } from '../lib/share-in';
 import { useTheme } from '../lib/theme';
 import { readXls } from '../lib/xls';
 import { copySharedFile, readImageText, readPdfText, type SharedFile } from '../modules/sms-reader';
@@ -24,6 +24,15 @@ interface Read {
   statement?: ParsedStatement;
   statementError?: string;
 }
+
+/** A PDF's text as a bank statement, or why it is not one. */
+const statementOf = (text: string): Pick<Read, 'statement' | 'statementError'> => {
+  try {
+    return { statement: parseBankStatement({ text }) };
+  } catch (e) {
+    return { statementError: e instanceof Error ? e.message : String(e) };
+  }
+};
 
 const pdfLocked = (e: unknown) => (e as { code?: string })?.code === 'BAD_PASSWORD' || /password/i.test(String(e));
 
@@ -66,6 +75,8 @@ export default function ShareIn() {
         } else if (kind === 'pdf') {
           try {
             r.text = await readPdfText(file.uri, '');
+            Object.assign(r, statementOf(r.text));
+            rememberPdfText(file.uri, r.text);
           } catch (e) {
             if (pdfLocked(e)) r.locked = true;
             else throw e;
@@ -90,7 +101,9 @@ export default function ShareIn() {
     setBusy(true);
     setError('');
     try {
-      setRead({ ...read, text: await readPdfText(read.file.uri, password.trim()), locked: false });
+      const text = await readPdfText(read.file.uri, password.trim());
+      rememberPdfText(read.file.uri, text);
+      setRead({ ...read, text, locked: false, ...statementOf(text) });
     } catch (e) {
       setError(pdfLocked(e) ? 'Wrong password. Try again.' : e instanceof Error ? e.message : String(e));
     } finally {
@@ -115,9 +128,9 @@ export default function ShareIn() {
     });
   };
 
-  const needsText = (choice === 'receipt' || choice === 'invoice') && read?.locked;
+  const needsText = (choice === 'receipt' || choice === 'invoice' || (choice === 'bank' && read?.kind === 'pdf')) && !!read?.locked;
   const matched = choice === 'invoice' && read && !read.locked ? findInvoice(read.text, invoices) : undefined;
-  const statementAccounts = read && (choice === 'bank' || choice === 'card') ? accountsFor(choice, accounts, read.statement?.format, read.statement?.currency) : [];
+  const statementAccounts = read && (choice === 'bank' || choice === 'card') ? accountsFor(choice, accounts, read.statement?.format, read.statement?.currency, read.statement?.account) : [];
 
   return (
     <SheetScreen testID="share-in.screen" title="What is this?" left={<NavLink label="Cancel" onPress={close} testID="share-in.close" />}>
@@ -164,7 +177,7 @@ export default function ShareIn() {
             </Card>
           ) : null}
 
-          {!invalid && (choice === 'bank' || choice === 'card') ? (
+          {!invalid && !needsText && (choice === 'bank' || choice === 'card') ? (
             read.statementError ? (
               <Card style={{ padding: 16 }}>
                 <Text testID="share-in.invalid" style={{ fontSize: 15, lineHeight: 21, color: p.neg }}>

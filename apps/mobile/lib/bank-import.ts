@@ -18,6 +18,8 @@ export interface ParsedStatement {
   /** Balance after the newest row. */
   closingMinor: number;
   currency?: string | undefined;
+  /** Last 4 digits of the account the statement is for, when the file says. */
+  account?: string | undefined;
 }
 
 type Cell = string | number | null;
@@ -50,8 +52,12 @@ export function merchantOf(narration: string): string {
   if (/^UPI\//i.test(n) && upi) return upi[1]!.replace(/\s+/g, ' ').trim();
   const pos = /^POS\/([^/]+)\//i.exec(n);
   if (pos) return pos[1]!.trim();
+  const nach = /^ACH-(?:DR|CR)-(.+?)-NACH\b/i.exec(n);
+  if (nach) return nach[1]!.replace(/-\s*$/, '').trim();
   const ach = /^ACH-(?:DR|CR)-(.+?)-[A-Z0-9]{8,}/i.exec(n);
   if (ach) return ach[1]!.trim();
+  const upiTo = /^UPI (?:TRANSFER )?TO (?:MERCHANT\s*:\s*)?(.+?)\s*\(\d+\)\s*$/i.exec(n);
+  if (upiTo) return upiTo[1]!.trim();
   if (/^Int on SB AC/i.test(n)) return 'Interest';
   if (/^INTEREST PAID/i.test(n)) return 'Interest';
   if (/Dr Card Charges/i.test(n)) return 'Card charges';
@@ -152,15 +158,73 @@ function axisRows(text: string): ParsedStatement {
   return { format: 'axis', rows: out, closingMinor: out[out.length - 1]?.balanceMinor ?? 0, currency: currency ?? 'INR' };
 }
 
-/** Reads a statement from an .xls (as rows) or a .csv (as text). Throws for a layout it does not know. */
-export function parseBankStatement(input: { rows?: readonly Cell[][]; text?: string }): ParsedStatement {
+const AMT = String.raw`-?\d[\d,]*\.\d{2}`;
+const TRIPLE = new RegExp(String.raw`(${AMT})\s+(${AMT})\s+(${AMT})(?:\s*(?:Cr|Dr)\b)?`, 'g');
+const DATE_START = /^\s*(\d{2}-\d{2}-\d{4})\b\s*/;
+
+/** One account's lines from an Axis PDF statement (text as the phone reads it). */
+function axisPdfSection(body: string, last4: string): ParsedStatement {
+  const opening = minorOf(new RegExp(`Opening Balance\\s+(${AMT})`).exec(body)?.[1]);
+  const closing = minorOf(new RegExp(`Closing Balance\\s+(${AMT})`).exec(body)?.[1]);
+  if (Number.isNaN(opening) || Number.isNaN(closing)) throw new Error('Could not find the opening and closing balance in this Axis statement.');
+  const lines = body
+    .slice(body.search(/Opening Balance/), body.search(/Closing Balance/))
+    .split('\n')
+    .slice(1);
+  const blocks: { date: string; parts: string[] }[] = [];
+  for (const raw of lines) {
+    const line = raw.replace(/\s+/g, ' ').trim();
+    if (!line || /^Page \d+ of \d+$/i.test(line) || /^Date Transaction Details/i.test(line)) continue;
+    const d = DATE_START.exec(line);
+    if (d) blocks.push({ date: ymd(d[1]!)!, parts: [line.slice(d[0].length)] });
+    else blocks.at(-1)?.parts.push(line);
+  }
+  const out: BankRow[] = [];
+  let prev = opening;
+  for (const b of blocks) {
+    const all = b.parts.join(' ');
+    const m = [...all.matchAll(TRIPLE)].at(-1);
+    if (!m) throw new Error(`Could not read the amounts for a line on ${b.date}.`);
+    const out1 = minorOf(m[1]);
+    const in1 = minorOf(m[2]);
+    const balanceMinor = minorOf(m[3]);
+    const minor = balanceMinor - prev;
+    if (minor !== in1 - out1) throw new Error(`A line on ${b.date} does not add up to its balance. Tijori did not import anything.`);
+    prev = balanceMinor;
+    // Lines wrap at about 32 characters, mid-word: a full line joins the next without a space.
+    const parts = b.parts.map((x) => x.replace(m[0], ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const narration = parts.reduce((acc, part, i) => (i === 0 ? part : acc + (parts[i - 1]!.length >= 32 ? '' : ' ') + part), '');
+    out.push({ date: b.date, narration, minor, balanceMinor, currency: 'INR', ...classify(narration, minor, isOwnName(merchantOf(narration))) });
+  }
+  if (prev !== closing) throw new Error('The lines do not add up to the closing balance. Tijori did not import anything.');
+  return { format: 'axis', rows: out, closingMinor: closing, currency: 'INR', account: last4 };
+}
+
+/** An Axis PDF statement can hold several accounts. Takes the one ending in `last4`, or the only one with lines. */
+function axisPdf(text: string, last4?: string): ParsedStatement {
+  const heads = [...text.matchAll(/Statement for Account No\.?\s*X*(\d{4})\b/gi)];
+  const sections = heads.map((h, i) => ({ last4: h[1]!, body: text.slice(h.index, heads[i + 1]?.index ?? text.length) }));
+  if (last4) {
+    const mine = sections.find((x) => x.last4 === last4);
+    if (mine) return axisPdfSection(mine.body, mine.last4);
+    throw new Error(`This statement is for the account ending ${sections.map((x) => x.last4).join(' or ')}, not ${last4}.`);
+  }
+  const parsed = sections.map((x) => axisPdfSection(x.body, x.last4));
+  const used = parsed.filter((x) => x.rows.length);
+  if (used.length > 1) throw new Error(`This statement has more than one account (${used.map((x) => x.account).join(', ')}). Set the last 4 digits on your account in Tijori.`);
+  return used[0] ?? parsed[0]!;
+}
+
+/** Reads a statement from an .xls (as rows), a .csv (as text) or a PDF (its text). Throws for a layout it does not know. */
+export function parseBankStatement(input: { rows?: readonly Cell[][]; text?: string; account?: string | undefined }): ParsedStatement {
   if (input.text !== undefined && /Tran Date,CHQNO,PARTICULARS/i.test(input.text)) return axisRows(input.text);
+  if (input.text !== undefined && /Statement for Account No/i.test(input.text) && /Transaction Details/i.test(input.text) && /axis/i.test(input.text)) return axisPdf(input.text, input.account);
   const rows = input.rows;
   if (rows) {
     if (rows.some((r) => String(r[1] ?? '') === 'Details' && /debit\/credit/i.test(String(r[6] ?? '')))) return livRows(rows);
     if (rows.some((r) => String(r[0] ?? '').trim() === 'Date' && /withdrawal/i.test(String(r[4] ?? '')))) return hdfcRows(rows);
   }
-  throw new Error('This statement layout is not known yet. Liv, Axis and HDFC work.');
+  throw new Error('This statement layout is not known yet. Liv (.xls), Axis (.csv or PDF) and HDFC (.xls) work.');
 }
 
 export interface StatementPlan {

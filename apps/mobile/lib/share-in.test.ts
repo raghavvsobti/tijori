@@ -16,7 +16,8 @@ describe('shared files', () => {
 
   it('says Invalid format for files it cannot read', () => {
     expect(canRead('bank', 'xls')).toBe(true);
-    expect(invalidFormat('bank', 'pdf')).toMatch(/^Invalid format\. .*\.xls or \.csv/);
+    expect(invalidFormat('bank', 'pdf')).toBe('');
+    expect(invalidFormat('card', 'pdf')).toMatch(/^Invalid format\. .*\.xls or \.csv/);
     expect(invalidFormat('bank', 'xlsx')).toMatch(/not \.xlsx/);
     expect(invalidFormat('cas', 'image')).toMatch(/^Invalid format\. A CAS is a PDF/);
     expect(invalidFormat('receipt', 'csv')).toMatch(/photo or a PDF of the bill/);
