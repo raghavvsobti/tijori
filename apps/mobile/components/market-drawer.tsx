@@ -13,7 +13,7 @@ import { readJson, usePersisted } from '../lib/persisted';
 import { syncMetals } from '../lib/price-sync';
 import type { Fetcher } from '../lib/prices';
 import { useTheme } from '../lib/theme';
-import { Chip, Icon, noOutline } from './ui';
+import { AvoidKeyboard, Chip, Icon, noOutline } from './ui';
 import { Text, TextInput } from './text';
 
 const LIVE_MS = 60_000;
@@ -135,109 +135,111 @@ export function MarketDrawer({ open, side, onClose }: { open: boolean; side: 'le
           overflow: 'hidden',
         }}
       >
-        <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 24, paddingHorizontal: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: p.text }}>Markets</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: failed ? p.neg : p.pos }} />
-                <Text style={{ fontSize: 13, color: p.sub }}>{failed ? `Offline. Last rates at ${clock(rates?.at) || '—'}` : `Live, every minute · ${clock(rates?.at)}`}</Text>
-              </View>
-            </View>
-            <Pressable
-              testID="market.refresh"
-              accessibilityLabel="Refresh"
-              onPress={() => void refresh()}
-              hitSlop={8}
-              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: p.fill, alignItems: 'center', justifyContent: 'center' }}
-            >
-              {busy ? <ActivityIndicator color={p.text} /> : <Icon name="refresh" size={18} color={p.text} />}
-            </Pressable>
-          </View>
-
-          <View testID="market.fx" style={box}>
-            <Text style={label}>AED to INR</Text>
-            <Text style={{ fontSize: 30, fontWeight: '800', letterSpacing: -0.5, color: p.text, fontVariant: ['tabular-nums'] }}>{inr ? `1 AED = Rs ${inr.toFixed(3)}` : '—'}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
-              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: p.fill, borderRadius: 14, paddingHorizontal: 12, height: 46 }}>
-                <Text style={{ fontSize: 15, color: p.sub, marginRight: 6 }}>AED</Text>
-                <TextInput testID="market.aed" value={aed} onChangeText={setAed} keyboardType="decimal-pad" style={[{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: '700', color: p.text }, noOutline]} />
-              </View>
-              <Icon name="transfer" size={18} color={p.sub} />
-              <View style={{ flex: 1, height: 46, borderRadius: 14, backgroundColor: p.fill, justifyContent: 'center', paddingHorizontal: 12 }}>
-                <Text testID="market.inr" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 17, fontWeight: '700', color: p.text, fontVariant: ['tabular-nums'] }}>
-                  {inr && Number.isFinite(typed) ? money(typed * inr, 'INR') : '—'}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <View testID="market.metals" style={box}>
-            <View style={{ flexDirection: 'row' }}>
-              <Text style={[label, { width: 70 }]}>10 g</Text>
-              <Text style={[label, cell, { textAlign: 'right' }]}>Dubai</Text>
-              <Text style={[label, cell, { textAlign: 'right' }]}>Chandigarh</Text>
-            </View>
-            {metalRow('Gold 24K', 'Gold', 1)}
-            {metalRow('Gold 22K', 'Gold', 0.916)}
-            {metalRow('Silver 999', 'Silver', 0.999, true)}
-            <Text style={{ fontSize: 12, lineHeight: 17, color: p.sub }}>Live world price. Chandigarh adds India’s 6% duty and 3% GST. Shops add their making charge, so the board price runs a little higher.</Text>
-          </View>
-
-          <View testID="market.watch" style={box}>
-            <Text style={label}>Stocks you follow</Text>
-            {watch.length === 0 ? <Text style={{ fontSize: 14, color: p.sub }}>Add a symbol below, like RELIANCE, EMAAR or AAPL.</Text> : null}
-            {watch.map((w, i) => {
-              const ch = dayChange(w);
-              return (
-                <View key={w.id} testID={`market.watch.${w.symbol}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: i === watch.length - 1 ? 0 : 0.5, borderColor: p.line }}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700', color: p.text }}>
-                      {w.symbol}
-                    </Text>
-                    <Text style={{ fontSize: 12, color: p.sub }}>{w.market === 'UAE' ? 'Dubai' : w.market}</Text>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: p.text, fontVariant: ['tabular-nums'] }}>{w.priceMinor ? formatMoney({ minor: w.priceMinor, currency: MARKET_CURRENCY[w.market] }) : '—'}</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: up(ch), fontVariant: ['tabular-nums'] }}>{ch === null ? ' ' : `${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%`}</Text>
-                  </View>
-                  <Pressable testID={`market.unwatch.${w.symbol}`} accessibilityLabel={`Stop following ${w.symbol}`} hitSlop={8} onPress={() => setWatch(watch.filter((x) => x.id !== w.id))}>
-                    <Icon name="close" size={16} color={p.sub} />
-                  </Pressable>
+        <AvoidKeyboard>
+          <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 24, paddingHorizontal: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: p.text }}>Markets</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: failed ? p.neg : p.pos }} />
+                  <Text style={{ fontSize: 13, color: p.sub }}>{failed ? `Offline. Last rates at ${clock(rates?.at) || '—'}` : `Live, every minute · ${clock(rates?.at)}`}</Text>
                 </View>
-              );
-            })}
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-              {(['India', 'UAE', 'US'] as Market[]).map((m) => (
-                <Chip key={m} label={m === 'UAE' ? 'Dubai' : m} on={market === m} onPress={() => setMarket(m)} testID={`market.mkt.${m}`} />
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput
-                testID="market.symbol"
-                value={sym}
-                onChangeText={setSym}
-                placeholder="Symbol"
-                placeholderTextColor={p.chev}
-                autoCapitalize="characters"
-                style={[{ flex: 1, minWidth: 0, height: 44, borderRadius: 14, backgroundColor: p.fill, paddingHorizontal: 12, fontSize: 16, color: p.text }, noOutline]}
-              />
+              </View>
               <Pressable
-                testID="market.add"
-                onPress={() => {
-                  if (!sym.trim()) return;
-                  setWatch(addWatch(watch, sym, market, uuid()));
-                  setSym('');
-                  setTimeout(() => void refresh(), 50);
-                }}
-                style={{ height: 44, paddingHorizontal: 18, borderRadius: 14, backgroundColor: p.text, alignItems: 'center', justifyContent: 'center' }}
+                testID="market.refresh"
+                accessibilityLabel="Refresh"
+                onPress={() => void refresh()}
+                hitSlop={8}
+                style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: p.fill, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ fontSize: 15, fontWeight: '700', color: p.bg }}>Follow</Text>
+                {busy ? <ActivityIndicator color={p.text} /> : <Icon name="refresh" size={18} color={p.text} />}
               </Pressable>
             </View>
-          </View>
-          <Text style={{ fontSize: 12, color: p.sub, textAlign: 'center' }}>Swipe {side === 'left' ? 'left' : 'right'} to close</Text>
-        </ScrollView>
+
+            <View testID="market.fx" style={box}>
+              <Text style={label}>AED to INR</Text>
+              <Text style={{ fontSize: 30, fontWeight: '800', letterSpacing: -0.5, color: p.text, fontVariant: ['tabular-nums'] }}>{inr ? `1 AED = Rs ${inr.toFixed(3)}` : '—'}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: p.fill, borderRadius: 14, paddingHorizontal: 12, height: 46 }}>
+                  <Text style={{ fontSize: 15, color: p.sub, marginRight: 6 }}>AED</Text>
+                  <TextInput testID="market.aed" value={aed} onChangeText={setAed} keyboardType="decimal-pad" style={[{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: '700', color: p.text }, noOutline]} />
+                </View>
+                <Icon name="transfer" size={18} color={p.sub} />
+                <View style={{ flex: 1, height: 46, borderRadius: 14, backgroundColor: p.fill, justifyContent: 'center', paddingHorizontal: 12 }}>
+                  <Text testID="market.inr" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 17, fontWeight: '700', color: p.text, fontVariant: ['tabular-nums'] }}>
+                    {inr && Number.isFinite(typed) ? money(typed * inr, 'INR') : '—'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View testID="market.metals" style={box}>
+              <View style={{ flexDirection: 'row' }}>
+                <Text style={[label, { width: 70 }]}>10 g</Text>
+                <Text style={[label, cell, { textAlign: 'right' }]}>Dubai</Text>
+                <Text style={[label, cell, { textAlign: 'right' }]}>Chandigarh</Text>
+              </View>
+              {metalRow('Gold 24K', 'Gold', 1)}
+              {metalRow('Gold 22K', 'Gold', 0.916)}
+              {metalRow('Silver 999', 'Silver', 0.999, true)}
+              <Text style={{ fontSize: 12, lineHeight: 17, color: p.sub }}>Live world price. Chandigarh adds India’s 6% duty and 3% GST. Shops add their making charge, so the board price runs a little higher.</Text>
+            </View>
+
+            <View testID="market.watch" style={box}>
+              <Text style={label}>Stocks you follow</Text>
+              {watch.length === 0 ? <Text style={{ fontSize: 14, color: p.sub }}>Add a symbol below, like RELIANCE, EMAAR or AAPL.</Text> : null}
+              {watch.map((w, i) => {
+                const ch = dayChange(w);
+                return (
+                  <View key={w.id} testID={`market.watch.${w.symbol}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: i === watch.length - 1 ? 0 : 0.5, borderColor: p.line }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700', color: p.text }}>
+                        {w.symbol}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: p.sub }}>{w.market === 'UAE' ? 'Dubai' : w.market}</Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={{ fontSize: 16, fontWeight: '700', color: p.text, fontVariant: ['tabular-nums'] }}>{w.priceMinor ? formatMoney({ minor: w.priceMinor, currency: MARKET_CURRENCY[w.market] }) : '—'}</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: up(ch), fontVariant: ['tabular-nums'] }}>{ch === null ? ' ' : `${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%`}</Text>
+                    </View>
+                    <Pressable testID={`market.unwatch.${w.symbol}`} accessibilityLabel={`Stop following ${w.symbol}`} hitSlop={8} onPress={() => setWatch(watch.filter((x) => x.id !== w.id))}>
+                      <Icon name="close" size={16} color={p.sub} />
+                    </Pressable>
+                  </View>
+                );
+              })}
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                {(['India', 'UAE', 'US'] as Market[]).map((m) => (
+                  <Chip key={m} label={m === 'UAE' ? 'Dubai' : m} on={market === m} onPress={() => setMarket(m)} testID={`market.mkt.${m}`} />
+                ))}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TextInput
+                  testID="market.symbol"
+                  value={sym}
+                  onChangeText={setSym}
+                  placeholder="Symbol"
+                  placeholderTextColor={p.chev}
+                  autoCapitalize="characters"
+                  style={[{ flex: 1, minWidth: 0, height: 44, borderRadius: 14, backgroundColor: p.fill, paddingHorizontal: 12, fontSize: 16, color: p.text }, noOutline]}
+                />
+                <Pressable
+                  testID="market.add"
+                  onPress={() => {
+                    if (!sym.trim()) return;
+                    setWatch(addWatch(watch, sym, market, uuid()));
+                    setSym('');
+                    setTimeout(() => void refresh(), 50);
+                  }}
+                  style={{ height: 44, paddingHorizontal: 18, borderRadius: 14, backgroundColor: p.text, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: p.bg }}>Follow</Text>
+                </Pressable>
+              </View>
+            </View>
+            <Text style={{ fontSize: 12, color: p.sub, textAlign: 'center' }}>Swipe {side === 'left' ? 'left' : 'right'} to close</Text>
+          </ScrollView>
+        </AvoidKeyboard>
       </Animated.View>
     </Modal>
   );

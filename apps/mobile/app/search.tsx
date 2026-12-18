@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatMoney, type CurrencyCode, balancesAfter } from '@tijori/core';
-import { Card, Empty, GroupLabel, Icon, NavLink, Row, noOutline } from '../components/ui';
+import { AvoidKeyboard, Card, Empty, GroupLabel, Icon, NavLink, Row, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { balanceLine, formatSigned } from '../lib/format';
 import { entryMeta } from '../lib/present';
@@ -75,88 +75,90 @@ export default function Search() {
         <NavLink testID="search.cancel" label="Cancel" onPress={close} />
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 32, gap: 12 }} keyboardShouldPersistTaps="handled">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
-          {SCOPES.map((s) => chip(s.key, s.label, scope === s.key, () => setScope(s.key)))}
-          {currencies.length > 1 ? currencies.map((c) => chip(c, c, currency === c, () => setCurrency(currency === c ? null : c))) : null}
-        </ScrollView>
+      <AvoidKeyboard>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 32, gap: 12 }} keyboardShouldPersistTaps="handled">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
+            {SCOPES.map((s) => chip(s.key, s.label, scope === s.key, () => setScope(s.key)))}
+            {currencies.length > 1 ? currencies.map((c) => chip(c, c, currency === c, () => setCurrency(currency === c ? null : c))) : null}
+          </ScrollView>
 
-        {!typed ? (
-          <>
-            <Empty testID="search.hint" title="Search your activity" body="Try a shop, a category or an amount like 142.30. Or ask a question in plain words." />
-            <View testID="search.ask" style={{ gap: 8, marginTop: -20 }}>
-              {examples.map((x) => (
-                <Pressable
-                  key={x}
-                  accessibilityRole="button"
-                  onPress={() => setQuery(x)}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: p.card }}
-                >
-                  <Icon name="insights" size={18} color={p.accent} />
-                  <Text style={{ flex: 1, fontSize: 15, color: p.text }}>{x}</Text>
-                </Pressable>
-              ))}
-            </View>
-            {shops.length > 0 ? (
-              <View testID="search.recent" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-                {shops.map((sh) => (
+          {!typed ? (
+            <>
+              <Empty testID="search.hint" title="Search your activity" body="Try a shop, a category or an amount like 142.30. Or ask a question in plain words." />
+              <View testID="search.ask" style={{ gap: 8, marginTop: -20 }}>
+                {examples.map((x) => (
                   <Pressable
-                    key={sh.merchant}
-                    testID={`search.shop.${sh.merchant}`}
+                    key={x}
                     accessibilityRole="button"
-                    accessibilityLabel={`Search ${sh.merchant}`}
-                    onPress={() => setQuery(sh.merchant)}
-                    style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: p.card, borderWidth: 1, borderColor: p.line, justifyContent: 'center' }}
+                    onPress={() => setQuery(x)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: p.card }}
                   >
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: p.text }}>{sh.merchant}</Text>
+                    <Icon name="insights" size={18} color={p.accent} />
+                    <Text style={{ flex: 1, fontSize: 15, color: p.text }}>{x}</Text>
                   </Pressable>
                 ))}
               </View>
-            ) : null}
-          </>
-        ) : answer && results.length === 0 ? (
-          <AnswerCard answer={answer} />
-        ) : results.length === 0 ? (
-          <Empty testID="search.empty" title={`No results for “${typed}”`} body="Check the spelling or try fewer words." />
-        ) : (
-          <>
-            {answer ? <AnswerCard answer={answer} /> : null}
-            <View testID="search.summary" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, paddingHorizontal: 4 }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
-                {totals.count} {totals.count === 1 ? 'result' : 'results'}
-              </Text>
-              <Text style={{ fontSize: 13, color: p.sub }}>{[sums(totals.out) ? `Out ${sums(totals.out)}` : '', sums(totals.in) ? `In ${sums(totals.in)}` : ''].filter(Boolean).join(' · ')}</Text>
-            </View>
-            {groupByMonth(results).map((g) => (
-              <View key={g.month} style={{ gap: 6 }}>
-                <GroupLabel>{g.month}</GroupLabel>
-                <Card>
-                  {g.rows.map((e, i) => {
-                    const look = categoryLook(e.categoryId, e.kind);
-                    const label = e.merchant ?? entryMeta(e, categories).split(' · ')[0]!;
-                    return (
-                      <Row
-                        key={e.id}
-                        testID={`search.row.${e.id}`}
-                        icon={look.icon}
-                        iconTone={look.tone}
-                        title={label}
-                        meta={`${entryMeta(e, categories)} · ${Number(e.occurredAt.slice(8, 10))} ${g.month.slice(0, 3)}${e.note ? ` · ${e.note}` : ''}`}
-                        value={formatSigned(e.money)}
-                        valueColor={e.kind === 'transfer' ? p.sub : e.money.minor > 0 ? p.pos : p.text}
-                        {...balanceLine(after.get(e.id), accounts.find((a) => a.id === e.accountId)?.kind === 'card')}
-                        {...balanceLine(after.get(e.id), accounts.find((a) => a.id === e.accountId)?.kind === 'card')}
-                        onPress={() => router.push({ pathname: '/entry', params: { id: e.id } })}
-                        last={i === g.rows.length - 1}
-                      />
-                    );
-                  })}
-                </Card>
+              {shops.length > 0 ? (
+                <View testID="search.recent" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                  {shops.map((sh) => (
+                    <Pressable
+                      key={sh.merchant}
+                      testID={`search.shop.${sh.merchant}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Search ${sh.merchant}`}
+                      onPress={() => setQuery(sh.merchant)}
+                      style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: p.card, borderWidth: 1, borderColor: p.line, justifyContent: 'center' }}
+                    >
+                      <Text style={{ fontSize: 14, fontWeight: '600', color: p.text }}>{sh.merchant}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </>
+          ) : answer && results.length === 0 ? (
+            <AnswerCard answer={answer} />
+          ) : results.length === 0 ? (
+            <Empty testID="search.empty" title={`No results for “${typed}”`} body="Check the spelling or try fewer words." />
+          ) : (
+            <>
+              {answer ? <AnswerCard answer={answer} /> : null}
+              <View testID="search.summary" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, paddingHorizontal: 4 }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: p.sub }}>
+                  {totals.count} {totals.count === 1 ? 'result' : 'results'}
+                </Text>
+                <Text style={{ fontSize: 13, color: p.sub }}>{[sums(totals.out) ? `Out ${sums(totals.out)}` : '', sums(totals.in) ? `In ${sums(totals.in)}` : ''].filter(Boolean).join(' · ')}</Text>
               </View>
-            ))}
-          </>
-        )}
-      </ScrollView>
+              {groupByMonth(results).map((g) => (
+                <View key={g.month} style={{ gap: 6 }}>
+                  <GroupLabel>{g.month}</GroupLabel>
+                  <Card>
+                    {g.rows.map((e, i) => {
+                      const look = categoryLook(e.categoryId, e.kind);
+                      const label = e.merchant ?? entryMeta(e, categories).split(' · ')[0]!;
+                      return (
+                        <Row
+                          key={e.id}
+                          testID={`search.row.${e.id}`}
+                          icon={look.icon}
+                          iconTone={look.tone}
+                          title={label}
+                          meta={`${entryMeta(e, categories)} · ${Number(e.occurredAt.slice(8, 10))} ${g.month.slice(0, 3)}${e.note ? ` · ${e.note}` : ''}`}
+                          value={formatSigned(e.money)}
+                          valueColor={e.kind === 'transfer' ? p.sub : e.money.minor > 0 ? p.pos : p.text}
+                          {...balanceLine(after.get(e.id), accounts.find((a) => a.id === e.accountId)?.kind === 'card')}
+                          {...balanceLine(after.get(e.id), accounts.find((a) => a.id === e.accountId)?.kind === 'card')}
+                          onPress={() => router.push({ pathname: '/entry', params: { id: e.id } })}
+                          last={i === g.rows.length - 1}
+                        />
+                      );
+                    })}
+                  </Card>
+                </View>
+              ))}
+            </>
+          )}
+        </ScrollView>
+      </AvoidKeyboard>
     </View>
   );
 }

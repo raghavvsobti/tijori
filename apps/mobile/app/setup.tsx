@@ -50,8 +50,8 @@ export default function Setup() {
   const [title, sub] = head[step]!;
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: p.bg }}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: insets.bottom + 24 + kb.room, gap: 14 }} {...kb.scrollProps}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: p.bg }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: insets.bottom + 24, gap: 14 }} {...kb.scrollProps}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
           <Pressable onPress={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} hitSlop={10} style={{ width: 60 }}>
             <Text style={{ fontSize: 17, color: step === 0 ? 'transparent' : p.accent }}>Back</Text>

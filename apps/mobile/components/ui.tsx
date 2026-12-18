@@ -5,7 +5,7 @@ import { emptyIcon } from '../lib/empty-icon';
 import { useCurrentAppIcon, type AppIconId } from '../lib/app-icon';
 import { MARKS } from '../lib/app-icon-art';
 import { router, usePathname } from 'expo-router';
-import { Animated, Dimensions, Image, Keyboard, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Animated, Dimensions, Image, Keyboard, KeyboardAvoidingView, TextInput as RNTextInput, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text, TextInput } from './text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -98,18 +98,20 @@ export function Screen({ title, eyebrow, actions, children, testID, bottomInset 
       ) : null}
       {wintry && title ? <View style={{ height: 72 }} /> : null}
       {title && !wintry ? <Animated.View pointerEvents="none" style={{ height: 1, marginTop: -1, backgroundColor: p.modern ? p.line : p.sep, opacity: lineOpacity }} /> : null}
-      <Animated.ScrollView
-        testID={testID}
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: (wide ? 40 : bottomInset) + insets.bottom + kb.room, gap: 12 }}
-        {...kb.scrollProps}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web', listener: kb.scrollProps.onScroll as never })}
-      >
-        {title ? <PersonSwitch /> : null}
-        {two ? <TwoColumns>{children}</TwoColumns> : children}
-      </Animated.ScrollView>
+      <AvoidKeyboard>
+        <Animated.ScrollView
+          testID={testID}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingTop: title ? 4 : insets.top + 14, paddingHorizontal: 16, paddingBottom: (wide ? 40 : bottomInset) + insets.bottom, gap: 12 }}
+          {...kb.scrollProps}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web', listener: kb.scrollProps.onScroll as never })}
+        >
+          {title ? <PersonSwitch /> : null}
+          {two ? <TwoColumns>{children}</TwoColumns> : children}
+        </Animated.ScrollView>
+        {footer}
+      </AvoidKeyboard>
       {wintry ? <WeatherFront width={width} height={height} mode={weather} /> : null}
-      {footer}
     </View>
   );
 }
@@ -143,8 +145,21 @@ function TwoColumns({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Lifts what it holds above the keyboard, so the field you type in and the button under it stay in view.
+ * On Android the app draws under the keyboard (edge to edge), so it pads there too. The web browser does this itself.
+ */
+export function AvoidKeyboard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  if (Platform.OS === 'web') return <View style={[{ flex: 1 }, style]}>{children}</View>;
+  return (
+    <KeyboardAvoidingView behavior="padding" style={[{ flex: 1 }, style]}>
+      {children}
+    </KeyboardAvoidingView>
+  );
+}
+
 /** A modal-style screen: nav row with Cancel/title/action, then content. */
-/** Keeps the field you type in above the keyboard: pads the scroll view by the keyboard's height
+/** Keeps the field you type in above the keyboard: scrolls it into view once AvoidKeyboard has made room
  *  and scrolls the focused input into the space left. Android (edge to edge) does not do it alone. */
 export function useKeyboardRoom() {
   const scroll = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
@@ -249,10 +264,13 @@ export function SheetScreen({
         {p.modern && HAS_FX ? <GrainTitle text={title} size={17} weight="700" color={p.text} accent={p.accent} hug /> : <Text style={{ fontSize: 17, fontWeight: '600', color: p.text }}>{title}</Text>}
         <View style={{ flex: 1, alignItems: 'flex-end' }}>{right}</View>
       </View>
-      <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: (footer ? 16 : insets.bottom + 32) + kb.room, gap: 12 }} {...kb.scrollProps}>
-        {children}
-      </ScrollView>
-      {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 12, gap: 8, backgroundColor: p.bg, borderTopWidth: 0.5, borderTopColor: p.sep }}>{footer}</View> : null}
+      <AvoidKeyboard>
+        <ScrollView testID={testID} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: footer ? 16 : insets.bottom + 32, gap: 12 }} {...kb.scrollProps}>
+          {children}
+        </ScrollView>
+        {/* With the keyboard up the footer sits on it, so it needs no room for the home bar. */}
+        {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: kb.room ? 10 : insets.bottom + 12, gap: 8, backgroundColor: p.bg, borderTopWidth: 0.5, borderTopColor: p.sep }}>{footer}</View> : null}
+      </AvoidKeyboard>
     </View>
   );
 }

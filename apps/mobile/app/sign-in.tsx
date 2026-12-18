@@ -112,7 +112,7 @@ function PhoneSignIn() {
   const [email, setEmail] = useState('');
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: p.bg }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: p.bg }}>
       <View style={{ flex: 1, paddingTop: insets.top + 110, paddingBottom: insets.bottom + 32, paddingHorizontal: 24, alignItems: 'center', gap: 14 }}>
         <View style={{ width: 88, height: 88, borderRadius: 22, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={44} height={44} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
