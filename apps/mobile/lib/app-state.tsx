@@ -5,6 +5,7 @@ import {
   BANK_PROFILES,
   DEFAULT_CATEGORIES,
   DEPOSIT_CATEGORY_ID,
+  GIVE_TAKE_CATEGORY_ID,
   PAIR_MINUTES,
   TRANSFER_CATEGORY_ID,
   asTransfer,
@@ -21,6 +22,7 @@ import {
   type CategoryKind,
   type CurrencyCode,
   type Entry,
+  type Money,
 } from '@tijori/core';
 import { fixCardPayments, processMessage, type AppStorage, type CaptureStore, type Candidate, type Settings, type StoreSeed } from '@tijori/capture';
 import { openStorage } from './store-factory';
@@ -29,7 +31,8 @@ import { balanceAsOf, nowLocal } from './clock';
 import { anchorAfter, keepBalance } from './backdate';
 import { BANK_CONFIG_KEY, accountForSender, applyFdMessage, configFor, fdMessageFor, profilesWithTemplates, type BankConfigs } from './bank-config';
 import { DEPOSITS_KEY, type Deposit } from './investments';
-import { BUDGETS_KEY, readJson, usePersisted, writeJson, type Budget } from './persisted';
+import { BUDGETS_KEY, PEOPLE_KEY, readJson, usePersisted, writeJson, type Budget, type Person } from './persisted';
+import { applyGiveTake, giveTakeNote, type PersonPick } from './give-take-link';
 import { SCOPE_KEY, personTag, scopedStore, setPersonLabels, type Scope } from './people';
 import { applyEntryReplacement } from './pot-import';
 import { POTS_KEY, potLinks, type PotSettings } from './pots';
@@ -104,7 +107,7 @@ interface AppStateValue {
    *  message is queued here instead of reaching the pipeline, exactly as it would sit unread in
    *  the phone's own inbox; turning tracking back on is what finally runs it through. */
   injectSms: (sender: string, body: string, at: string) => InjectResult;
-  confirmCandidate: (candidateId: string, categoryId: string, alwaysUse: boolean) => void;
+  confirmCandidate: (candidateId: string, categoryId: string, alwaysUse: boolean, person?: PersonPick) => void;
   /** Saves a manually entered entry and refreshes every screen that lists entries. */
   /** Drops a detected message without saving it (not spending, or not mine). */
   ignoreCandidate: (candidateId: string) => void;
@@ -166,6 +169,13 @@ function linkTransfer(store: Store, entry: Entry): void {
   for (const e of asTransfer(entry, other, transferId, entry.categoryId ?? transferCategory(store.categories())?.id)) store.saveEntry(e);
 }
 
+/** Adds money moved with a person to Give & take. Returns the note for the entry. */
+export function recordGiveTake(settings: AppStorage['settings'], pick: PersonPick, signed: Money): { personId: string; note: string } {
+  const r = applyGiveTake(readJson<Person[]>(settings, PEOPLE_KEY, []), pick, signed, () => newId('person'));
+  writeJson(settings, PEOPLE_KEY, r.people);
+  return { personId: r.person.id, note: giveTakeNote(r.action, r.person.name) };
+}
+
 /**
  * Once per install: adds the Internal transfer and Deposit categories, and turns a category the user made for
  * transfers ("Internal Transfer") into a transfer category, so its entries stop counting as spending.
@@ -183,8 +193,9 @@ function upgradeTransferCategories(storage: AppStorage): void {
     }
   }
   const builtIn = DEFAULT_CATEGORIES.find((c) => c.id === TRANSFER_CATEGORY_ID)!;
-  if (!cats.some((c) => c.id === TRANSFER_CATEGORY_ID) && !theirs.length && !cats.some((c) => c.kind === 'transfer')) store.saveCategory(builtIn);
+  if (!cats.some((c) => c.id === TRANSFER_CATEGORY_ID) && !theirs.length && !cats.some((c) => c.kind === 'transfer' && c.id !== GIVE_TAKE_CATEGORY_ID)) store.saveCategory(builtIn);
   if (!cats.some((c) => c.id === DEPOSIT_CATEGORY_ID)) store.saveCategory(DEFAULT_CATEGORIES.find((c) => c.id === DEPOSIT_CATEGORY_ID)!);
+  if (!cats.some((c) => c.id === GIVE_TAKE_CATEGORY_ID)) store.saveCategory(DEFAULT_CATEGORIES.find((c) => c.id === GIVE_TAKE_CATEGORY_ID)!);
   // Their own transfer category gets the transfer icon, unless they picked one.
   const looks = readJson<Record<string, unknown>>(storage.settings, 'categoryLooks', {});
   const next = { ...looks };
@@ -373,10 +384,11 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
   );
 
   const confirmCandidate = useCallback(
-    (candidateId: string, categoryId: string, alwaysUse: boolean) => {
+    (candidateId: string, categoryId: string, alwaysUse: boolean, person?: PersonPick) => {
       const store = storage.store;
       const candidate = store.candidates().find((c) => c.id === candidateId);
       if (!candidate) return;
+      const lent = categoryId === GIVE_TAKE_CATEGORY_ID && person ? recordGiveTake(storage.settings, person, candidate.money) : null;
       const entry: Entry = {
         id: newId('ent'),
         accountId: candidate.accountId,
@@ -390,10 +402,12 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
         rawMessageId: candidate.rawMessageId,
         categoryId,
         ...(candidate.merchant ? { merchant: candidate.merchant } : {}),
+        // Kept with the person, never paired with another account as a transfer.
+        ...(lent ? { note: lent.note, transferId: `gt_${lent.personId}_${candidateId}` } : {}),
       };
       store.removeCandidate(candidateId);
       linkTransfer(store, entry);
-      if (alwaysUse && candidate.merchant) store.addRule(ruleFromChoice(candidate.merchant, categoryId, newId('rule')));
+      if (alwaysUse && candidate.merchant && categoryId !== GIVE_TAKE_CATEGORY_ID) store.addRule(ruleFromChoice(candidate.merchant, categoryId, newId('rule')));
       setCatchup((prev) => (prev ? prev.filter((c) => c.id !== candidateId) : prev));
       bump();
     },

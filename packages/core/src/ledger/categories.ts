@@ -15,4 +15,5 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'other-income', name: 'Other income', kind: 'income' },
   { id: 'own-transfer', name: 'Internal transfer', kind: 'transfer' },
   { id: 'deposit', name: 'Deposit (FD/RD)', kind: 'investment' },
+  { id: 'give-take', name: 'Give & take', kind: 'transfer' },
 ];

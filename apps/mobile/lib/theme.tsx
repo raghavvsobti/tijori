@@ -624,6 +624,7 @@ export type IconName = keyof typeof ICONS;
 
 const CATEGORY_LOOK: Record<string, { icon: IconName; tone: Tone }> = {
   'own-transfer': { icon: 'transfer', tone: 'blue' },
+  'give-take': { icon: 'givetake', tone: 'orange' },
   deposit: { icon: 'bank', tone: 'teal' },
   fuel: { icon: 'fuel', tone: 'orange' },
   groceries: { icon: 'groceries', tone: 'green' },

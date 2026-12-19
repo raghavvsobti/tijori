@@ -1,10 +1,12 @@
+import { PersonPicker } from '../components/person-pick';
+import type { PersonPick } from '../lib/give-take-link';
 import { useState } from 'react';
 import { Pressable, ScrollView, Switch, View } from 'react-native';
 import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Candidate } from '@tijori/capture';
-import type { Account, Category } from '@tijori/core';
+import { GIVE_TAKE_CATEGORY_ID, type Account, type Category } from '@tijori/core';
 import { NewCategory, PlusIcon } from '../components/new-category';
 import { AvoidKeyboard, Icon, PrimaryButton, useKeyboardRoom } from '../components/ui';
 import { useAppState } from '../lib/app-state';
@@ -55,7 +57,7 @@ export default function Prompt() {
       sender={raw?.sender}
       onLater={close}
       onIgnore={() => ignoreCandidate(current.id)}
-      onSave={(categoryId, alwaysUse) => confirmCandidate(current.id, categoryId, alwaysUse)}
+      onSave={(categoryId, alwaysUse, person) => confirmCandidate(current.id, categoryId, alwaysUse, person)}
       onCreated={() => undefined}
     />
   );
@@ -85,7 +87,7 @@ function CandidatePrompt({
   sender: string | undefined;
   onLater: () => void;
   onIgnore: () => void;
-  onSave: (categoryId: string, alwaysUse: boolean) => void;
+  onSave: (categoryId: string, alwaysUse: boolean, person?: PersonPick) => void;
   onCreated: (c: Category) => void;
 }) {
   const { p } = useTheme();
@@ -97,6 +99,8 @@ function CandidatePrompt({
   const startOn = candidate.suggestedCategoryId ?? (candidate.money.minor < 0 ? '' : (categories.find((c) => c.id === incomeGuess)?.id ?? categories[0]?.id ?? ''));
   const [categoryId, setCategoryId] = useState(startOn);
   const [alwaysUse, setAlwaysUse] = useState(false);
+  const [person, setPerson] = useState<PersonPick | null>(null);
+  const giveTake = categoryId === GIVE_TAKE_CATEGORY_ID;
   const picked = categories.find((c) => c.id === categoryId)?.name ?? 'Other';
   const short = candidate.merchant?.split(' ')[0] ?? 'this merchant';
   const spending = candidate.money.minor < 0;
@@ -195,17 +199,26 @@ function CandidatePrompt({
             />
           </View>
 
-          <View style={{ backgroundColor: p.card, borderRadius: 14, minHeight: 50, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, color: p.text }}>Always use for {short}</Text>
-              <Text style={{ fontSize: 12, color: p.sub }}>Skip this prompt next time</Text>
+          {giveTake ? <PersonPicker currency={candidate.money.currency} out={spending} value={person} onChange={setPerson} /> : null}
+
+          {giveTake ? null : (
+            <View style={{ backgroundColor: p.card, borderRadius: 14, minHeight: 50, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 15, color: p.text }}>Always use for {short}</Text>
+                <Text style={{ fontSize: 12, color: p.sub }}>Skip this prompt next time</Text>
+              </View>
+              <Switch testID="prompt.always-use" value={alwaysUse} onValueChange={setAlwaysUse} trackColor={{ false: p.off, true: p.on }} thumbColor="#FFFFFF" ios_backgroundColor={p.off} />
             </View>
-            <Switch testID="prompt.always-use" value={alwaysUse} onValueChange={setAlwaysUse} trackColor={{ false: p.off, true: p.on }} thumbColor="#FFFFFF" ios_backgroundColor={p.off} />
-          </View>
+          )}
         </ScrollView>
       </AvoidKeyboard>
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 16, paddingTop: 8 }}>
-        <PrimaryButton testID="prompt.save" label={categoryId ? `Save as ${picked}` : 'Pick a category'} disabled={!categoryId} onPress={() => onSave(categoryId, alwaysUse)} />
+        <PrimaryButton
+          testID="prompt.save"
+          label={!categoryId ? 'Pick a category' : giveTake && !person ? 'Pick a person' : `Save as ${picked}`}
+          disabled={!categoryId || (giveTake && !person)}
+          onPress={() => onSave(categoryId, alwaysUse && !giveTake, giveTake && person ? person : undefined)}
+        />
       </View>
     </View>
   );

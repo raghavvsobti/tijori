@@ -4,6 +4,8 @@ import type { Category, Entry, EntryKind } from './types';
 export const TRANSFER_CATEGORY_ID = 'own-transfer';
 /** The built-in category for money put into a fixed or recurring deposit. Counts as invested, not spent. */
 export const DEPOSIT_CATEGORY_ID = 'deposit';
+/** The built-in category for money lent to or borrowed from a person. Kept in Give & take, never spending or earning. */
+export const GIVE_TAKE_CATEGORY_ID = 'give-take';
 
 /** Both legs of one own-account transfer arrive within this many minutes: the capture pipeline pairs them on its own. */
 export const AUTO_PAIR_MINUTES = 30;
@@ -21,7 +23,7 @@ export function entryKindFor(category: Pick<Category, 'kind'> | undefined, minor
 }
 
 /** The category transfers are filed under: the built-in one, else any transfer-kind category. */
-export const transferCategory = (categories: readonly Category[]): Category | undefined => categories.find((c) => c.id === TRANSFER_CATEGORY_ID) ?? categories.find((c) => c.kind === 'transfer');
+export const transferCategory = (categories: readonly Category[]): Category | undefined => categories.find((c) => c.id === TRANSFER_CATEGORY_ID) ?? categories.find((c) => c.kind === 'transfer' && c.id !== GIVE_TAKE_CATEGORY_ID);
 
 const minutes = (at: string): number => Date.parse(`${at.length === 16 ? `${at}:00` : at}Z`) / 60000;
 export const minutesApart = (a: string, b: string): number => Math.abs(minutes(a) - minutes(b));

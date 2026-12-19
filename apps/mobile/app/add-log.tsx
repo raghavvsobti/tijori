@@ -5,13 +5,15 @@ import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { NewCategory, PlusIcon } from '../components/new-category';
 import { Card, GroupLabel, Icon, NavLink, Segmented, SheetScreen, noOutline } from '../components/ui';
-import { useAppState } from '../lib/app-state';
+import { recordGiveTake, useAppState } from '../lib/app-state';
+import { PersonPicker } from '../components/person-pick';
+import type { PersonPick } from '../lib/give-take-link';
 import { tryParseAmount } from '../lib/amount';
 import { newId } from '../lib/ids';
 import { nowLocal } from '../lib/clock';
 import { anchorAfter } from '../lib/backdate';
 import { FormSwitch, isDate } from '../components/form';
-import type { Entry } from '@tijori/core';
+import { GIVE_TAKE_CATEGORY_ID, type Entry } from '@tijori/core';
 import { accountLabel } from '../lib/present';
 import { categoryLook, tone, useTheme } from '../lib/theme';
 import { RECEIPTS_KEY, keepBill, removeAttachment, takeBillPhoto, type Receipts } from '../lib/attachments';
@@ -45,7 +47,9 @@ export default function AddLog() {
   const [keepChoice, setKeep] = useState<boolean | null>(null);
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const keep = keepChoice ?? account?.kind !== 'card';
-  const cats = categories.filter((c) => c.kind === kind);
+  // Give & take sits with both expenses and income: money lent out, or borrowed and paid back in.
+  const cats = categories.filter((c) => c.kind === kind || c.id === GIVE_TAKE_CATEGORY_ID);
+  const [person, setPerson] = useState<PersonPick | null>(null);
   // A shop paid before brings its category along, until a category is picked by hand.
   const known = kind === 'expense' ? recentShops(store.entries(), 200).find((sh) => sh.merchant.toLowerCase() === merchant.trim().toLowerCase())?.categoryId : undefined;
   // No silent first-in-the-list pick: a wrong category is worse than one more tap.
@@ -92,16 +96,33 @@ export default function AddLog() {
       setError('Pick a category');
       return;
     }
+    const giveTake = pickedId === GIVE_TAKE_CATEGORY_ID;
+    if (giveTake && !person) {
+      setError('Pick who this money is with');
+      return;
+    }
     const today = date === nowLocal().slice(0, 10);
+    const signed = { ...parsed, minor: kind === 'expense' ? -minor : minor };
+    let lent: { personId: string; note: string } | null = null;
+    if (giveTake && person) {
+      try {
+        lent = recordGiveTake(settings, person, signed);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+        return;
+      }
+    }
     const entry: Entry = {
       id: newId('ent'),
       accountId: account.id,
-      kind,
-      money: { ...parsed, minor: kind === 'expense' ? -minor : minor },
+      kind: lent ? 'transfer' : kind,
+      money: signed,
       occurredAt: today ? nowLocal() : `${date}T12:00`,
       source: 'manual',
       ...(pickedId ? { categoryId: pickedId! } : {}),
       ...(merchant.trim() ? { merchant: merchant.trim() } : {}),
+      // Kept with the person, never paired with another account as a transfer.
+      ...(lent ? { note: lent.note, transferId: `gt_${lent.personId}_${Date.now()}` } : {}),
     };
     if (today) addEntry(entry);
     else addPastEntry(entry, past && keep);
@@ -292,6 +313,7 @@ export default function AddLog() {
           )}
         />
       </View>
+      {pickedId === GIVE_TAKE_CATEGORY_ID && account ? <PersonPicker currency={account.currency} out={kind === 'expense'} value={person} onChange={setPerson} /> : null}
     </SheetScreen>
   );
 }
