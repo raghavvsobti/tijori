@@ -6,13 +6,16 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../../components/text';
 import { useRouter } from 'expo-router';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
-import { Bar, Card, CircleButton, Empty, GroupLabel, IconTile, PrimaryButton, Row, Screen, Segmented } from '../../components/ui';
+import { Bar, Card, CircleButton, Empty, GroupLabel, IconTile, PrimaryButton, Row, Screen, Segmented, SettingRow } from '../../components/ui';
 import { Donut, LegendRow } from '../../components/charts';
 import { useAppState } from '../../lib/app-state';
 import { BUDGETS_KEY, usePersisted, type Budget } from '../../lib/persisted';
 import { budgetRows, budgetTotal, daysLeftInMonth, unbudgetedRows } from '../../lib/plans';
 import { localDate, monthName } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
+
+/** Settings key: categories left out of the Budgets totals. */
+export const BUDGETS_OFF_KEY = 'budgetsOffCategories';
 
 /** Budgets tab. A budget is a monthly amount for one category and currency. It never moves money:
  *  each expense in that category comes off the budget and off the account it was paid from. */
@@ -25,12 +28,17 @@ export default function Budgets() {
   const currencies = [...new Set(accounts.map((a) => a.currency))];
   const [cur, setCur] = useState<CurrencyCode>(currencies[0] ?? 'AED');
   const [budgets, setBudgets] = usePersisted<Budget[]>(settings, BUDGETS_KEY, []);
+  // Categories left out of the totals, like Rent, so the rest shows. Kept between visits.
+  const [off, setOff] = usePersisted<string[]>(settings, BUDGETS_OFF_KEY, []);
+  const [picking, setPicking] = useState(false);
   const rows = budgetRows(budgets, store.entries(), cur);
-  const total = budgetTotal(rows);
+  const counted = rows.filter((r) => !off.includes(r.categoryId));
+  const total = budgetTotal(counted);
   const now = new Date();
   // Every category spent in this month shows here, budget or not: a new one appears the moment it is used.
   const loose = unbudgetedRows(budgets, store.entries(), cur, now);
-  const looseTotal = loose.reduce((s, r) => s + r.spent, 0);
+  const looseTotal = loose.filter((r) => !off.includes(r.categoryId)).reduce((s, r) => s + r.spent, 0);
+  const leftOut = [...rows, ...loose].filter((r) => off.includes(r.categoryId));
   // Ideas for categories already listed under No limit yet would show twice.
   const ideas = budgetIdeas(store.entries(), budgets, cur, localDate(now)).filter((it) => !loose.some((r) => r.categoryId === it.categoryId));
   const takeIdea = (categoryId: string, limitMinor: number) => setBudgets([...budgets.filter((b) => !(b.categoryId === categoryId && b.currency === cur)), { categoryId, currency: cur, limitMinor }]);
@@ -42,12 +50,49 @@ export default function Budgets() {
   const [pick, setPick] = useState(-1);
   // A new currency or view has other slices, so let go of the old pick.
   useEffect(() => setPick(-1), [cur]);
-  const spentRows = rows.filter((r) => r.spent > 0);
+  const spentRows = counted.filter((r) => r.spent > 0);
   const nameOf = (id: string) => categories.find((c) => c.id === id)?.name ?? (id === 'uncategorized' ? 'No category' : id);
 
   return (
-    <Screen testID="budgets.screen" title="Budgets" actions={<CircleButton testID="budgets.add" icon="plus" label="New budget" onPress={addNew} />}>
+    <Screen
+      testID="budgets.screen"
+      title="Budgets"
+      actions={
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <CircleButton testID="budgets.filter" icon="filter" label="What to count" onPress={() => setPicking((v) => !v)} />
+          <CircleButton testID="budgets.add" icon="plus" label="New budget" onPress={addNew} />
+        </View>
+      }
+    >
       {currencies.length > 1 ? <Segmented<CurrencyCode> options={currencies.map((c) => ({ key: c, label: c }))} value={cur} onChange={setCur} /> : null}
+
+      {picking ? (
+        <>
+          <GroupLabel>What to count in the total</GroupLabel>
+          {rows.length + loose.length ? (
+            <Card testID="budgets.filter.list">
+              {[...rows, ...loose].map((r, i, all) => (
+                <SettingRow
+                  key={r.categoryId}
+                  testID={`budgets.filter.${r.categoryId}`}
+                  icon={categoryLook(r.categoryId).icon}
+                  iconTone={categoryLook(r.categoryId).tone}
+                  label={nameOf(r.categoryId)}
+                  hint={`${fmt(r.spent)} spent`}
+                  switchValue={!off.includes(r.categoryId)}
+                  onSwitch={(v) => setOff(v ? off.filter((x) => x !== r.categoryId) : [...new Set([...off, r.categoryId])])}
+                  last={i === all.length - 1}
+                />
+              ))}
+            </Card>
+          ) : (
+            <Card>
+              <Empty title="Nothing spent yet" body="Categories show here once you spend in them." />
+            </Card>
+          )}
+          <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Turn off a category, like Rent, to see the total without it. Its own budget still shows in the list.</Text>
+        </>
+      ) : null}
 
       {rows.length === 0 ? (
         <Card>
@@ -96,6 +141,13 @@ export default function Budgets() {
                 {fmt(netWorthByCurrency[cur] ?? 0)}
               </Text>
             </View>
+            {leftOut.length ? (
+              <Pressable testID="budgets.leftout" onPress={() => setPicking(true)}>
+                <Text style={{ fontSize: 13, color: ink.sub }}>
+                  Not counting {leftOut.map((r) => nameOf(r.categoryId)).join(', ')} ({fmt(leftOut.reduce((t, r) => t + r.spent, 0))})
+                </Text>
+              </Pressable>
+            ) : null}
             {looseTotal > 0 ? (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 13, color: ink.sub }}>Spent with no limit</Text>

@@ -4,7 +4,8 @@ import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/text';
 import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Bars, Donut, LegendRow } from '../../components/charts';
-import { Card, Empty, GroupLabel, Icon, NavLink, Row, Screen, Segmented } from '../../components/ui';
+import { Card, CircleButton, Empty, GroupLabel, Icon, NavLink, Row, Screen, Segmented, SettingRow } from '../../components/ui';
+import { usePersisted } from '../../lib/persisted';
 import { useAppState } from '../../lib/app-state';
 import { anchorLabel, daysIn, flowByCategory, flowSeries, flows, shiftAnchor, totalOf, type FlowKind, type FlowRange } from '../../lib/cashflow';
 import { nowLocal } from '../../lib/clock';
@@ -12,11 +13,17 @@ import { formatSigned } from '../../lib/format';
 import { categoryName, entryMeta, entryTitle } from '../../lib/present';
 import { categoryLook, tone, useTheme } from '../../lib/theme';
 
+/** Settings key: categories left out of the Cash flow totals. */
+export const FLOW_OFF_KEY = 'flowOffCategories';
+
 /** Income and spending on their own: by category, for a month, a year or all time, with charts. */
 export default function Flow() {
   const { p } = useTheme();
   const { width } = useWindowDimensions();
-  const { store, categories, accounts, version } = useAppState();
+  const { store, categories, accounts, version, settings } = useAppState();
+  // Categories left out of the totals, like Rent, so the rest of the spending shows. Kept between visits.
+  const [off, setOff] = usePersisted<string[]>(settings, FLOW_OFF_KEY, []);
+  const [picking, setPicking] = useState(false);
   void version;
   const now = nowLocal();
   const currencies = [...new Set(accounts.map((a) => a.currency))];
@@ -34,7 +41,10 @@ export default function Flow() {
   const anchor = range === 'month' ? month : range === 'year' ? year : '';
   const entries = store.entries();
   const base = { kind, currency: c, range, anchor };
-  const inPeriod = flows(entries, { ...base, categoryId: null });
+  const everything = flows(entries, { ...base, categoryId: null });
+  const allCats = flowByCategory(everything);
+  const inPeriod = everything.filter((e) => !off.includes(e.categoryId ?? 'uncategorized'));
+  const leftOut = allCats.filter((x) => off.includes(x.categoryId));
   const list = categoryId ? inPeriod.filter((e) => e.categoryId === categoryId) : inPeriod;
   const total = totalOf(list);
   const series = flowSeries(list, range, anchor);
@@ -58,7 +68,7 @@ export default function Flow() {
   );
 
   return (
-    <Screen testID="flow.screen" title="Cash flow">
+    <Screen testID="flow.screen" title="Cash flow" actions={<CircleButton testID="flow.filter" icon="filter" label="What to count" onPress={() => setPicking((v) => !v)} />}>
       <Segmented<FlowKind>
         testID="flow.kind"
         options={[
@@ -96,6 +106,37 @@ export default function Flow() {
         </View>
       ) : null}
 
+      {picking ? (
+        <>
+          <GroupLabel>What to count</GroupLabel>
+          {allCats.length ? (
+            <Card testID="flow.filter.list">
+              {allCats.map((x, i) => (
+                <SettingRow
+                  key={x.categoryId}
+                  testID={`flow.filter.${x.categoryId}`}
+                  icon={categoryLook(x.categoryId, kind).icon}
+                  iconTone={categoryLook(x.categoryId, kind).tone}
+                  label={name(x.categoryId)}
+                  hint={fmt(x.minor)}
+                  switchValue={!off.includes(x.categoryId)}
+                  onSwitch={(v) => {
+                    setOff(v ? off.filter((y) => y !== x.categoryId) : [...new Set([...off, x.categoryId])]);
+                    if (!v && categoryId === x.categoryId) setCategoryId(null);
+                  }}
+                  last={i === allCats.length - 1}
+                />
+              ))}
+            </Card>
+          ) : (
+            <Card>
+              <Empty title="Nothing here yet" body="Pick another period." />
+            </Card>
+          )}
+          <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Turn off a category, like Rent, to see what the rest adds up to. Stays off until you turn it on.</Text>
+        </>
+      ) : null}
+
       {cats.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 2 }}>
           {chip('All', categoryId === null, () => setCategoryId(null), 'all')}
@@ -113,6 +154,13 @@ export default function Flow() {
           {list.length} {list.length === 1 ? 'entry' : 'entries'}
           {avg ? ` · ${avg}` : ''}
         </Text>
+        {leftOut.length && !categoryId ? (
+          <Pressable testID="flow.leftout" onPress={() => setPicking(true)}>
+            <Text style={{ fontSize: 13, color: p.link }}>
+              Not counting {leftOut.map((x) => name(x.categoryId)).join(', ')} ({fmt(leftOut.reduce((t, x) => t + x.minor, 0))})
+            </Text>
+          </Pressable>
+        ) : null}
         {series.length ? (
           <View style={{ marginTop: 10 }}>
             <Bars
