@@ -39,7 +39,8 @@ export interface Conn {
 export const PULL_PAGE = 500;
 export const PUSH_PAGE = 200;
 
-async function call(c: Conn, path: string, init: { method?: string; body?: unknown; prefer?: string } = {}): Promise<unknown> {
+/** One REST call to the project, with the sign-in. Turns refusals into plain CloudErrors. */
+export async function call(c: Conn, path: string, init: { method?: string; body?: unknown; prefer?: string } = {}): Promise<unknown> {
   const res = await c.http(`${c.config.url}/rest/v1/${path}`, {
     method: init.method ?? 'GET',
     headers: { apikey: c.config.anonKey, Authorization: `Bearer ${c.token}`, 'Content-Type': 'application/json', ...(init.prefer ? { Prefer: init.prefer } : {}) },

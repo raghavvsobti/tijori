@@ -66,6 +66,7 @@ export const KNOWN_SETTING_KEYS = [
   'receipts',
   'simpleMode',
   'sips',
+  'splitData',
   'stocks',
   'userName',
 ] as const;
@@ -74,7 +75,10 @@ export const KNOWN_SETTING_KEYS = [
 export const CLOUD_KEYS = ['cloudConfig', 'cloudSession', 'cloudVault', 'cloudState', 'cloudStatus', 'cloudPending', 'cloudWatch', 'cloudWatchState', 'personScope'] as const;
 
 /** Device facts that must not travel to another phone or overwrite the current one on restore. */
-export const DEVICE_ONLY_KEYS = new Set<string>(['reports', 'signedIn', 'onboarded', 'askedNotify', 'scheduledReminders', LAST_BACKUP_KEY, ...CLOUD_KEYS]);
+/** SplitMoney's group keys, sync place and status: they belong to this phone only (see lib/split/sync.ts). */
+export const SPLIT_DEVICE_KEYS = ['splitMeta', 'splitStatus', 'splitPending'] as const;
+
+export const DEVICE_ONLY_KEYS = new Set<string>(['reports', 'signedIn', 'onboarded', 'askedNotify', 'scheduledReminders', LAST_BACKUP_KEY, ...CLOUD_KEYS, ...SPLIT_DEVICE_KEYS]);
 
 export function settingKeys(settings: Settings, extra: readonly string[] = []): string[] {
   const listed = (settings as Settings & { keys?: () => string[] }).keys?.() ?? [];

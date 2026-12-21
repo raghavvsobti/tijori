@@ -14,6 +14,7 @@ import { NativeAlertWatch } from '../lib/native-alerts';
 import { ReminderSync } from '../lib/reminder-sync';
 import { PriceSync } from '../lib/price-sync';
 import { CloudSync } from '../lib/cloud/use-cloud';
+import { SplitProvider } from '../lib/split/use-split';
 import { AppLock } from '../lib/app-lock';
 import { IncomeCelebration } from '../lib/celebrate-watch';
 import { FONT_FILES } from '../components/text';
@@ -37,40 +38,42 @@ export default function RootLayout() {
       <ReminderSync />
       <PriceSync />
       <CloudSync />
-      <Themed>
-        <AppLock>
-          <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right' }}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="sign-in" />
-            <Stack.Screen name="setup" />
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="tour" options={{ animation: 'fade', gestureEnabled: false }} />
-            <Stack.Screen name="prompt" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="notif-open" options={{ animation: 'none' }} />
-            <Stack.Screen name="add-log" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="audit" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="claude" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="lock-door" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="app-icon" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="guidance" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="app-updates" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="export-invest" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="share-in" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="invoices" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="invoice" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="invoice-edit" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="invoice-profile" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="cash" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="give-take" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="byaaz-loan" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="activity-log" />
-            <Stack.Screen name="cloud" />
-            <Stack.Screen name="afford" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="sms-in" options={{ animation: 'none' }} />
-          </Stack>
-          <UpdateBanner />
-        </AppLock>
-      </Themed>
+      <SplitProvider>
+        <Themed>
+          <AppLock>
+            <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right' }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="sign-in" />
+              <Stack.Screen name="setup" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="tour" options={{ animation: 'fade', gestureEnabled: false }} />
+              <Stack.Screen name="prompt" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="notif-open" options={{ animation: 'none' }} />
+              <Stack.Screen name="add-log" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="audit" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="claude" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="lock-door" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="app-icon" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="guidance" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="app-updates" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="export-invest" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="share-in" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="invoices" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="invoice" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="invoice-edit" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="invoice-profile" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="cash" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="give-take" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="byaaz-loan" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="activity-log" />
+              <Stack.Screen name="cloud" />
+              <Stack.Screen name="afford" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="sms-in" options={{ animation: 'none' }} />
+            </Stack>
+            <UpdateBanner />
+          </AppLock>
+        </Themed>
+      </SplitProvider>
     </AppStateProvider>
   );
 }

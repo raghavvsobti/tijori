@@ -24,3 +24,6 @@ export * from './wealth/iou';
 export * from './wealth/networth';
 export * from './tax/tax';
 export * from './tax/slabs';
+export * from './split/split';
+export * from './split/memory';
+export * from './split/auto';

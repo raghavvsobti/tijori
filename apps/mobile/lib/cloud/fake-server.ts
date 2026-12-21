@@ -13,6 +13,11 @@ export class FakeCloud {
   rows = new Map<string, { vault_id: string; kind: string; id: string; body: string; deleted: boolean; seq: number }>();
   seq = 0;
   n = 0;
+  /** SplitMoney groups: who is in which, join links, sealed rows. */
+  splitGroups = new Set<string>();
+  splitMembers: { group_id: string; user_id: string }[] = [];
+  splitInvites = new Map<string, { group: string; uses: number; max: number }>();
+  splitRows = new Map<string, { group_id: string; kind: string; id: string; body: string; deleted: boolean; seq: number }>();
   calls: string[] = [];
   offline = false;
 
@@ -32,6 +37,10 @@ export class FakeCloud {
     this.refresh.set(refresh, userId);
     const u = this.users.get(userId)!;
     return { access_token: access, refresh_token: refresh, expires_in: 3600, user: { id: u.id, email: u.email, user_metadata: { full_name: u.name } } };
+  }
+
+  private inSplit(group: string, user: string): boolean {
+    return this.splitMembers.some((m) => m.group_id === group && m.user_id === user);
   }
 
   private role(vault: string, user: string): string | undefined {
@@ -116,6 +125,53 @@ export class FakeCloud {
         if (target && owner && target.role !== 'owner') target.role = (body as { role: string }).role;
         return reply(204, null);
       }
+    }
+    if (path === 'rpc/create_split_group') {
+      const id = (body as { p_id: string }).p_id;
+      if (this.splitGroups.has(id)) return this.inSplit(id, me) ? reply(200, id) : reply(403, { code: '42501', message: 'This group already exists. Join it with a link.' });
+      this.splitGroups.add(id);
+      this.splitMembers.push({ group_id: id, user_id: me });
+      return reply(200, id);
+    }
+    if (path === 'rpc/create_split_invite') {
+      const g = (body as { p_group: string }).p_group;
+      if (!this.inSplit(g, me)) return reply(403, { code: '42501', message: 'You are not in this group.' });
+      const t = `split-invite-${++this.n}`;
+      this.splitInvites.set(t, { group: g, uses: 0, max: 50 });
+      return reply(200, t);
+    }
+    if (path === 'rpc/join_split_group') {
+      const inv = this.splitInvites.get((body as { p_token: string }).p_token);
+      if (!inv) return reply(400, { code: 'P0001', message: 'This link has expired. Ask for a new one.' });
+      if (this.inSplit(inv.group, me)) return reply(200, inv.group);
+      if (inv.uses >= inv.max) return reply(400, { code: 'P0001', message: 'This link was used too many times. Ask for a new one.' });
+      this.splitMembers.push({ group_id: inv.group, user_id: me });
+      inv.uses++;
+      return reply(200, inv.group);
+    }
+    if (path === 'split_members' && method === 'DELETE') {
+      const g = q('group_id');
+      if (q('user_id') === me) this.splitMembers = this.splitMembers.filter((m) => !(m.group_id === g && m.user_id === me));
+      return reply(204, null);
+    }
+    if (path === 'split_records' && method === 'GET') {
+      const g = q('group_id');
+      if (!this.inSplit(g, me)) return reply(200, []);
+      const after = Number(q('seq'));
+      const limit = Number(u.searchParams.get('limit'));
+      return reply(
+        200,
+        [...this.splitRows.values()]
+          .filter((r) => r.group_id === g && r.seq > after)
+          .sort((a, b) => a.seq - b.seq)
+          .slice(0, limit),
+      );
+    }
+    if (path === 'split_records' && method === 'POST') {
+      const list = body as { group_id: string; kind: string; id: string; body: string; deleted: boolean }[];
+      if (list.some((r) => !this.inSplit(r.group_id, me))) return reply(403, { code: '42501', message: 'new row violates row-level security policy' });
+      for (const r of list) this.splitRows.set(`${r.group_id}|${r.kind}|${r.id}`, { ...r, seq: ++this.seq });
+      return reply(201, null);
     }
     if (path === 'records' && method === 'GET') {
       const vault = q('vault_id');

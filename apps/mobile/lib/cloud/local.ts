@@ -23,6 +23,8 @@ export const PHONE_ONLY_SETTINGS = new Set<string>([
   'calendarScale',
   'fxRates',
   'metalRates',
+  // SplitMoney groups sync with friends on their own, never through the family Tijori.
+  'splitData',
 ]);
 
 /** The settings a family shares: budgets, bills, goals, loans, holdings and the rest of the money data. */

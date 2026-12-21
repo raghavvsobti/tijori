@@ -399,3 +399,166 @@ grant select on public.audit_log to authenticated;
 revoke all on function public.tj_audit_rows_added(), public.tj_audit_rows_changed(), public.tj_audit_member(), public.tj_audit_invite(), public.tj_audit_vault() from public, anon, authenticated;
 revoke all on function public.tj_actor(uuid), public.log_event(uuid, text, text) from public, anon;
 grant execute on function public.tj_actor(uuid), public.log_event(uuid, text, text), public.tj_via() to authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------
+-- SplitMoney: groups for splitting bills with friends. Kept apart from family Tijoris: a friend in a split
+-- group never reaches your family data, and your family never sees your split groups.
+-- Each group has its own data key. It travels only inside the join link, after the #, so the server never
+-- sees it. The server knows who is in which group and holds sealed rows. Names, amounts and bills stay sealed.
+-- ---------------------------------------------------------------------------------------------------------
+create table if not exists public.split_groups (
+  id text primary key check (length(id) between 1 and 100),
+  created_by uuid not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.split_members (
+  group_id text not null references public.split_groups (id) on delete cascade,
+  user_id uuid not null,
+  joined_at timestamptz not null default now(),
+  primary key (group_id, user_id)
+);
+create index if not exists split_members_user on public.split_members (user_id);
+
+-- Join links. Only the fingerprint is kept. One link works for many friends, up to max_uses, for 30 days.
+create table if not exists public.split_invites (
+  token_hash text primary key,
+  group_id text not null references public.split_groups (id) on delete cascade,
+  created_by uuid not null,
+  expires_at timestamptz not null,
+  uses integer not null default 0,
+  max_uses integer not null default 50 check (max_uses between 1 and 500)
+);
+
+create sequence if not exists public.split_records_seq;
+
+create table if not exists public.split_records (
+  group_id text not null references public.split_groups (id) on delete cascade,
+  kind text not null check (kind in ('split_group', 'split_member', 'split_expense', 'split_payment')),
+  id text not null check (length(id) between 1 and 200),
+  body text not null default '' check (length(body) <= 200000),
+  deleted boolean not null default false,
+  seq bigint not null default 0,
+  updated_by uuid,
+  updated_at timestamptz not null default now(),
+  primary key (group_id, kind, id)
+);
+create index if not exists split_records_group_seq on public.split_records (group_id, seq);
+
+create or replace function public.tj_split_member(g text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.split_members where group_id = g and user_id = auth.uid())
+$$;
+
+-- Same numbering as family rows: a phone asks for "everything after number N".
+create or replace function public.tj_stamp_split_record() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('split:' || new.group_id, 0));
+  new.seq := nextval('public.split_records_seq');
+  new.updated_at := now();
+  new.updated_by := auth.uid();
+  return new;
+end
+$$;
+
+drop trigger if exists split_records_stamp on public.split_records;
+create trigger split_records_stamp before insert or update on public.split_records
+for each row execute function public.tj_stamp_split_record();
+
+-- Puts a group made on a phone in the cloud, with the caller as its first member. Calling it again is fine.
+create or replace function public.create_split_group(p_id text) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in first.' using errcode = '42501';
+  end if;
+  if p_id is null or length(p_id) not between 1 and 100 then
+    raise exception 'That group id is not valid.';
+  end if;
+  if exists (select 1 from public.split_groups where id = p_id) then
+    if public.tj_split_member(p_id) then
+      return p_id;
+    end if;
+    raise exception 'This group already exists. Join it with a link.' using errcode = '42501';
+  end if;
+  insert into public.split_groups (id, created_by) values (p_id, auth.uid());
+  insert into public.split_members (group_id, user_id) values (p_id, auth.uid());
+  return p_id;
+end
+$$;
+
+-- Any member: a join link for friends. Returns the link token. It is shown once and never stored.
+create or replace function public.create_split_invite(p_group text) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  t text;
+begin
+  if not public.tj_split_member(p_group) then
+    raise exception 'You are not in this group.' using errcode = '42501';
+  end if;
+  t := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+  insert into public.split_invites (token_hash, group_id, created_by, expires_at)
+  values (encode(sha256(convert_to(t, 'UTF8')), 'hex'), p_group, auth.uid(), now() + interval '30 days');
+  return t;
+end
+$$;
+
+-- Joins a group with a link token. Someone already in the group just gets the group back.
+create or replace function public.join_split_group(p_token text) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  inv public.split_invites;
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in first.' using errcode = '42501';
+  end if;
+  select * into inv from public.split_invites
+  where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') for update;
+  if not found or inv.expires_at < now() then
+    raise exception 'This link has expired. Ask for a new one.';
+  end if;
+  if public.tj_split_member(inv.group_id) then
+    return inv.group_id;
+  end if;
+  if inv.uses >= inv.max_uses then
+    raise exception 'This link was used too many times. Ask for a new one.';
+  end if;
+  insert into public.split_members (group_id, user_id) values (inv.group_id, auth.uid());
+  update public.split_invites set uses = uses + 1 where token_hash = inv.token_hash;
+  return inv.group_id;
+end
+$$;
+
+alter table public.split_groups enable row level security;
+alter table public.split_members enable row level security;
+alter table public.split_invites enable row level security;
+alter table public.split_records enable row level security;
+
+drop policy if exists split_groups_read on public.split_groups;
+create policy split_groups_read on public.split_groups for select to authenticated using (public.tj_split_member(id));
+drop policy if exists split_members_read on public.split_members;
+create policy split_members_read on public.split_members for select to authenticated using (public.tj_split_member(group_id));
+-- Anyone may leave a group. Nobody removes someone else: a person leaves by themselves.
+drop policy if exists split_members_leave on public.split_members;
+create policy split_members_leave on public.split_members for delete to authenticated using (user_id = auth.uid());
+-- No rules on split_invites: nobody reads or changes them by hand, only through the functions above.
+drop policy if exists split_records_read on public.split_records;
+create policy split_records_read on public.split_records for select to authenticated using (public.tj_split_member(group_id));
+drop policy if exists split_records_add on public.split_records;
+create policy split_records_add on public.split_records for insert to authenticated with check (public.tj_split_member(group_id));
+drop policy if exists split_records_change on public.split_records;
+create policy split_records_change on public.split_records for update to authenticated using (public.tj_split_member(group_id)) with check (public.tj_split_member(group_id));
+-- No delete rule on split_records: a deleted bill stays as a sealed marked row, so other phones learn it is gone.
+
+revoke all on public.split_groups, public.split_members, public.split_invites, public.split_records from anon, authenticated;
+grant select on public.split_groups to authenticated;
+grant select, delete on public.split_members to authenticated;
+grant select, insert (group_id, kind, id, body, deleted), update (group_id, kind, id, body, deleted) on public.split_records to authenticated;
+revoke all on sequence public.split_records_seq from anon, authenticated;
+
+revoke all on function public.tj_split_member(text) from public, anon;
+grant execute on function public.tj_split_member(text) to authenticated;
+revoke all on function public.create_split_group(text), public.create_split_invite(text), public.join_split_group(text) from public, anon;
+grant execute on function public.create_split_group(text), public.create_split_invite(text), public.join_split_group(text) to authenticated;
+revoke all on function public.tj_stamp_split_record() from public, anon, authenticated;
