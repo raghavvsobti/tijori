@@ -553,6 +553,7 @@ export const ICONS = {
   cash: 'M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 10v.01M18 14v.01',
   bank: 'M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18',
   card: 'M3 6h18v12H3zM3 10h18M7 15h3',
+  split: 'M9 8a4 4 0 0 0 0 8 4 4 0 0 0 0-8zM15 8a4 4 0 0 1 0 8 4 4 0 0 1 0-8z',
   givetake: 'M4 8h14l-4-4M20 16H6l4 4',
   lock: 'M6 11h12v9H6zM8 11V7a4 4 0 0 1 8 0v4',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',

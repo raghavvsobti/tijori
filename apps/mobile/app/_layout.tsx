@@ -65,6 +65,15 @@ export default function RootLayout() {
               <Stack.Screen name="cash" options={{ presentation: 'modal' }} />
               <Stack.Screen name="give-take" options={{ presentation: 'modal' }} />
               <Stack.Screen name="byaaz-loan" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="split/index" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="split/add-friend" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="split/add-group" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="split/friend" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="split/group" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="split/expense" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="split/settle" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="split/invite" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="split/join" options={{ presentation: 'modal' }} />
               <Stack.Screen name="activity-log" />
               <Stack.Screen name="cloud" />
               <Stack.Screen name="afford" options={{ presentation: 'modal' }} />

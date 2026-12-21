@@ -28,6 +28,7 @@ import { useNotificationLog } from '../../lib/notification-log';
 import type { UpcomingTag } from '../../lib/upcoming';
 import type { IconName, Tone } from '../../lib/theme';
 import { useAppState } from '../../lib/app-state';
+import { SplitHomeCard } from '../../components/split/home-card';
 import { isLiveWeb } from '../../lib/cloud/where';
 import { BYAAZ_KEY, totals as byaazTotals, type ByaazLoan } from '../../lib/byaaz';
 import { useNetWorth } from '../../lib/use-networth';
@@ -41,6 +42,7 @@ const QUICK: { icon: IconName; tone: Tone; title: string; meta: string; href: Hr
   { icon: 'plus', tone: 'blue', title: 'Add expense', meta: 'Log something by hand', href: '/add-log' },
   { icon: 'tag', tone: 'pink', title: 'Can I afford it?', meta: 'Check a price before you buy', href: '/afford', testID: 'home.afford' },
   { icon: 'cash', tone: 'green', title: 'Cash wallet', meta: 'Withdrawals and cash spends', href: '/cash', testID: 'home.cash' },
+  { icon: 'split', tone: 'teal', title: 'SplitMoney', meta: 'Split bills with friends', href: '/split', testID: 'home.split' },
   { icon: 'givetake', tone: 'orange', title: 'Give & Take', meta: 'Money you lent or owe', href: '/give-take', testID: 'home.give-take' },
   { icon: 'insights', tone: 'purple', title: 'Budgets', meta: 'Monthly limit per category', href: '/budgets', testID: 'home.budgets', replace: true },
 ];
@@ -462,6 +464,8 @@ export default function Home() {
           Nothing due soon. Bills, card dues, SIPs and EMIs show here.
         </Text>
       )}
+
+      <SplitHomeCard />
 
       <SectionHeader title="Quick actions" />
       {p.modern ? (

@@ -18,6 +18,7 @@ export const TABS: { key: TabKey; label: string; href: string; icon: IconName; h
 
 /** Pages that are not tabs but are opened often enough to sit in the menu. They open over the current page. */
 export const LINKS: { key: string; label: string; href: string; icon: IconName; hint: string }[] = [
+  { key: 'split', label: 'SplitMoney', href: '/split', icon: 'split', hint: 'Split bills with friends' },
   { key: 'give-take', label: 'Give & Take', href: '/give-take', icon: 'givetake', hint: 'Money you lent or owe' },
   { key: 'cash', label: 'Cash wallet', href: '/cash', icon: 'cash', hint: 'Withdrawals and cash spends' },
   { key: 'invoices', label: 'Invoices', href: '/invoices', icon: 'doc', hint: 'Bill your clients, send a PDF' },

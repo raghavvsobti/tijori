@@ -1,6 +1,6 @@
 import { PersonPicker } from '../components/person-pick';
 import type { PersonPick } from '../lib/give-take-link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Switch, View } from 'react-native';
 import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
@@ -11,6 +11,7 @@ import { NewCategory, PlusIcon } from '../components/new-category';
 import { AvoidKeyboard, Icon, PrimaryButton, useKeyboardRoom } from '../components/ui';
 import { useAppState } from '../lib/app-state';
 import { formatAbs } from '../lib/format';
+import { useSplit } from '../lib/split/use-split';
 import { accountLabel, whenLabel } from '../lib/present';
 import { categoryLook, tone, useTheme } from '../lib/theme';
 
@@ -57,7 +58,15 @@ export default function Prompt() {
       sender={raw?.sender}
       onLater={close}
       onIgnore={() => ignoreCandidate(current.id)}
-      onSave={(categoryId, alwaysUse, person) => confirmCandidate(current.id, categoryId, alwaysUse, person)}
+      onSave={(categoryId, alwaysUse, person, split) => {
+        const raw = current.rawMessageId;
+        confirmCandidate(current.id, categoryId, alwaysUse, person);
+        // "Split this?": the saved spend opens the bill sheet, filled and linked to it.
+        if (split) {
+          const saved = store.entries().find((e) => e.rawMessageId === raw);
+          if (saved) router.replace({ pathname: '/split/expense', params: { entry: saved.id } });
+        }
+      }}
       onCreated={() => undefined}
     />
   );
@@ -87,7 +96,7 @@ function CandidatePrompt({
   sender: string | undefined;
   onLater: () => void;
   onIgnore: () => void;
-  onSave: (categoryId: string, alwaysUse: boolean, person?: PersonPick) => void;
+  onSave: (categoryId: string, alwaysUse: boolean, person?: PersonPick, split?: boolean) => void;
   onCreated: (c: Category) => void;
 }) {
   const { p } = useTheme();
@@ -104,6 +113,30 @@ function CandidatePrompt({
   const picked = categories.find((c) => c.id === categoryId)?.name ?? 'Other';
   const short = candidate.merchant?.split(' ')[0] ?? 'this merchant';
   const spending = candidate.money.minor < 0;
+  const split = useSplit();
+  const { store } = useAppState();
+  const suggestion = useMemo(() => {
+    if (!spending) return null;
+    const past = store
+      .entries()
+      .filter((e) => e.money.minor < 0)
+      .map((e) => e.merchant);
+    return split.suggestFor(
+      { ...(candidate.merchant ? { merchant: candidate.merchant } : {}), money: candidate.money, ...(candidate.suggestedCategoryId ? { categoryId: candidate.suggestedCategoryId } : {}), occurredAt: candidate.occurredAt },
+      past,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidate.id]);
+  const [splitAfter, setSplitAfter] = useState(false);
+  const [splitDismissed, setSplitDismissed] = useState(false);
+  const splitGroup = suggestion ? split.group(suggestion.groupId) : null;
+  const how = suggestion?.splitType === 'shares' ? 'by shares' : suggestion?.splitType === 'percent' ? 'by percent' : 'equally';
+  const splitText =
+    suggestion && splitGroup
+      ? suggestion.basis === 'merchant' && candidate.merchant
+        ? `You usually split ${candidate.merchant} with ${splitGroup.name} ${how}. Split ${formatAbs(candidate.money)}?`
+        : `${suggestion.reason} Split ${formatAbs(candidate.money)}?`
+      : '';
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
@@ -150,6 +183,33 @@ function CandidatePrompt({
             <Text style={{ fontSize: 15, color: p.text }}>Account</Text>
             <Text style={{ fontSize: 15, color: p.sub }}>{accountLabel(account)}</Text>
           </View>
+
+          {suggestion && splitGroup && !splitDismissed ? (
+            <View testID="prompt.split" style={{ backgroundColor: p.card, borderRadius: 14, padding: 14, gap: 10, borderWidth: 1, borderColor: splitAfter ? p.accent : p.card }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Icon name="split" size={18} color={p.accent} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: p.sub, textTransform: 'uppercase' }}>Split this?</Text>
+              </View>
+              <Text testID="prompt.split.text" style={{ fontSize: 15, lineHeight: 20, color: p.text }}>
+                {splitAfter ? `Pick a category and save. Then you split it with ${splitGroup.name}.` : splitText}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable
+                  testID="prompt.split.yes"
+                  accessibilityRole="button"
+                  onPress={() => setSplitAfter(!splitAfter)}
+                  style={{ height: 38, paddingHorizontal: 18, borderRadius: 19, justifyContent: 'center', backgroundColor: splitAfter ? p.fill : p.accent }}
+                >
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: splitAfter ? p.text : p.onAccent }}>{splitAfter ? 'Undo' : 'Split'}</Text>
+                </Pressable>
+                {splitAfter ? null : (
+                  <Pressable testID="prompt.split.no" accessibilityRole="button" onPress={() => setSplitDismissed(true)} style={{ height: 38, paddingHorizontal: 18, borderRadius: 19, justifyContent: 'center', backgroundColor: p.fill }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: p.text }}>Not now</Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          ) : null}
 
           <Text style={{ marginHorizontal: 4, marginBottom: -4, fontSize: 13, fontWeight: '600', color: p.sub, textTransform: 'uppercase' }}>Category</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -215,9 +275,9 @@ function CandidatePrompt({
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 16, paddingTop: 8 }}>
         <PrimaryButton
           testID="prompt.save"
-          label={!categoryId ? 'Pick a category' : giveTake && !person ? 'Pick a person' : `Save as ${picked}`}
+          label={!categoryId ? 'Pick a category' : giveTake && !person ? 'Pick a person' : splitAfter && !giveTake ? `Save as ${picked} and split` : `Save as ${picked}`}
           disabled={!categoryId || (giveTake && !person)}
-          onPress={() => onSave(categoryId, alwaysUse && !giveTake, giveTake && person ? person : undefined)}
+          onPress={() => onSave(categoryId, alwaysUse && !giveTake, giveTake && person ? person : undefined, splitAfter && !giveTake)}
         />
       </View>
     </View>

@@ -19,6 +19,8 @@ import { accountLabel, whenLabel } from '../lib/present';
 import { categoryLook, tone, useTheme } from '../lib/theme';
 import { DateField } from '../components/date-field';
 import { todayIso } from '../lib/plans';
+import { useSplit } from '../lib/split/use-split';
+import { formatAbs } from '../lib/format';
 
 interface Line {
   key: string;
@@ -45,6 +47,8 @@ export default function EntryDetail() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/activity'));
   const shop = entry ? shopStats(store.entries(), entry) : null;
   const twin = entry ? twinOf(entry, store.entries()) : undefined;
+  const splitApi = useSplit();
+  const splitInfo = entry ? splitApi.entrySplit(entry.id) : null;
   const back = <NavLink testID="entry.back" label="Activity" onPress={close} />;
 
   if (!entry || !edit) {
@@ -142,6 +146,32 @@ export default function EntryDetail() {
           <Text testID="entry.twin.open" onPress={() => router.replace(`/entry?id=${twin.id}`)} style={{ fontSize: 15, fontWeight: '600', color: p.link }}>
             See the other payment
           </Text>
+        </Card>
+      ) : null}
+
+      {splitInfo ? (
+        <Card
+          testID="entry.split-summary"
+          onPress={() => router.push({ pathname: '/split/expense', params: { groupId: splitInfo.groupId, id: splitInfo.expenseId } })}
+          style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+        >
+          <IconTile name="split" tint="teal" />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>Split with friends</Text>
+            <Text testID="entry.split-text" style={{ fontSize: 14, color: p.sub }}>
+              Your share {formatAbs(splitInfo.spent)}. Friends owe you {formatAbs(splitInfo.lent)}.
+            </Text>
+          </View>
+          <Icon name="chevron" size={14} color={p.chev} width={2.4} />
+        </Card>
+      ) : canSplit ? (
+        <Card testID="entry.split" onPress={() => router.push({ pathname: '/split/expense', params: { entry: entry.id } })} style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <IconTile name="split" tint="teal" />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>Split this</Text>
+            <Text style={{ fontSize: 13, color: p.sub }}>Share it with friends. Only your part counts as your spending.</Text>
+          </View>
+          <Icon name="chevron" size={14} color={p.chev} width={2.4} />
         </Card>
       ) : null}
 
