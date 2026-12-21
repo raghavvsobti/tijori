@@ -52,7 +52,7 @@ describe('join links', () => {
   });
 
   it('a plain message for the share sheet', () => {
-    expect(inviteMessage('Goa trip', 'https://x')).toBe('Join "Goa trip" on Tijori to split bills with me: https://x');
-    expect(inviteMessage('Goa trip', 'https://x', 'Ali')).toBe('Hi Ali! Join "Goa trip" on Tijori to split bills with me: https://x');
+    expect(inviteMessage('Goa trip', 'https://x')).toBe('Join "Goa trip" on Tijori to split bills with me.\n\n1. Get the app: https://tijori-zeta.vercel.app/download\n2. Then tap this link: https://x');
+    expect(inviteMessage('Goa trip', 'https://x', 'Ali')).toMatch(/^Hi Ali! Join "Goa trip" .*tap this link: https:\/\/x$/s);
   });
 });

@@ -6,10 +6,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text, TextInput } from '../../components/text';
 import { Avatar, GroupBadge } from '../../components/split/parts';
 import { Card, Empty, GroupLabel, Icon, NavLink, PrimaryButton, SheetScreen, noOutline } from '../../components/ui';
-import { parseInviteLink } from '../../lib/split/invite';
+import { WEB_HOST, parseInviteLink } from '../../lib/split/invite';
 import type { JoinResult } from '../../lib/split/sync';
 import { useSplit } from '../../lib/split/use-split';
 import { useTheme } from '../../lib/theme';
+
+/** The newest Android app, from the project's releases. */
+const GET_APP = `https://${WEB_HOST}/download`;
 
 const hasLink = (u: string | null | undefined): u is string => !!u && /split\/join/i.test(u) && u.includes('#');
 
@@ -170,6 +173,13 @@ export default function Join() {
           </Text>
           <Text style={{ fontSize: 15, color: p.sub, textAlign: 'center', maxWidth: 300 }}>Tap Join to see the bills and add your own. Only people in the group can read them.</Text>
           {busy ? <ActivityIndicator /> : null}
+          {Platform.OS === 'web' ? (
+            <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 10 }}>
+              <PrimaryButton testID="join.open-app" tone="plain" label="Open in the Tijori app" onPress={() => void Linking.openURL(text.replace(/^https?:\/\/[^/]+\/split\/join/i, 'tijori://split/join'))} />
+              <PrimaryButton testID="join.get-app" tone="plain" label="Install the Tijori app (Android)" onPress={() => void Linking.openURL(GET_APP)} />
+              <Text style={{ fontSize: 13, color: p.sub, textAlign: 'center' }}>Tijori works best in the app. Install it, then tap the link again. Or join right here on the web.</Text>
+            </View>
+          ) : null}
         </View>
       ) : (
         <>

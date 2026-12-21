@@ -10,7 +10,7 @@ import { builtInConfig } from '../lib/cloud/where';
 import { useTheme } from '../lib/theme';
 
 /** Where the plugin can be downloaded: the web app serves it, and so does the repository. */
-const SITE = 'https://my-tijori.netlify.app';
+const SITE = 'https://tijori-zeta.vercel.app';
 const PLUGIN_URL = `${SITE}/tijori.plugin`;
 const GUIDE_URL = 'https://github.com/raghavvsobti/tijori/tree/main/plugins/tijori';
 const REDIRECT = 'http://127.0.0.1:8787/callback';

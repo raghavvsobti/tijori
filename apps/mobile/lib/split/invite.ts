@@ -12,7 +12,9 @@ import { fromBase64, fromHex, toBase64Url, toHex } from '../cloud/bytes';
  */
 
 export const APP_JOIN = 'tijori://split/join';
-export const WEB_JOIN = 'https://my-tijori.netlify.app/split/join';
+/** The web app. Android opens these links in the Tijori app when it is installed (see public/.well-known/assetlinks.json). */
+export const WEB_HOST = 'tijori-zeta.vercel.app';
+export const WEB_JOIN = `https://${WEB_HOST}/split/join`;
 
 export interface SplitInvite {
   groupId: string;
@@ -85,5 +87,5 @@ export function parseInviteLink(text: string): SplitInvite | null {
 /** The message to send with a link, in plain words. */
 export function inviteMessage(groupName: string, link: string, forName?: string): string {
   const hi = forName ? `Hi ${forName}! ` : '';
-  return `${hi}Join "${groupName}" on Tijori to split bills with me: ${link}`;
+  return `${hi}Join "${groupName}" on Tijori to split bills with me.\n\n1. Get the app: https://${WEB_HOST}/download\n2. Then tap this link: ${link}`;
 }
