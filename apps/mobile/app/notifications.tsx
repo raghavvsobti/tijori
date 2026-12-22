@@ -89,6 +89,19 @@ export default function Notifications() {
         />
         {s.investSync ? <TimeRow testID="notifications.investSync.at" label="Time" value={s.investSyncAt} onChange={(t) => set({ investSyncAt: t })} /> : null}
       </Card>
+      <Card>
+        <SettingRow
+          testID="notifications.investReport"
+          icon="insights"
+          iconTone="purple"
+          label="Daily investment report"
+          hint={`Monday to Friday ${s.investReportAt}. Syncs first, then shows what moved.`}
+          switchValue={s.investReport}
+          onSwitch={(v) => set({ investReport: v })}
+          last={!s.investReport}
+        />
+        {s.investReport ? <TimeRow testID="notifications.investReport.at" label="Time" value={s.investReportAt} onChange={(t) => set({ investReportAt: t })} /> : null}
+      </Card>
 
       <GroupLabel>Quiet hours</GroupLabel>
       <Card>

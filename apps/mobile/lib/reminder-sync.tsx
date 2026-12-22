@@ -6,7 +6,7 @@ import { useAppState } from './app-state';
 import { BILLS_KEY, billReminders, type Bill } from './bills';
 import { CARD_SETTINGS_KEY, cardReminders, type CardSettings } from './cards';
 import { nowLocal } from './clock';
-import { DEPOSITS_KEY, SIPS_KEY, remindersFor, type Deposit, type Sip } from './investments';
+import { DEPOSITS_KEY, SIPS_KEY, STOCKS_KEY, remindersFor, type Deposit, type Sip } from './investments';
 import { readJson, usePersisted, writeJson } from './persisted';
 import { DOCS_KEY, docReminders, type DocItem } from './docs';
 import { INSURANCE_KEY, insuranceReminders, type Policy } from './insurance';
@@ -46,7 +46,13 @@ export function ReminderSync() {
     // Recaps and the daily broker sync open their own screen on tap.
     const today = now.slice(0, 10);
     const synced = (k: 'zerodha' | 'groww') => !brokerKeys[k] || (syncStatus[k]?.at.slice(0, 10) === today && !syncStatus[k]?.error);
-    const routine = withRealMoney(() => routineReminders(now, ns, { hasBrokers: !!(brokerKeys.zerodha || brokerKeys.groww), syncedToday: synced('zerodha') && synced('groww') }));
+    const routine = withRealMoney(() =>
+      routineReminders(now, ns, {
+        hasBrokers: !!(brokerKeys.zerodha || brokerKeys.groww),
+        syncedToday: synced('zerodha') && synced('groww'),
+        hasHoldings: sips.some((x) => x.isin || x.units) || readJson<unknown[]>(settings, STOCKS_KEY, []).length > 0,
+      }),
+    );
     plan.forEach((r) => scheduleReminder(r.id, r.at, r.title, r.text));
     routine.forEach((r) => scheduleReminder(r.id, r.at, r.title, r.text, r.link));
     writeJson(settings, SCHEDULED_KEY, [...plan.map((r) => r.id), ...routine.map((r) => r.id)]);

@@ -98,7 +98,10 @@ export function PriceSync() {
     const run = () => {
       void syncPrices(settings);
       void syncMetals(settings, list);
-      void dailyInvestSync(settings).then(() => syncPrices(settings, true));
+      void dailyInvestSync(settings)
+        .then(() => syncPrices(settings, true))
+        .then(() => import('./invest-report-sync').then((m) => void m.saveSnapshot(settings)))
+        .catch(() => undefined);
     };
     run();
     const sub = AppState.addEventListener('change', (s) => {

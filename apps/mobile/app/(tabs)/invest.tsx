@@ -206,6 +206,7 @@ export default function Invest() {
       </Card>
 
       <Card>
+        <Row testID="invest.report" icon="calendar" iconTone="blue" title="Daily report" meta="Today against yesterday, share by share. What moved and what needs a look." chevron onPress={() => router.push('/invest-report')} />
         <Row testID="invest.guidance" icon="insights" iconTone="purple" title="AI guidance" meta="See which holdings are rising or falling. Ask Claude what to buy, keep or sell." chevron onPress={() => router.push('/guidance')} />
         <Row testID="invest.export" icon="doc" iconTone="green" title="Export to Excel" meta="Pick FDs, funds, stocks and more. Get one Excel file with totals." chevron onPress={() => router.push('/export-invest')} last />
       </Card>

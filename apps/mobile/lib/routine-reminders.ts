@@ -16,7 +16,7 @@ const dow = (d: IsoDate) => new Date(`${d}T00:00Z`).getUTCDay();
  * Recaps and the daily broker sync, a week ahead (the app plans again each time it opens).
  * `syncedToday`: both brokers already synced today, so today's sync reminder is skipped.
  */
-export function routineReminders(now: string, s: NotifySettings, o: { hasBrokers: boolean; syncedToday: boolean }): RoutineReminder[] {
+export function routineReminders(now: string, s: NotifySettings, o: { hasBrokers: boolean; syncedToday: boolean; hasHoldings?: boolean }): RoutineReminder[] {
   const today = now.slice(0, 10);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const future = (r: RoutineReminder) => r.at > now;
@@ -32,5 +32,11 @@ export function routineReminders(now: string, s: NotifySettings, o: { hasBrokers
         .filter((d) => !(d === today && o.syncedToday))
         .map((d) => ({ id: `invest-sync-${d}`, at: `${d}T${s.investSyncAt}`, title: 'Sync Zerodha and Groww', text: 'Tap once. Groww syncs by itself and Zerodha opens its login.', link: 'tijori://invest-sync' }))
     : [];
-  return [...planReminders(daily, s, 'daily'), ...planReminders(weekly, s, 'weekly'), ...planReminders(monthly, s, 'monthly'), ...planReminders(sync, s, 'investSync')].filter(future);
+  // Indian markets are shut on Saturday and Sunday, so there is nothing new to report.
+  const report = o.hasHoldings
+    ? days
+        .filter((d) => dow(d) !== 0 && dow(d) !== 6)
+        .map((d) => ({ id: `invest-report-${d}`, at: `${d}T${s.investReportAt}`, title: 'Your investments today', text: 'Tap to sync and see what moved, and what needs a look.', link: 'tijori://invest-report' }))
+    : [];
+  return [...planReminders(report, s, 'investReport'), ...planReminders(daily, s, 'daily'), ...planReminders(weekly, s, 'weekly'), ...planReminders(monthly, s, 'monthly'), ...planReminders(sync, s, 'investSync')].filter(future);
 }

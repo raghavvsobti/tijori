@@ -17,6 +17,7 @@ export const PHONE_ONLY_SETTINGS = new Set<string>([
   'brokerKeys',
   'investSync',
   'priceStatus',
+  'investHistory',
   'docs',
   'receipts',
   'reports',

@@ -1,7 +1,7 @@
 /** Which alerts the user wants, and when Tijori keeps quiet. Kept as JSON in settings. */
 export const NOTIFY_SETTINGS_KEY = 'notifySettings';
 
-export type AlertKind = 'detected' | 'budget' | 'bills' | 'fdSip' | 'daily' | 'weekly' | 'monthly' | 'investSync';
+export type AlertKind = 'detected' | 'budget' | 'bills' | 'fdSip' | 'daily' | 'weekly' | 'monthly' | 'investSync' | 'investReport';
 
 export interface NotifySettings {
   detected: boolean;
@@ -25,6 +25,9 @@ export interface NotifySettings {
   /** Reminder to sync Zerodha and Groww, every day at `investSyncAt`. */
   investSync: boolean;
   investSyncAt: string;
+  /** The daily investment report, every day at `investReportAt`. It syncs first when you open it. */
+  investReport: boolean;
+  investReportAt: string;
   quiet: { on: boolean; from: string; to: string };
 }
 
@@ -42,6 +45,8 @@ export const DEFAULT_NOTIFY: NotifySettings = {
   monthly: true,
   investSync: true,
   investSyncAt: '13:30',
+  investReport: true,
+  investReportAt: '19:00',
   quiet: { on: false, from: '23:00', to: '07:00' },
 };
 
@@ -56,6 +61,7 @@ export function withDefaults(raw: Partial<NotifySettings> | null | undefined): N
     ...DEFAULT_NOTIFY,
     ...r,
     investSyncAt: r.investSyncAt && isTime(r.investSyncAt) ? r.investSyncAt : DEFAULT_NOTIFY.investSyncAt,
+    investReportAt: r.investReportAt && isTime(r.investReportAt) ? r.investReportAt : DEFAULT_NOTIFY.investReportAt,
     quiet: { on: !!q.on, from: isTime(q.from) ? q.from : DEFAULT_NOTIFY.quiet.from, to: isTime(q.to) ? q.to : DEFAULT_NOTIFY.quiet.to },
   };
 }

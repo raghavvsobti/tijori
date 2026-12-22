@@ -24,6 +24,8 @@ export const KNOWN_SETTING_KEYS = [
   'appIcon',
   'exportKinds',
   'flowOffCategories',
+  'investHistory',
+  'investCore',
   'budgetsOffCategories',
   'billSplits',
   'byaazLoans',
