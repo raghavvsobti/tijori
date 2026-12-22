@@ -80,7 +80,7 @@ export const CLOUD_KEYS = ['cloudConfig', 'cloudSession', 'cloudVault', 'cloudSt
 /** SplitMoney's group keys, sync place and status: they belong to this phone only (see lib/split/sync.ts). */
 export const SPLIT_DEVICE_KEYS = ['splitMeta', 'splitStatus', 'splitPending'] as const;
 
-export const DEVICE_ONLY_KEYS = new Set<string>(['reports', 'signedIn', 'onboarded', 'askedNotify', 'scheduledReminders', LAST_BACKUP_KEY, ...CLOUD_KEYS, ...SPLIT_DEVICE_KEYS]);
+export const DEVICE_ONLY_KEYS = new Set<string>(['reports', 'khazanchi', 'khazanchiChat', 'khazanchiModels', 'signedIn', 'onboarded', 'askedNotify', 'scheduledReminders', LAST_BACKUP_KEY, ...CLOUD_KEYS, ...SPLIT_DEVICE_KEYS]);
 
 export function settingKeys(settings: Settings, extra: readonly string[] = []): string[] {
   const listed = (settings as Settings & { keys?: () => string[] }).keys?.() ?? [];

@@ -36,11 +36,12 @@ class SmsReaderModule : Module() {
     // While the JS runtime is alive, every UPI notification nudges the app to drain the queue.
     OnCreate {
       UpiNotificationListener.onNotification = { n -> sendEvent("onUpiNotification", n) }
+      SpeechIn.emit = { name, body -> sendEvent(name, body) }
     }
 
     // Fires once per native-reported SMS, backlog and live alike is NOT funneled through here —
     // only new, post-registration messages are; the backlog is read once via scanInbox() instead.
-    Events("onSmsReceived", "onUpiNotification", "onSharedFile")
+    Events("onSmsReceived", "onUpiNotification", "onSharedFile", "onSpeechPartial", "onSpeechFinal", "onSpeechError")
 
     // A file shared to Tijori while it is already open. The JS side then calls takeSharedFile().
     OnNewIntent { intent ->
@@ -102,6 +103,19 @@ class SmsReaderModule : Module() {
     }
 
     // Transaction alerts.
+    // Khazanchi's voice mode: the phone's own speech to text.
+    Function("speechAvailable") { SpeechIn.available(reactContext()) }
+
+    AsyncFunction("requestMicPermission") { promise: expo.modules.kotlin.Promise ->
+      Permissions.askForPermissionsWithPermissionsManager(appContext.permissions, promise, Manifest.permission.RECORD_AUDIO)
+    }
+
+    Function("startListening") { language: String? -> SpeechIn.start(reactContext(), language) }
+
+    Function("stopListening") { SpeechIn.stop() }
+
+    Function("cancelListening") { SpeechIn.cancel() }
+
     Function("canNotify") { Notifier.canNotify(reactContext()) }
 
     Function("recentNotifications") { Notifier.recent(reactContext()) }
@@ -214,6 +228,8 @@ class SmsReaderModule : Module() {
 
     OnDestroy {
       UpiNotificationListener.onNotification = null
+      SpeechIn.cancel()
+      SpeechIn.emit = null
       if (receiverRegistered) {
         SmsReceiver.unregister(reactContext())
         receiverRegistered = false

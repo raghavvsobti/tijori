@@ -42,6 +42,13 @@ interface SmsReaderNativeModule {
   installApk?(contentUri: string): void;
   copySharedFile?(uri: string): Promise<SharedFile>;
   addListener(eventName: 'onSharedFile', listener: () => void): EventSubscription;
+  speechAvailable?(): boolean;
+  requestMicPermission?(): Promise<{ status: string; granted: boolean }>;
+  startListening?(language: string | null): void;
+  stopListening?(): void;
+  cancelListening?(): void;
+  addListener(eventName: 'onSpeechPartial' | 'onSpeechFinal', listener: (e: { text: string }) => void): EventSubscription;
+  addListener(eventName: 'onSpeechError', listener: (e: { code: number; message: string }) => void): EventSubscription;
 }
 
 /** A file shared to Tijori from another app, copied into the app's cache. */
@@ -253,3 +260,60 @@ export const canInstallApk = (): boolean => !!droid?.installApk;
 export const canInstallApps = (): boolean => droid?.canInstallApps?.() ?? false;
 export const openInstallSettings = (): void => droid?.openInstallSettings?.();
 export const installApk = (contentUri: string): void => droid?.installApk?.(contentUri);
+
+/** True when this build and this phone can turn speech into text. */
+export const canHearSpeech = (): boolean => {
+  try {
+    return !!droid?.startListening && (droid.speechAvailable?.() ?? false);
+  } catch {
+    return false;
+  }
+};
+
+export interface SpeechHandlers {
+  /** Words heard so far, while the person is still talking. */
+  onPartial: (text: string) => void;
+  /** The finished sentence. Empty when nothing was heard. */
+  onFinal: (text: string) => void;
+  onError: (message: string) => void;
+}
+
+/**
+ * Asks for the microphone if needed, then listens for one sentence with the phone's own speech to text.
+ * Returns a function that stops listening: pass true to throw away what was heard.
+ */
+export async function hearSpeech(language: string, h: SpeechHandlers): Promise<(discard?: boolean) => void> {
+  const mod = droid;
+  if (!mod?.startListening || !mod.requestMicPermission) {
+    h.onError('Voice needs the newest app. Install the latest APK.');
+    return () => undefined;
+  }
+  const asked = await mod.requestMicPermission();
+  if (!asked.granted) {
+    h.onError("Tijori needs the microphone. Allow it in the phone's settings.");
+    return () => undefined;
+  }
+  let subs: EventSubscription[] = [];
+  const done = () => {
+    subs.forEach((s) => s.remove());
+    subs = [];
+  };
+  subs = [
+    mod.addListener('onSpeechPartial', (e) => h.onPartial(e.text)),
+    mod.addListener('onSpeechFinal', (e) => {
+      done();
+      h.onFinal(e.text);
+    }),
+    mod.addListener('onSpeechError', (e) => {
+      done();
+      h.onError(e.message);
+    }),
+  ];
+  mod.startListening(language || null);
+  return (discard = false) => {
+    if (discard) {
+      done();
+      mod.cancelListening?.();
+    } else mod.stopListening?.();
+  };
+}

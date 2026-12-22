@@ -3,6 +3,14 @@
   <uses-permission android:name="android.permission.RECEIVE_SMS" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Khazanchi's voice mode listens only while the mic button is on. -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <!-- Android 11 and later hide other apps unless asked: this lets Tijori find the phone's speech service. -->
+  <queries>
+    <intent>
+      <action android:name="android.speech.RecognitionService" />
+    </intent>
+  </queries>
   <application>
     <!-- Reads UPI app payment notifications once the user turns on Notification access. -->
     <service

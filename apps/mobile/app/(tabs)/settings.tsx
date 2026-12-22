@@ -121,6 +121,7 @@ export default function Settings() {
         </Card>
       ) : null}
       <Card>
+        <SettingRow testID="settings.khazanchi" icon="message" iconTone="orange" label="Khazanchi" hint="Your AI assistant: ask, add entries, plan" onPress={() => router.push('/khazanchi' as never)} />
         <SettingRow testID="settings.guide" icon="book" iconTone="blue" label="Guide" hint="Short steps for every feature" onPress={() => router.push('/guide')} />
         <SettingRow testID="settings.tour" icon="gift" iconTone="pink" label="App tour" hint="Ten cards, one minute" onPress={() => router.push('/tour')} last />
       </Card>

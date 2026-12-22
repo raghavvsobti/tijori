@@ -29,14 +29,14 @@ type Kind = 'expense' | 'income';
 export default function AddLog() {
   const router = useRouter();
   const { p } = useTheme();
-  const params = useLocalSearchParams<{ account?: string; category?: string; amount?: string; merchant?: string; date?: string; bill?: string; billName?: string; billMime?: string; note?: string }>();
+  const params = useLocalSearchParams<{ kind?: string; account?: string; category?: string; amount?: string; merchant?: string; date?: string; bill?: string; billName?: string; billMime?: string; note?: string }>();
   const { accounts, categories, addEntry, addPastEntry, store, settings } = useAppState();
   const [receipts, setReceipts] = usePersisted<Receipts>(settings, RECEIPTS_KEY, {});
   // A bill shared to Tijori arrives as a file in the cache; keep a copy so it stays with the entry.
   const [bill, setBill] = useState<Attachment | null>(() => (params.bill ? keepBill(params.bill, params.billName ?? 'bill', params.billMime) : null));
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState(params.bill ? (params.note ?? (params.amount ? 'Filled from the bill. Check the amount before you save.' : 'Could not find the total. Type it in.')) : '');
-  const [kind, setKind] = useState<Kind>('expense');
+  const [kind, setKind] = useState<Kind>(params.kind === 'income' ? 'income' : 'expense');
   const [accountId, setAccountId] = useState(params.account ?? accounts.find((a) => a.kind !== 'cash')?.id ?? accounts[0]?.id ?? '');
   const [amountText, setAmountText] = useState(params.amount && /^[\d.,]+$/.test(params.amount) ? params.amount : '');
   const [merchant, setMerchant] = useState(params.merchant ?? '');

@@ -11,6 +11,7 @@ import { BillMatcher } from '../../lib/bill-matcher';
 import { useAppState } from '../../lib/app-state';
 import { readJson, usePersisted, writeJson } from '../../lib/persisted';
 import { MarketDrawer } from '../../components/market-drawer';
+import { KhazanchiButton } from '../../components/khazanchi/fab';
 import { WidgetSync } from '../../components/widget-sync';
 import { onMarketsRequest } from '../../lib/market-open';
 import { DOCK_PAGES, countVisit, dockPages, togglePin, type TabUse } from '../../lib/dock';
@@ -118,6 +119,7 @@ export default function TabsLayout() {
       <WidgetSync />
       <LockCloses open={drawer !== null} close={() => setDrawer(null)} />
       <MarketDrawer open={drawer !== null} side={drawer ?? drawerSide} onClose={() => setDrawer(null)} />
+      <KhazanchiButton clearBottom={wide ? 10 : Math.max(insets.bottom, 10) + 6 + 66} />
       <View
         testID="tab"
         accessibilityRole="tablist"

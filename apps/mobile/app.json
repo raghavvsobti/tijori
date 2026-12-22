@@ -26,7 +26,8 @@
       "permissions": [
         "android.permission.READ_SMS",
         "android.permission.RECEIVE_SMS",
-        "android.permission.REQUEST_INSTALL_PACKAGES"
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.RECORD_AUDIO"
       ],
       "intentFilters": [
         {
@@ -113,6 +114,7 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
+      "expo-secure-store",
       [
         "expo-image-picker",
         {
