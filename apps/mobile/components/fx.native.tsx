@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PixelRatio, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
-import { BlurMask, Canvas, Circle, DashPathEffect, FractalNoise, Group, LinearGradient, Mask, Paint, Path, RadialGradient, Rect, RoundedRect, Skia, Text as SkText, rect, rrect, useFont, vec, type SkFont } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Circle, DashPathEffect, FractalNoise, Group, LinearGradient, Mask, Paint, Path, RadialGradient, Rect, RoundedRect, Skia, Text as SkText, rect, rrect, vec, type SkFont } from '@shopify/react-native-skia';
 import { Easing, ReduceMotion, cancelAnimation, useDerivedValue, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { mix, useTheme } from '../lib/theme';
-import { FONT_FILES, familyFor, Text } from './text';
+import { familyFor, Text } from './text';
+import { useSkiaFont } from './skia-font.native';
 
 /** Skia drawing for the themed designs, on the phone. The web build and tests use fx.tsx, which draws nothing. */
 export const HAS_FX = true;
@@ -159,7 +160,7 @@ function Reel({ digit, x, line, base, font, order }: { digit: number; x: number;
   return (
     <Group transform={move}>
       {DIGITS.map((d, i) => (
-        <SkText key={d} x={x} y={base + i * line} text={d} font={font} color="#FFFFFF" />
+        <SkText key={d} x={x} y={base + i * line} text={d} font={font} />
       ))}
     </Group>
   );
@@ -175,7 +176,7 @@ export function RollingText({ text, style, testID, shine }: { text: string; styl
   const size = (flat.fontSize ?? 34) * Math.min(1.3, PixelRatio.getFontScale());
   const color = typeof flat.color === 'string' && flat.color.startsWith('#') && flat.color.length === 7 ? flat.color : p.text;
   const spacing = flat.letterSpacing ?? 0;
-  const font = useFont(FONT_FILES[familyFor(flat.fontWeight)], size);
+  const font = useSkiaFont(familyFor(flat.fontWeight), size);
   const [width, setWidth] = useState(0);
   const sheen = useSharedValue(0);
   useEffect(() => {
@@ -205,7 +206,8 @@ export function RollingText({ text, style, testID, shine }: { text: string; styl
   const k = width > 0 ? Math.min(1, width / total) : 1;
   const bandW = Math.max(40, total * 0.28);
   const start = useDerivedValue(() => ({ x: sheen.value * (total + bandW * 2) - bandW * 2, y: 0 }));
-  const end = useDerivedValue(() => ({ x: sheen.value * (total + bandW * 2) - bandW, y: line }));
+  // level, so a digit that is still rolling takes the light like the rest
+  const end = useDerivedValue(() => ({ x: sheen.value * (total + bandW * 2) - bandW, y: 0 }));
   const glint = shine ?? mix(color, p.accent, 0.85);
 
   if (!p.modern) {
@@ -219,29 +221,26 @@ export function RollingText({ text, style, testID, shine }: { text: string; styl
     <View testID={testID} accessible accessibilityRole="text" accessibilityLabel={text} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: line, alignSelf: 'stretch' }}>
       {font && laid && width > 0 ? (
         <Canvas pointerEvents="none" style={{ width, height: line }}>
+          {/* the gradient is the ink itself. It used to sit behind a mask layer, and a mask that failed took the whole number with it */}
           <Group transform={[{ translateY: (line * (1 - k)) / 2 }, { scale: k }]}>
-            <Mask
-              mask={
-                <Group>
-                  {laid.chars.map((c, i) => {
-                    const key = laid.chars.length - i;
-                    if (!c.isDigit) return <SkText key={key} x={c.x} y={laid.base} text={c.ch} font={font} color="#FFFFFF" />;
-                    return (
-                      <Group key={key} clip={rect(c.left, 0, c.w, line)}>
-                        <Reel digit={Number(c.ch)} x={c.x} line={line} base={laid.base} font={font} order={i} />
-                      </Group>
-                    );
-                  })}
+            <LinearGradient start={start} end={end} colors={[color, glint, color]} />
+            {laid.chars.map((c, i) => {
+              const key = laid.chars.length - i;
+              if (!c.isDigit) return <SkText key={key} x={c.x} y={laid.base} text={c.ch} font={font} />;
+              return (
+                <Group key={key} clip={rect(c.left, 0, c.w, line)}>
+                  <Reel digit={Number(c.ch)} x={c.x} line={line} base={laid.base} font={font} order={i} />
                 </Group>
-              }
-            >
-              <Rect x={0} y={0} width={total} height={line}>
-                <LinearGradient start={start} end={end} colors={[color, glint, color]} />
-              </Rect>
-            </Mask>
+              );
+            })}
           </Group>
         </Canvas>
-      ) : null}
+      ) : (
+        // never an empty space where money goes: plain text until the drawn number is ready
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[style, { lineHeight: line }]}>
+          {text}
+        </Text>
+      )}
     </View>
   );
 }
@@ -307,7 +306,7 @@ export function GrainTitle({
   const color = hex(given, '#888888');
   const accent = hex(givenAccent, color);
   const px = size * Math.min(1.3, PixelRatio.getFontScale());
-  const font = useFont(FONT_FILES[familyFor(weight)], px);
+  const font = useSkiaFont(familyFor(weight), px);
   const [width, setWidth] = useState(0);
   const line = height ?? Math.ceil(px * 1.2);
   const sheen = useSharedValue(0);
@@ -344,6 +343,13 @@ export function GrainTitle({
       {font && laid && box > 0 ? (
         <Canvas pointerEvents="none" style={{ width: box, height: line }}>
           <Group transform={[{ translateY: (line * (1 - k)) / 2 }, { scale: k }]}>
+            {/* the letters themselves, then the grain and the glint over them. If the mask fails the title still reads */}
+            <Group>
+              <LinearGradient start={vec(0, 0)} end={vec(0, line)} colors={[color, mix(color, accent, 0.4)]} />
+              {laid.chars.map((c, i) => (
+                <SkText key={i} x={c.x} y={laid.base} text={c.ch} font={font} />
+              ))}
+            </Group>
             <Mask
               mask={
                 <Group>
@@ -365,7 +371,11 @@ export function GrainTitle({
             </Mask>
           </Group>
         </Canvas>
-      ) : null}
+      ) : (
+        <Text numberOfLines={1} adjustsFontSizeToFit={!hug} style={{ fontSize: size, lineHeight: line, fontWeight: weight, letterSpacing: -size * 0.016, color }}>
+          {text}
+        </Text>
+      )}
     </View>
   );
 }

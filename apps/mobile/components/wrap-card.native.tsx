@@ -1,10 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo } from 'react';
 import { View } from 'react-native';
-import { Canvas, Circle, DashPathEffect, FractalNoise, Group, LinearGradient, Paragraph, RadialGradient, Rect, RoundedRect, Skia, TextAlign, rect, rrect, useCanvasRef, useFonts, vec } from '@shopify/react-native-skia';
+import { Canvas, Circle, DashPathEffect, FractalNoise, Group, LinearGradient, Paragraph, RadialGradient, Rect, RoundedRect, Skia, TextAlign, rect, rrect, useCanvasRef, vec } from '@shopify/react-native-skia';
 import { Easing, ReduceMotion, cancelAnimation, useDerivedValue, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import { mix } from '../lib/theme';
 import type { WrapSlide } from '../lib/wrap';
-import { FONT_FILES } from './text';
+import { useSkiaFamily } from './skia-font.native';
 
 export interface WrapCardHandle {
   /** The card as PNG bytes, for sharing. Null if it could not be drawn. */
@@ -12,6 +12,7 @@ export interface WrapCardHandle {
 }
 
 const RM = ReduceMotion.System;
+const FACES = ['HankenGrotesk_400Regular', 'HankenGrotesk_600SemiBold', 'HankenGrotesk_800ExtraBold'] as const;
 const rgba = (hex: string, a: number) => {
   const n = (i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
   return `rgba(${n(0)},${n(1)},${n(2)},${a})`;
@@ -26,7 +27,7 @@ export const WrapCard = forwardRef<WrapCardHandle, { slide: WrapSlide; index: nu
   handle,
 ) {
   const ref = useCanvasRef();
-  const fonts = useFonts({ Hanken: [FONT_FILES.HankenGrotesk_400Regular, FONT_FILES.HankenGrotesk_600SemiBold, FONT_FILES.HankenGrotesk_800ExtraBold] });
+  const fonts = useSkiaFamily('Hanken', FACES);
   useImperativeHandle(handle, () => ({
     png: () => {
       try {
