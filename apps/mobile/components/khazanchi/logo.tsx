@@ -32,7 +32,7 @@ interface Kit {
   state: LogoState;
   /** 0 to 1, once each beat. */
   t: Animated.Value;
-  /** 0 to 1, once each full turn. Only runs while thinking. */
+  /** 0 to 1, once each full turn. Slow while idle, quick while thinking. */
   turn: Animated.Value;
   pulse: Animated.AnimatedInterpolation<number>;
 }
@@ -51,7 +51,6 @@ function Moving({ kit, style, children }: { kit: Kit; style: object; children: R
 
 function Bars({ kit, color = LIGHT, low }: { kit: Kit; color?: string; low?: number }) {
   const { k, state, t } = kit;
-  const live = state === 'speaking' || state === 'listening' || state === 'thinking';
   const shape: [number, number][] = [
     [24, 22],
     [33, 34],
@@ -63,7 +62,16 @@ function Bars({ kit, color = LIGHT, low }: { kit: Kit; color?: string; low?: num
       {shape.map(([x, h], i) => (
         <Animated.View
           key={x}
-          style={{ position: 'absolute', left: (x + 0.5) * k, top: (40 - h / 2) * k, width: 5 * k, height: h * k, borderRadius: 2.5 * k, backgroundColor: color, transform: [{ scaleY: live ? wave(t, i * 0.17, low) : 0.5 }] }}
+          style={{
+            position: 'absolute',
+            left: (x + 0.5) * k,
+            top: (40 - h / 2) * k,
+            width: 5 * k,
+            height: h * k,
+            borderRadius: 2.5 * k,
+            backgroundColor: color,
+            transform: [{ scaleY: wave(t, i * 0.17, low ?? (state === 'idle' ? 0.55 : 0.35)) }],
+          }}
         />
       ))}
     </>
@@ -168,7 +176,7 @@ function Keyhole(kit: Kit) {
   const talking = kit.state === 'speaking' || kit.state === 'listening';
   return (
     <>
-      <Moving kit={kit} style={{ transform: [{ scale: talking ? kit.pulse : 1 }] }}>
+      <Moving kit={kit} style={{ transform: [{ scale: talking ? kit.pulse : kit.t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.94, 1.04, 0.94] }) }] }}>
         <Layer size={kit.size}>
           <Circle cx={40} cy={34} r={9} fill={GOLD} />
           <Path d="M35,38 L30,56 L50,56 L45,38 Z" fill={GOLD} />
@@ -185,7 +193,7 @@ function Keyhole(kit: Kit) {
 
 function Coin(kit: Kit) {
   const { state, t } = kit;
-  const flip = state === 'thinking' ? t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.08, 1] }) : 1;
+  const flip = state === 'thinking' ? t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.08, 1] }) : state === 'idle' ? t.interpolate({ inputRange: [0, 0.55, 0.75, 0.95, 1], outputRange: [1, 1, 0.08, 1, 1] }) : 1;
   return (
     <>
       <Moving kit={kit} style={{ transform: [{ scaleX: flip }] }}>
@@ -194,7 +202,11 @@ function Coin(kit: Kit) {
           <Circle cx={40} cy={40} r={19} fill="none" stroke={DEEP} strokeWidth={1.5} />
         </Layer>
       </Moving>
-      {state === 'thinking' ? null : <Spark kit={kit} r={11} color={NAVY} />}
+      {state === 'thinking' ? null : (
+        <Moving kit={kit} style={{ transform: [{ scaleX: flip }] }}>
+          <Spark kit={kit} r={11} color={NAVY} />
+        </Moving>
+      )}
     </>
   );
 }
@@ -202,7 +214,8 @@ function Coin(kit: Kit) {
 function Face(kit: Kit) {
   const { k, state, t } = kit;
   const blink = t.interpolate({ inputRange: [0, 0.88, 0.94, 1], outputRange: [1, 1, 0.1, 1] });
-  const look = state === 'thinking' ? t.interpolate({ inputRange: [0, 0.25, 0.75, 1], outputRange: [0, 2.5 * k, -2.5 * k, 0] }) : 0;
+  const reach = state === 'thinking' ? 2.5 * k : state === 'idle' ? 1.6 * k : 0;
+  const look = t.interpolate({ inputRange: [0, 0.25, 0.75, 1], outputRange: [0, reach, -reach, 0] });
   const talk = state === 'speaking' ? t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.4, 1.6, 0.4] }) : state === 'listening' ? 1.3 : 1;
   const eye = (x: number) => (
     <Animated.View key={x} style={{ position: 'absolute', left: (x - 4.5) * k, top: 29.5 * k, width: 9 * k, height: 9 * k, borderRadius: 4.5 * k, backgroundColor: NAVY, transform: [{ translateX: look }, { scaleY: blink }] }} />
@@ -236,7 +249,7 @@ function Beads(kit: Kit) {
         <Path d="M16,26 L64,26 M16,40 L64,40 M16,54 L64,54" stroke={DEEP} strokeWidth={2} strokeLinecap="round" fill="none" />
       </Layer>
       {rows.map(([x, y, color, phase], i) => {
-        const slide = state === 'thinking' ? Animated.multiply(wave(t, phase, 0), 18 * k) : state === 'idle' ? 0 : Animated.multiply(wave(t, phase, 0), 6 * k);
+        const slide = Animated.multiply(wave(t, phase, 0), (state === 'thinking' ? 18 : 6) * k);
         return <Animated.View key={i} style={{ position: 'absolute', left: (x - 5.5) * k, top: (y - 5.5) * k, width: 11 * k, height: 11 * k, borderRadius: 5.5 * k, backgroundColor: color, transform: [{ translateX: slide }] }} />;
       })}
     </>
@@ -245,7 +258,7 @@ function Beads(kit: Kit) {
 
 function Stack(kit: Kit) {
   const { k, state, t } = kit;
-  const drop = state === 'thinking' ? t.interpolate({ inputRange: [0, 0.35, 1], outputRange: [-18 * k, 0, 0] }) : 0;
+  const drop = state === 'thinking' ? t.interpolate({ inputRange: [0, 0.35, 1], outputRange: [-18 * k, 0, 0] }) : state === 'idle' ? t.interpolate({ inputRange: [0, 0.5, 0.7, 0.9, 1], outputRange: [0, 0, -9 * k, 0, 0] }) : 0;
   const fade = state === 'thinking' ? t.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }) : 1;
   return (
     <>
@@ -276,13 +289,8 @@ const clicks = (x: number): number => {
   return (step + Math.min(1, (x * 8 - step) / 0.45)) / 8;
 };
 
-/**
- * Khazanchi's mark: a navy badge with a gold drawing that moves by state.
- * `still` draws one frame with no motion, for lists of logos and for people who turned motion off.
- */
-export function KhazanchiLogo({ id, size, state = 'idle', still = false }: { id: LogoId; size: number; state?: LogoState; still?: boolean }) {
-  const t = useRef(new Animated.Value(0)).current;
-  const turn = useRef(new Animated.Value(0)).current;
+/** True when the person turned motion off on their phone. */
+export function useCalm(): boolean {
   const [calm, setCalm] = useState(false);
   useEffect(() => {
     let live = true;
@@ -293,13 +301,25 @@ export function KhazanchiLogo({ id, size, state = 'idle', still = false }: { id:
       live = false;
     };
   }, []);
+  return calm;
+}
+
+/**
+ * Khazanchi's mark: a navy badge with a gold drawing that moves by state.
+ * `still` draws one frame with no motion, for lists of logos and for people who turned motion off.
+ */
+export function KhazanchiLogo({ id, size, state = 'idle', still = false }: { id: LogoId; size: number; state?: LogoState; still?: boolean }) {
+  const t = useRef(new Animated.Value(0)).current;
+  const turn = useRef(new Animated.Value(0)).current;
+  const calm = useCalm();
   const frozen = still || calm;
   useEffect(() => {
     t.setValue(frozen ? 0.25 : 0);
     turn.setValue(0);
     if (frozen) return;
     const beat = Animated.loop(Animated.timing(t, { toValue: 1, duration: BEAT[state], easing: Easing.linear, useNativeDriver: NATIVE }));
-    const spin = state === 'thinking' ? Animated.loop(Animated.timing(turn, { toValue: 1, duration: 4000, easing: STEPPED.includes(id) ? clicks : Easing.linear, useNativeDriver: NATIVE })) : null;
+    const spin =
+      state === 'idle' || state === 'thinking' ? Animated.loop(Animated.timing(turn, { toValue: 1, duration: state === 'idle' ? 12000 : 4000, easing: STEPPED.includes(id) ? clicks : Easing.linear, useNativeDriver: NATIVE })) : null;
     beat.start();
     spin?.start();
     return () => {
