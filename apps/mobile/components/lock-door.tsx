@@ -1,5 +1,7 @@
 import { Animated, Easing, View } from 'react-native';
 import { HAS_LOCK_FX, LeverImpact, VaultBurst } from './lock-fx';
+import { Screw } from './lock-bits';
+import { familyFor } from './text';
 import { lockLook } from '../lib/lock-look';
 import { ICONS, useTheme } from '../lib/theme';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
@@ -27,6 +29,11 @@ function Dial({ size }: { size: number }) {
     const a = (i * Math.PI) / 5;
     return `M${50 + Math.sin(a) * 37.5} ${50 - Math.cos(a) * 37.5}L${50 + Math.sin(a) * 42.5} ${50 - Math.cos(a) * 42.5}`;
   }).join('');
+  // a middle-length mark at every five, between the long ones
+  const half = Array.from({ length: 10 }, (_, i) => {
+    const a = ((i + 0.5) * Math.PI) / 5;
+    return `M${50 + Math.sin(a) * 37.4} ${50 - Math.cos(a) * 37.4}L${50 + Math.sin(a) * 42.3} ${50 - Math.cos(a) * 42.3}`;
+  }).join('');
   const circ = 2 * Math.PI * 40;
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
@@ -35,20 +42,33 @@ function Dial({ size }: { size: number }) {
       </Defs>
       <Circle cx={50} cy={50} r={49} fill="url(#lockDial)" />
       <Circle cx={50} cy={50} r={49} fill="none" stroke="#5A3F08" strokeOpacity={0.5} strokeWidth={0.8} />
+      {/* the bezel is reeded like a coin's edge, with a bright lip where it steps down to the face */}
+      <Circle cx={50} cy={50} r={47} fill="none" stroke="#5A3F08" strokeOpacity={0.24} strokeWidth={2.2} strokeDasharray="0.45 1.05" />
+      <Circle cx={50} cy={50} r={45.2} fill="none" stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={0.5} />
       <Circle cx={50} cy={50} r={44.5} fill="#131416" />
       <Circle cx={50} cy={50} r={40} fill="none" stroke="#F3F0E6" strokeOpacity={0.75} strokeWidth={4} strokeDasharray={`0.7 ${(circ / 50 - 0.7).toFixed(3)}`} />
+      <Path d={half} stroke="#F3F0E6" strokeOpacity={0.9} strokeWidth={0.95} strokeLinecap="round" />
       <Path d={major} stroke="#F3F0E6" strokeWidth={1.6} strokeLinecap="round" />
+      {/* hairlines printed on the face, and a red mark at nought */}
+      <Circle cx={50} cy={50} r={35.7} fill="none" stroke="#F3F0E6" strokeOpacity={0.3} strokeWidth={0.35} />
+      <Circle cx={50} cy={50} r={24.8} fill="none" stroke="#F3F0E6" strokeOpacity={0.2} strokeWidth={0.35} />
+      <Path d="M50 13.4L51.5 16.1H48.5Z" fill="#E0483C" />
       {Array.from({ length: 10 }, (_, i) => (
         <G key={i} rotation={i * 36} origin="50, 50">
-          <SvgText x={50} y={21.5} fontSize={6.2} fontWeight="700" fill="#F3F0E6" textAnchor="middle">
+          <SvgText x={50} y={21.9} fontSize={6} fontFamily={familyFor('700')} fill="#F3F0E6" textAnchor="middle">
             {i * 10}
           </SvgText>
         </G>
       ))}
       <Circle cx={50} cy={50} r={22.5} fill="#2A2C2F" />
+      <Circle cx={50} cy={50} r={22.2} fill="none" stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth={0.5} />
       <Circle cx={50} cy={50} r={19} fill="url(#lockDial)" />
       <Circle cx={50} cy={50} r={19} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={0.8} />
       <Rect x={48.4} y={33} width={3.2} height={13} rx={1.6} fill="#6B4A0C" fillOpacity={0.8} />
+      <Rect x={51.2} y={34} width={0.5} height={11} rx={0.25} fill="#FFFFFF" fillOpacity={0.45} />
+      {/* a dimple at the knob's centre, where the lathe held it */}
+      <Circle cx={50} cy={50} r={2.3} fill="#6B4A0C" fillOpacity={0.4} />
+      <Circle cx={50.3} cy={50.5} r={1.5} fill="#FFF6D2" fillOpacity={0.55} />
       <Circle cx={50} cy={50} r={10} fill="none" stroke="#6B4A0C" strokeOpacity={0.3} strokeWidth={1} />
       {/* knurled grip round the knob, so its turning reads */}
       <Circle cx={50} cy={50} r={17.6} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={2.4} strokeDasharray="0.9 1.4" />
@@ -75,20 +95,55 @@ function Wheel({ size }: { size: number }) {
       {spokes.map((a) => (
         <G key={a} rotation={a} origin="50, 50">
           <Rect x={47.2} y={6} width={5.6} height={44} rx={2.8} fill="url(#lockSpoke)" />
+          {/* a collar where the spoke screws into the hub */}
+          <Rect x={46.4} y={28} width={7.2} height={3.4} rx={1.1} fill="url(#lockSpoke)" stroke="#5A3F08" strokeOpacity={0.7} strokeWidth={0.5} />
           <Circle cx={50} cy={6.5} r={5.6} fill="url(#lockWheel)" />
           <Circle cx={50} cy={6.5} r={5.6} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={0.7} />
+          <Circle cx={50} cy={6.5} r={3.5} fill="none" stroke="#6B4A0C" strokeOpacity={0.35} strokeWidth={0.5} />
           <Circle cx={48.4} cy={4.8} r={1.5} fill="#FFFFFF" fillOpacity={0.6} />
         </G>
       ))}
       <Circle cx={50} cy={50} r={34} fill="none" stroke="#5A3F08" strokeWidth={8.4} />
       <Circle cx={50} cy={50} r={34} fill="none" stroke="url(#lockWheel)" strokeWidth={7} />
       <Circle cx={50} cy={50} r={36.4} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={0.8} />
+      {/* the rim is cast with a fine grip, and has a dark inner edge so it reads as round bar */}
+      <Circle cx={50} cy={50} r={34} fill="none" stroke="#5A3F08" strokeOpacity={0.17} strokeWidth={4.6} strokeDasharray="0.35 1.25" />
+      <Circle cx={50} cy={50} r={30.7} fill="none" stroke="#3A2804" strokeOpacity={0.5} strokeWidth={0.7} />
+      <Circle cx={50} cy={50} r={32.2} fill="none" stroke="#FFFFFF" strokeOpacity={0.2} strokeWidth={0.4} />
       {/* a wide hub: the fingerprint sits here */}
       <Circle cx={50} cy={50} r={19} fill="#5A3F08" />
       <Circle cx={50} cy={50} r={17.6} fill="url(#lockWheel)" />
       <Circle cx={50} cy={50} r={15.2} fill="#F6DC8A" fillOpacity={0.55} />
       <Circle cx={50} cy={50} r={15.2} fill="none" stroke="#6B4A0C" strokeOpacity={0.45} strokeWidth={0.7} />
+      {/* a ring of beads round the hub */}
+      {Array.from({ length: 16 }, (_, i) => {
+        const a = (i * Math.PI) / 8;
+        return <Circle key={i} cx={50 + Math.sin(a) * 16.4} cy={50 - Math.cos(a) * 16.4} r={0.62} fill="#5A3F08" fillOpacity={0.6} />;
+      })}
       <Path d="M37 44A14 14 0 0 1 56 36.6" fill="none" stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={1.6} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/** A brass keeper screwed to the door, which a locking rod slides through. */
+function Guide({ thick, upright }: { thick: number; upright?: boolean }) {
+  const long = thick + 20;
+  const w = upright ? long : 13;
+  const h = upright ? 13 : long;
+  return (
+    <Svg width={w + 2} height={h + 3} viewBox={`-1 -1 ${w + 2} ${h + 3}`}>
+      <Defs>
+        <LinearGradient id={upright ? 'lockGuideV' : 'lockGuideH'} x1="0" y1="0" x2={upright ? '0' : '1'} y2={upright ? '1' : '0'}>
+          <Stop offset="0" stopColor="#8A6212" />
+          <Stop offset="0.35" stopColor="#FFF0B8" />
+          <Stop offset="0.7" stopColor="#D9A93A" />
+          <Stop offset="1" stopColor="#7A560E" />
+        </LinearGradient>
+      </Defs>
+      <Rect x={0.6} y={1.6} width={w} height={h} rx={3.5} fill="#000000" fillOpacity={0.35} />
+      <Rect x={0} y={0} width={w} height={h} rx={3.5} fill={`url(#${upright ? 'lockGuideV' : 'lockGuideH'})`} stroke="#4A3206" strokeWidth={0.8} />
+      <Screw cx={upright ? 4.6 : 6.5} cy={upright ? 6.5 : 4.6} r={1.9} turn={25} />
+      <Screw cx={upright ? w - 4.6 : 6.5} cy={upright ? 6.5 : h - 4.6} r={1.9} turn={-50} />
     </Svg>
   );
 }
@@ -98,6 +153,8 @@ function Rod({ length, thick, flip, upright }: { length: number; thick: number; 
   const w = upright ? thick : length;
   const h = upright ? length : thick;
   const head = thick + 8;
+  const hx = upright ? -4 : flip ? w - head : 0;
+  const hy = upright ? h - head : -4;
   return (
     <Svg
       width={w + (upright ? 8 : 0)}
@@ -112,13 +169,18 @@ function Rod({ length, thick, flip, upright }: { length: number; thick: number; 
           <Stop offset="0.55" stopColor="#D9A93A" />
           <Stop offset="1" stopColor="#5A3F08" />
         </LinearGradient>
+        <LinearGradient id="lockRodHead" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#FFF0B8" />
+          <Stop offset="0.45" stopColor="#D9A93A" />
+          <Stop offset="1" stopColor="#8A6212" />
+        </LinearGradient>
       </Defs>
       <Rect x={0} y={0} width={w} height={h} rx={thick / 2 - 2} fill={`url(#${upright ? 'lockRodV' : 'lockRodH'})`} stroke="#4A3206" strokeWidth={0.8} />
-      {upright ? (
-        <Rect x={-4} y={h - head} width={head} height={head} rx={3} fill="#C99A2E" stroke="#4A3206" strokeWidth={1} />
-      ) : (
-        <Rect x={flip ? w - head : 0} y={-4} width={head} height={head} rx={3} fill="#C99A2E" stroke="#4A3206" strokeWidth={1} />
-      )}
+      {/* the head is a cast block: bevelled, pinned to the rod, with a band where the rod enters it */}
+      <Rect x={hx + (upright ? 0 : flip ? -3.5 : head)} y={hy + (upright ? -3.5 : 0)} width={upright ? head : 3.5} height={upright ? 3.5 : head} rx={1.2} fill="#7A560E" stroke="#4A3206" strokeWidth={0.6} />
+      <Rect x={hx} y={hy} width={head} height={head} rx={3} fill="url(#lockRodHead)" stroke="#4A3206" strokeWidth={1} />
+      <Rect x={hx + 2.4} y={hy + 2.4} width={head - 4.8} height={head - 4.8} rx={1.6} fill="none" stroke="#FFFFFF" strokeOpacity={0.4} strokeWidth={0.7} />
+      <Screw cx={hx + head / 2} cy={hy + head / 2} r={head * 0.17} turn={upright ? 70 : flip ? -20 : 35} />
     </Svg>
   );
 }
@@ -203,6 +265,10 @@ export function DoorHardware({
   const rodAt = Animated.add(draw, shoot);
   const rod = Math.max(12, Math.round(wheel * 0.07));
   const reach = { left: cx - wheel / 2 + 14 - 34, right: width - 58 - (cx + wheel / 2 - 14), down: height - 46 - (wheelY + wheel / 2 - 14) };
+  const rodHead = rod + 8;
+  // the bare length of rod between the wheel and the rod's head
+  const leftFree = cx - wheel / 2 - 34 - rodHead;
+  const downFree = height - 46 - rodHead - (wheelY + wheel / 2);
   const stops = [OPEN.turnA, OPEN.turnB, OPEN.turnC];
   const spin = o.interpolate({ inputRange: [0, OPEN.turnB, OPEN.lever, 1], outputRange: ['0deg', '0deg', '-432deg', '-432deg'], easing: Easing.inOut(Easing.cubic) });
   // locking: the wheel turns the rods home
@@ -250,22 +316,12 @@ export function DoorHardware({
         </Animated.View>
       ) : null}
       <Animated.View style={{ position: 'absolute', left: 0, top: 0, width, height, opacity: dialFade }}>
-        {/* the mark above the dial that the numbers turn past */}
-        <View
-          style={{
-            position: 'absolute',
-            left: cx - 6,
-            top: dialY - dial / 2 - 15,
-            width: 0,
-            height: 0,
-            borderLeftWidth: 6,
-            borderRightWidth: 6,
-            borderTopWidth: 10,
-            borderLeftColor: 'transparent',
-            borderRightColor: 'transparent',
-            borderTopColor: ink,
-          }}
-        />
+        {/* the mark above the dial that the numbers turn past: a small brass pointer */}
+        <Svg width={16} height={14} style={{ position: 'absolute', left: cx - 8, top: dialY - dial / 2 - 16 }}>
+          <Path d="M2 1H14L8 11.5Z" fill="#000000" fillOpacity={0.35} transform="translate(0.7 1.2)" />
+          <Path d="M2 1H14L8 11.5Z" fill="#E2BC5A" stroke="#4A3206" strokeWidth={1} strokeLinejoin="round" />
+          <Path d="M4.3 2.5H8V8.6Z" fill="#FFF6D2" fillOpacity={0.75} />
+        </Svg>
         {/* three lamps. Locked: the first glows red. Opening: one lights as each number lands, then all go green. Wrong finger: all red. */}
         <View
           style={{
@@ -283,8 +339,12 @@ export function DoorHardware({
             justifyContent: 'space-evenly',
           }}
         >
+          {[4, lampW - 9].map((x) => (
+            <View key={x} style={{ position: 'absolute', left: x, top: 6.5, width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#8A6212' }} />
+          ))}
           {stops.map((t, i) => (
             <View key={i} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3A2C10' }}>
+              <View style={{ position: 'absolute', left: -2, top: -2, width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: '#8A6212' }} />
               {i === 0 ? <Animated.View style={{ position: 'absolute', left: -3, top: -3, width: 16, height: 16, borderRadius: 8, backgroundColor: '#FF5A4A', opacity: Animated.multiply(armed, 0.3) }} /> : null}
               {i === 0 ? <Animated.View style={{ position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5A4A', opacity: armed }} /> : null}
               <Animated.View style={{ position: 'absolute', left: -3, top: -3, width: 16, height: 16, borderRadius: 8, backgroundColor: '#FF5A4A', opacity: Animated.multiply(redGlow, 0.4) }} />
@@ -307,6 +367,8 @@ export function DoorHardware({
               <Animated.View
                 style={{ position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#5BE38A', opacity: o.interpolate({ inputRange: [0, OPEN.turnC + 0.02, OPEN.turnC + 0.04, 1], outputRange: [0, 0, 1, 1] }) }}
               />
+              {/* each lamp is a little glass dome */}
+              <View style={{ position: 'absolute', left: 2.2, top: 1.8, width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#FFFFFF', opacity: 0.45 }} />
             </View>
           ))}
         </View>
@@ -347,6 +409,17 @@ export function DoorHardware({
           }}
         >
           <Rod length={reach.down} thick={rod} upright />
+        </Animated.View>
+      ) : null}
+      {/* keepers: the rods slide through them, they stay put */}
+      {leftFree >= 30 ? (
+        <Animated.View style={{ position: 'absolute', left: 34 + rodHead + leftFree / 2 - 6.5, top: wheelY - rod / 2 - 10, opacity: rodFade }}>
+          <Guide thick={rod} />
+        </Animated.View>
+      ) : null}
+      {downFree >= 30 ? (
+        <Animated.View style={{ position: 'absolute', left: cx - rod / 2 - 10, top: wheelY + wheel / 2 + downFree / 2 - 6.5, opacity: rodFade }}>
+          <Guide thick={rod} upright />
         </Animated.View>
       ) : null}
       <Animated.View style={{ ...at(cx, dialY, dial), opacity: dialFade, transform: [{ scale: dialIn }, { rotate: turn }] }}>
@@ -423,11 +496,18 @@ function Hinge({ h }: { h: number }) {
           <Stop offset="1" stopColor="#5A3F08" />
         </LinearGradient>
       </Defs>
-      <Rect x={w - 4} y={8} width={18} height={h - 16} rx={3} fill="#A87C1E" />
-      <Circle cx={w + 7} cy={18} r={2.4} fill="#5A3F08" />
-      <Circle cx={w + 7} cy={h - 18} r={2.4} fill="#5A3F08" />
+      <Rect x={w - 4} y={8} width={18} height={h - 16} rx={3} fill="#A87C1E" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={0.8} />
+      <Rect x={w + 1} y={10} width={11.5} height={h - 20} rx={2} fill="none" stroke="#FFF0B8" strokeOpacity={0.35} strokeWidth={0.7} />
+      <Screw cx={w + 7} cy={18} r={2.7} turn={40} />
+      <Screw cx={w + 7} cy={h / 2} r={2.7} turn={-15} />
+      <Screw cx={w + 7} cy={h - 18} r={2.7} turn={75} />
       <Rect x={0} y={0} width={w} height={h} rx={w / 2 - 1} fill="url(#lockHinge)" />
-      <Rect x={0} y={h / 2 - 1.5} width={w} height={3} fill="#2A1C04" fillOpacity={0.7} />
+      <Rect x={0.4} y={0.4} width={w - 0.8} height={h - 0.8} rx={w / 2 - 1.4} fill="none" stroke="#4A3206" strokeOpacity={0.55} strokeWidth={0.8} />
+      {/* the barrel is three knuckles on one pin */}
+      <Rect x={0} y={h / 3 - 1} width={w} height={2} fill="#2A1C04" fillOpacity={0.7} />
+      <Rect x={0} y={h / 3 + 1} width={w} height={0.8} fill="#FFFFFF" fillOpacity={0.3} />
+      <Rect x={0} y={(h * 2) / 3 - 1} width={w} height={2} fill="#2A1C04" fillOpacity={0.7} />
+      <Rect x={0} y={(h * 2) / 3 + 1} width={w} height={0.8} fill="#FFFFFF" fillOpacity={0.3} />
     </Svg>
   );
 }
@@ -440,7 +520,12 @@ export function DoorFittings({ open, width, height }: { /** Left out while the d
   const pull = open?.interpolate({ inputRange: [0, OPEN.turnB, OPEN.lever, 1], outputRange: [0, 0, -30, -30], easing: Easing.out(Easing.cubic) });
   const hingeH = 84;
   const rivet = (left: number, top: number) => (
-    <View key={`${left}-${top}`} style={{ position: 'absolute', left: left - 6, top: top - 6, width: 12, height: 12, borderRadius: 6, backgroundColor: '#D9A93A', borderWidth: 1, borderColor: '#6B4A0C' }} />
+    <Svg key={`${left}-${top}`} width={16} height={16} style={{ position: 'absolute', left: left - 8, top: top - 8 }}>
+      <Circle cx={8.6} cy={9.2} r={6.2} fill="#000000" fillOpacity={0.35} />
+      <Circle cx={8} cy={8} r={6} fill="#D9A93A" stroke="#6B4A0C" strokeWidth={1} />
+      <Circle cx={8} cy={8} r={3.7} fill="none" stroke="#8A6212" strokeOpacity={0.55} strokeWidth={0.6} />
+      <Circle cx={6.2} cy={6} r={1.7} fill="#FFF6D2" fillOpacity={0.85} />
+    </Svg>
   );
   return (
     <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height }}>

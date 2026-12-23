@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Text } from './text';
 import { AcceptWave, DoorRipples, DoorSteel, HAS_LOCK_FX } from './lock-fx';
+import { Screw } from './lock-bits';
 import { OPEN, OPEN_MS } from './lock-door';
 import { deniedHaptic, tapHaptic } from '../lib/haptic';
 import { drumFaces, greet, lockClock, lockLook } from '../lib/lock-look';
@@ -149,6 +150,14 @@ function DrumCase({ w, h }: { w: number; h: number }) {
       <Rect x={3} y={3} width={w - 6} height={h - 8} rx={13} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={1} />
       <Rect x={8} y={8} width={w - 16} height={h - 18} rx={9} fill="url(#slideCaseIn)" />
       <Rect x={8} y={8} width={w - 16} height={h - 18} rx={9} fill="none" stroke="#5A3F08" strokeOpacity={0.8} strokeWidth={1} />
+      {/* a screw in each corner of the case */}
+      <Screw cx={7.2} cy={7.2} r={1.7} turn={40} />
+      <Screw cx={w - 7.2} cy={7.2} r={1.7} turn={-25} />
+      <Screw cx={7.2} cy={h - 9.2} r={1.7} turn={80} />
+      <Screw cx={w - 7.2} cy={h - 9.2} r={1.7} turn={10} />
+      {/* two small pointers mark the line the numbers are read on */}
+      <Path d={`M8.9 ${h / 2 - 4}L11.7 ${h / 2 - 1}L8.9 ${h / 2 + 2}Z`} fill="#E2BC5A" />
+      <Path d={`M${w - 8.9} ${h / 2 - 4}L${w - 11.7} ${h / 2 - 1}L${w - 8.9} ${h / 2 + 2}Z`} fill="#E2BC5A" />
     </Svg>
   );
 }
@@ -181,6 +190,9 @@ function Trolley({ r }: { r: number }) {
       <Circle cx={50} cy={50} r={13} fill="url(#slideWheel)" />
       <Circle cx={50} cy={50} r={13} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={1.5} />
       <Circle cx={50} cy={50} r={4} fill="#5A3F08" />
+      <Circle cx={48.6} cy={48.4} r={1.4} fill="#FFFFFF" fillOpacity={0.5} />
+      {/* the groove the rail runs in */}
+      <Circle cx={50} cy={50} r={44.5} fill="none" stroke="#5A3F08" strokeOpacity={0.35} strokeWidth={1.4} />
     </Svg>
   );
 }
@@ -196,9 +208,9 @@ function Hanger({ r }: { r: number }) {
       </Defs>
       <Path d={`M${w * 0.28} 0H${w * 0.72}L${w} ${h * 0.5}V${h - 6}Q${w} ${h} ${w - 6} ${h}H6Q0 ${h} 0 ${h - 6}V${h * 0.5}Z`} fill="#000000" fillOpacity={0.3} transform="translate(1 2)" />
       <Path d={`M${w * 0.28} 0H${w * 0.72}L${w} ${h * 0.5}V${h - 6}Q${w} ${h} ${w - 6} ${h}H6Q0 ${h} 0 ${h - 6}V${h * 0.5}Z`} fill="url(#slideHanger)" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={1} />
-      {[0.62, 0.84].map((f) => (
-        <Circle key={f} cx={w / 2} cy={h * f} r={2.6} fill="#5A3F08" fillOpacity={0.75} />
-      ))}
+      <Path d={`M${w * 0.5} ${h * 0.12}V${h - 5}`} stroke="#FFFFFF" strokeOpacity={0.25} strokeWidth={0.8} strokeLinecap="round" transform={`translate(${-w * 0.3} 0)`} />
+      <Screw cx={w / 2} cy={h * 0.62} r={2.7} turn={35} />
+      <Screw cx={w / 2} cy={h * 0.84} r={2.7} turn={-60} />
     </Svg>
   );
 }
@@ -224,6 +236,12 @@ function Plate({ size }: { size: number }) {
       <Circle cx={50} cy={50} r={45} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={0.8} />
       {/* knurling round the rim */}
       <Circle cx={50} cy={50} r={42.2} fill="none" stroke="#5A3F08" strokeOpacity={0.5} strokeWidth={3.4} strokeDasharray="0.9 1.3" />
+      {/* four marks cut in the rim, so its turn shows when it throws the bolts. The top one is filled bright */}
+      {[90, 180, 270].map((a) => (
+        <Path key={a} d="M50 5.9V9.9" stroke="#3A2804" strokeOpacity={0.8} strokeWidth={1.5} strokeLinecap="round" transform={`rotate(${a} 50 50)`} />
+      ))}
+      <Path d="M50 5.9V9.9" stroke="#3A2804" strokeWidth={2.4} strokeLinecap="round" />
+      <Path d="M50 6.2V9.6" stroke="#FFF6D2" strokeWidth={1.2} strokeLinecap="round" />
       <Circle cx={50} cy={50} r={39.6} fill="none" stroke="#FFFFFF" strokeOpacity={0.4} strokeWidth={0.6} />
       <Circle cx={50} cy={50} r={38} fill="#17181A" />
       <Circle cx={50} cy={50} r={35.6} fill="url(#slideDish)" />
@@ -251,6 +269,10 @@ function Bolt({ length, thick }: { length: number; thick: number }) {
       </Defs>
       <Rect x={0} y={0} width={length} height={thick} rx={thick * 0.3} fill="url(#slideBolt)" />
       <Rect x={0.5} y={0.5} width={length - 1} height={thick - 1} rx={thick * 0.3} fill="none" stroke="#000000" strokeOpacity={0.35} strokeWidth={1} />
+      {/* turned grooves near the end that takes the tie bar */}
+      {[7, 10].map((gx) => (
+        <Rect key={gx} x={gx} y={1.5} width={0.9} height={thick - 3} fill="#000000" fillOpacity={0.28} />
+      ))}
     </Svg>
   );
 }
@@ -266,8 +288,8 @@ function Block({ size }: { size: number }) {
       <Rect width={size} height={size} rx={5} fill="url(#slideBlock)" />
       <Rect x={0.5} y={0.5} width={size - 1} height={size - 1} rx={4.5} fill="none" stroke="#5A3F08" strokeOpacity={0.6} strokeWidth={1} />
       <Rect x={2} y={2} width={size - 4} height={size - 4} rx={3.5} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={0.8} />
-      <Circle cx={size / 2} cy={5.5} r={1.6} fill="#5A3F08" fillOpacity={0.8} />
-      <Circle cx={size / 2} cy={size - 5.5} r={1.6} fill="#5A3F08" fillOpacity={0.8} />
+      <Screw cx={size / 2} cy={5.5} r={1.9} turn={30} />
+      <Screw cx={size / 2} cy={size - 5.5} r={1.9} turn={-55} />
     </Svg>
   );
 }
@@ -333,14 +355,26 @@ function Slab({ width, height, wall, L }: { width: number; height: number; wall:
       {/* strike plate: where the bolts pass into the frame */}
       <Rect x={width - 9} y={L.plateY - L.plate * 0.62 - 26} width={9} height={L.plate * 1.24 + 52} fill="url(#slideStrike)" />
       <Rect x={width - 9.5} y={L.plateY - L.plate * 0.62 - 26} width={1} height={L.plate * 1.24 + 52} fill="#000000" fillOpacity={0.4} />
+      {/* the holes the bolts shoot into, and the screws that hold the plate */}
+      {[-0.62, 0, 0.62].map((f) => (
+        <G key={f}>
+          <Rect x={width - 8.5} y={L.plateY + f * L.plate - 10.5} width={8.5} height={21} rx={2} fill="#1A1206" fillOpacity={0.6} />
+          <Rect x={width - 8.5} y={L.plateY + f * L.plate + 10.5} width={8.5} height={0.9} fill="#FFFFFF" fillOpacity={0.4} />
+        </G>
+      ))}
+      <Screw cx={width - 4.5} cy={L.plateY - L.plate * 0.62 - 18} r={2.1} turn={50} />
+      <Screw cx={width - 4.5} cy={L.plateY - L.plate * 0.31} r={2.1} turn={-10} />
+      <Screw cx={width - 4.5} cy={L.plateY + L.plate * 0.31} r={2.1} turn={25} />
+      <Screw cx={width - 4.5} cy={L.plateY + L.plate * 0.62 + 18} r={2.1} turn={-70} />
       {/* kick plate */}
       <Rect x={x} y={L.kickY + 2} width={w} height={L.kick} rx={8} fill="#000000" fillOpacity={0.35} />
       <Rect x={x} y={L.kickY} width={w} height={L.kick} rx={8} fill="url(#slideKick)" />
       <Rect x={x + 0.5} y={L.kickY + 0.5} width={w - 1} height={L.kick - 1} rx={7.5} fill="none" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={1} />
       <Rect x={x + 3} y={L.kickY + 3} width={w - 6} height={L.kick - 6} rx={5.5} fill="none" stroke="#FFFFFF" strokeOpacity={0.3} strokeWidth={0.8} />
-      {[x + 12, x + w - 12].map((sx) => (
-        <Circle key={sx} cx={sx} cy={L.kickY + L.kick / 2} r={2.4} fill="#5A3F08" fillOpacity={0.75} />
-      ))}
+      {/* a fine line cut inside the kick plate's edge, and a slotted screw at each end */}
+      <Rect x={x + 6} y={L.kickY + 6} width={w - 12} height={L.kick - 12} rx={3.5} fill="none" stroke="#5A3F08" strokeOpacity={0.3} strokeWidth={0.6} />
+      <Screw cx={x + 14} cy={L.kickY + L.kick / 2} r={2.9} turn={20} />
+      <Screw cx={x + w - 14} cy={L.kickY + L.kick / 2} r={2.9} turn={-40} />
     </Svg>
   );
 }
@@ -351,6 +385,8 @@ const SPARKS = Array.from({ length: 22 }, (_, i) => ({ wheel: i % 2, late: ((i *
 const MOTES = Array.from({ length: 20 }, (_, i) => ({ x: ((i * 53 + 11) % 100) / 100, y: ((i * 37 + 7) % 100) / 100, rise: 26 + ((i * 19) % 48), drift: 8 + ((i * 23) % 30), size: 2 + (i % 4) }));
 const PUFFS = Array.from({ length: 9 }, (_, i) => ({ y: (i - 4) / 4, far: 26 + ((i * 31) % 46), size: 16 + ((i * 7) % 18), late: ((i * 5) % 4) / 100 }));
 const PIPS = 24;
+/** Letters cut into brass: the lower edge of each cut catches the light. */
+const CUT = { textShadowColor: 'rgba(255,246,210,0.75)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 } as const;
 
 /**
  * The strongroom door. A steel slab hangs from a rail on two trolley wheels. Four number drums show the time while it is
@@ -483,6 +519,7 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
   const tieX = width - boltLen - 6;
   const pullX = Math.max(34, L.cx - L.plate / 2 - Math.min(104, width * 0.2));
   const pullH = L.plate * 1.24;
+  const railBolts = Math.max(2, Math.round(width / 110));
   // a band of light crosses the door now and then while it stands locked
   const sheen = glint.interpolate({ inputRange: [0, 0.72, 1], outputRange: [-width * 0.7, -width * 0.7, width * 1.3], easing: Easing.inOut(Easing.quad) });
   const halo = pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.55, 1, 0.55] });
@@ -669,8 +706,27 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
             <Rect x={L.cx} y={L.plateY - 3.5} width={tieX - L.cx} height={7} rx={3.5} fill="url(#slideRod)" />
             <Rect x={tieX - 3} y={bolts[0]! - 8} width={10} height={bolts[2]! - bolts[0]! + 19} rx={5} fill="#000000" fillOpacity={0.3} />
             <Rect x={tieX - 5} y={bolts[0]! - 10} width={10} height={bolts[2]! - bolts[0]! + 20} rx={5} fill="url(#slideTie)" stroke="#5A3F08" strokeOpacity={0.55} strokeWidth={1} />
+            {/* a pin through the tie bar at each bolt */}
+            {bolts.map((by, i) => (
+              <Screw key={i} cx={tieX} cy={by} r={2.8} turn={[35, -20, 65][i]!} steel />
+            ))}
           </Svg>
         </Animated.View>
+        {/* a brass gland the rod runs through, fixed to the door */}
+        {tieX - (L.cx + L.plate / 2 + 34) > 12 ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: L.cx + L.plate / 2 + 23, top: L.plateY - 10 }}>
+            <Svg width={12} height={22}>
+              <Defs>
+                <Brass id="slideGland" />
+              </Defs>
+              <Rect x={1.6} y={2.4} width={10} height={18} rx={2.5} fill="#000000" fillOpacity={0.35} />
+              <Rect x={0.5} y={0.5} width={10} height={18} rx={2.5} fill="url(#slideGland)" stroke="#5A3F08" strokeOpacity={0.7} strokeWidth={0.8} />
+              <Rect x={3.3} y={1.6} width={0.8} height={15.8} fill="#5A3F08" fillOpacity={0.4} />
+              <Rect x={6.9} y={1.6} width={0.8} height={15.8} fill="#5A3F08" fillOpacity={0.4} />
+              <Rect x={1.4} y={1.4} width={8.2} height={0.9} rx={0.45} fill="#FFFFFF" fillOpacity={0.55} />
+            </Svg>
+          </View>
+        ) : null}
         {bolts.map((y, i) => (
           <View key={i} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: y - 15, height: 34 }}>
             <Animated.View style={{ position: 'absolute', right: -8, top: 7, transform: [{ translateX: thrown ?? shot }] }}>
@@ -734,6 +790,18 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
             <Rect x={0.5} y={0.5} width={29} height={pullH - 1} rx={14.5} fill="none" stroke="#FFFFFF" strokeOpacity={0.16} strokeWidth={1} />
             <Rect x={11} y={13} width={11} height={pullH - 24} rx={5.5} fill="#000000" fillOpacity={0.4} />
             <Rect x={9} y={11} width={11} height={pullH - 24} rx={5.5} fill="url(#slideHandle)" stroke="#5A3F08" strokeOpacity={0.5} strokeWidth={0.8} />
+            {/* grooves for the fingers, and a collar near each end */}
+            {[-3, -2, -1, 0, 1, 2, 3].map((k) => (
+              <Rect key={k} x={9.6} y={pullH / 2 - 1.5 + k * 5} width={9.8} height={1} fill="#5A3F08" fillOpacity={0.32} />
+            ))}
+            {[22, pullH - 26].map((cy) => (
+              <G key={cy}>
+                <Rect x={9} y={cy} width={11} height={1.6} fill="#5A3F08" fillOpacity={0.55} />
+                <Rect x={9} y={cy + 1.6} width={11} height={0.7} fill="#FFFFFF" fillOpacity={0.45} />
+              </G>
+            ))}
+            <Screw cx={15} cy={5.6} r={1.9} turn={30} steel />
+            <Screw cx={15} cy={pullH - 5.6} r={1.9} turn={-45} steel />
           </Svg>
         </View>
 
@@ -763,11 +831,13 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
             const a = (i / PIPS) * Math.PI * 2 - Math.PI / 2;
             const r = L.plate / 2 + 13;
             const t = SLIDE.spin + ((done - SLIDE.spin) * i) / PIPS;
+            // one in six is a touch bigger, like the hours on a clock
+            const pip = i % 6 === 0 ? 5.5 : 4;
             return (
-              <View key={i} style={{ position: 'absolute', left: L.plate / 2 + Math.cos(a) * r - 2, top: L.plate / 2 + Math.sin(a) * r - 2, width: 4, height: 4, borderRadius: 2 }}>
-                <View style={{ ...fill, borderRadius: 2, backgroundColor: ink, opacity: 0.22 }} />
-                {open ? <Animated.View style={{ ...fill, borderRadius: 2, backgroundColor: '#F6DC8A', opacity: open.interpolate({ inputRange: [0, t, Math.min(0.99, t + 0.012), 1], outputRange: [0, 0, 1, 1] }) }} /> : null}
-                {green ? <Animated.View style={{ ...fill, borderRadius: 2, backgroundColor: '#3DDC84', opacity: green }} /> : null}
+              <View key={i} style={{ position: 'absolute', left: L.plate / 2 + Math.cos(a) * r - pip / 2, top: L.plate / 2 + Math.sin(a) * r - pip / 2, width: pip, height: pip, borderRadius: pip / 2 }}>
+                <View style={{ ...fill, borderRadius: pip / 2, backgroundColor: ink, opacity: 0.22 }} />
+                {open ? <Animated.View style={{ ...fill, borderRadius: pip / 2, backgroundColor: '#F6DC8A', opacity: open.interpolate({ inputRange: [0, t, Math.min(0.99, t + 0.012), 1], outputRange: [0, 0, 1, 1] }) }} /> : null}
+                {green ? <Animated.View style={{ ...fill, borderRadius: pip / 2, backgroundColor: '#3DDC84', opacity: green }} /> : null}
               </View>
             );
           })}
@@ -834,7 +904,7 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
             </View>
           </Animated.View>
           {/* the jewel over the plate: red while locked, amber while the drums turn, green when the bolts are out */}
-          <View style={{ position: 'absolute', left: L.plate / 2 - 8, top: -26, width: 16, height: 16, borderRadius: 8, backgroundColor: '#C9982F', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', left: L.plate / 2 - 8, top: -26, width: 16, height: 16, borderRadius: 8, backgroundColor: '#D9A93A', borderWidth: 1, borderColor: '#7A560E', alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3A1512', overflow: 'hidden' }}>
               <Animated.View style={{ ...fill, backgroundColor: failed ? '#FF4A3D' : '#E0483C', opacity: lamp ? 0 : scanning ? blink : beat }} />
               {amber ? <Animated.View style={{ ...fill, backgroundColor: '#FFB020', opacity: amber }} /> : null}
@@ -857,8 +927,8 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
 
         {/* the name, cut into the kick plate */}
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: L.kickY, height: L.kick, alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-          <Text style={{ fontSize: L.small ? 13 : 15, fontWeight: '800', letterSpacing: 5, color: '#4A3206' }}>TIJORI</Text>
-          <Text style={{ fontSize: 8, fontWeight: '700', letterSpacing: 2.2, color: '#4A3206', opacity: 0.75 }}>STRONGROOM No. 2</Text>
+          <Text style={{ fontSize: L.small ? 13 : 15, fontWeight: '800', letterSpacing: 5, color: '#4A3206', ...CUT }}>TIJORI</Text>
+          <Text style={{ fontSize: 8, fontWeight: '700', letterSpacing: 2.2, color: '#4A3206', opacity: 0.75, ...CUT }}>STRONGROOM No. 2</Text>
         </View>
 
         <Animated.View pointerEvents="none" style={{ ...fill, backgroundColor: p.neg, opacity: redFlash }} />
@@ -910,6 +980,13 @@ export function SlideLockView({ failed, scanning, canUnlock, onUnlock, open, siz
           </Defs>
           <Rect y={L.wheelR + 9} width={width} height={5} fill="#000000" fillOpacity={0.28} />
           <Rect y={L.wheelR + 2} width={width} height={8} fill="url(#slideRail)" />
+          {/* the rail is bolted to the wall, and ends in a rubber buffer the door stops against */}
+          {Array.from({ length: railBolts }, (_, i) => (
+            <Screw key={i} cx={((i + 0.5) * width) / railBolts} cy={L.wheelR + 6} r={1.7} turn={i * 50 + 15} steel />
+          ))}
+          <Rect x={-2} y={L.wheelR - 3} width={8} height={18} rx={2.5} fill="#1E2022" />
+          <Rect x={-2} y={L.wheelR - 3} width={8} height={18} rx={2.5} fill="none" stroke="#FFFFFF" strokeOpacity={0.18} strokeWidth={0.8} />
+          <Rect x={4.2} y={L.wheelR} width={0.9} height={12} fill="#FFFFFF" fillOpacity={0.14} />
         </Svg>
       </Animated.View>
       {/* the door meets the buffer at the far end of the rail */}
