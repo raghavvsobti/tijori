@@ -62,6 +62,7 @@ export default function Khazanchi() {
 
   const list = useRef<FlatList<ChatItem>>(null);
   const stick = useRef(true);
+  const lastY = useRef(0);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const buf = useRef('');
@@ -110,8 +111,12 @@ export default function Khazanchi() {
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     const atBottom = contentSize.height - (contentOffset.y + layoutMeasurement.height) < 70;
-    stick.current = atBottom;
-    setAway(!atBottom);
+    // Only an upward move is the person reading back. A card that lands while the list is still gliding down also leaves a gap below, and must not stop the follow.
+    const wentUp = contentOffset.y < lastY.current - 2;
+    lastY.current = contentOffset.y;
+    if (atBottom) stick.current = true;
+    else if (wentUp) stick.current = false;
+    setAway(!stick.current);
   }, []);
 
   const commit = useCallback(

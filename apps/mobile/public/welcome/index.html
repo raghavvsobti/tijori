@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tijori. Your bank texts, turned into a ledger.</title>
-<meta name="description" content="Tijori reads the bank SMS on your phone and keeps your accounts, cards, budgets and net worth in one place. No bank passwords. Share it with your family, sealed with your own passphrase.">
+<meta name="description" content="Tijori reads the bank SMS on your phone and keeps your accounts, cards, budgets and net worth in one place. Ask Khazanchi about your money, split bills with friends, and see how your investments did today. No bank passwords.">
 <meta name="theme-color" content="#17332A">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -124,6 +124,34 @@ h2{font-size:clamp(34px,4.4vw,58px);line-height:1.06;max-width:16em}
 .seal{margin-top:34px;display:inline-flex;gap:14px;align-items:center;padding:14px 18px;border:1.5px dashed rgba(251,239,227,.6);border-radius:14px;font-size:16px;max-width:30em}
 .seal svg{flex:none}
 
+/* small things */
+.also-h{font-size:30px;margin-top:84px}
+.also{margin:22px 0 0;border-top:2px solid var(--ink);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:44px}
+.also>div{padding:18px 0 20px;border-bottom:1px solid rgba(28,26,21,.22)}
+.also dt{font-weight:700;font-size:18px}
+.also dd{margin:6px 0 0;color:var(--ink-2);font-size:16px;line-height:1.5}
+
+/* khazanchi: the colours of its own dial */
+.khaz{background:#242A38;color:#F5EDD8}
+.khaz .wrap,.split{display:grid;gap:80px;align-items:center}
+.khaz .wrap{grid-template-columns:minmax(0,1fr) 330px}
+.split{grid-template-columns:330px minmax(0,1fr)}
+.khaz .sub{color:rgba(245,237,216,.8)}
+.khaz dl,.split dl{margin:38px 0 0;border-top:2px solid currentColor}
+.khaz dt,.split dt{font:400 24px/1.2 Rozha,serif;padding-top:16px}
+.khaz dt{color:#F6D77A}
+.khaz dd,.split dd{margin:6px 0 0;padding-bottom:16px;font-size:17px;border-bottom:1px solid rgba(28,26,21,.22);color:var(--ink-2)}
+.khaz dd{border-color:rgba(245,237,216,.2);color:rgba(245,237,216,.82)}
+.straight{margin-top:26px;font-size:16px;color:rgba(245,237,216,.72);max-width:38em}
+.dial{width:116px;height:116px;display:block;margin-bottom:28px}
+.dial .ticks,.dial .spark{transform-origin:40px 40px}
+@media (prefers-reduced-motion:no-preference){
+  .dial .ticks{animation:turn 24s linear infinite}
+  .dial .spark{animation:glint 2.6s ease-in-out infinite}
+  @keyframes turn{to{transform:rotate(360deg)}}
+  @keyframes glint{50%{transform:scale(1.35)}}
+}
+
 /* never */
 .never{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;align-items:start}
 .never ul{margin:0;padding:0;list-style:none;border-top:2px solid var(--ink)}
@@ -185,9 +213,15 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
   .rows button[aria-selected=true]::before{display:none}
   .rows button[aria-selected=true] img{display:block;width:min(260px,74%);margin:16px auto 6px;border-radius:26px;border:8px solid #0b1512}
   .family .wrap,.never,.faq,.ask{grid-template-columns:1fr;gap:36px}
+  .khaz .wrap,.split{grid-template-columns:minmax(0,1fr);gap:44px}
+  .khaz .phone,.split .phone{width:min(300px,80vw);margin-inline:auto}
+  .split .phone{order:2}
+  .also{grid-template-columns:1fr}
+  .also-h{margin-top:60px}
   .ways{grid-template-columns:1fr}
   .ways>div+div{padding-left:0;border-left:0;border-top:1px solid rgba(243,234,211,.28)}
 }
+@media (min-width:901px) and (max-width:1080px){.top nav{gap:16px;font-size:15px}.also{grid-template-columns:1fr 1fr}}
 @media (max-width:520px){.how{grid-template-columns:1fr}.how li+li{padding-left:0;border-left:0;border-top:1px solid rgba(28,26,21,.22)}}
 </style>
 </head>
@@ -200,8 +234,9 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
     <nav aria-label="Sections">
       <a href="#how">How it works</a>
       <a href="#book">What it keeps</a>
+      <a href="#khazanchi">Khazanchi</a>
+      <a href="#split">Split bills</a>
       <a href="#family">Family</a>
-      <a href="#claude">Claude</a>
       <a href="#faq">Questions</a>
       <a href="#get">Get it</a>
     </nav>
@@ -216,7 +251,7 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
   <div class="wrap">
     <div>
       <h1><span>Money slips away</span><span>like sand.</span><span>Tijori counts</span><span>every grain.</span></h1>
-      <p class="lede">Your bank texts you every time money moves. Tijori reads those messages on your phone and writes the ledger for you: accounts, cards, budgets, invoices and what you are worth today.</p>
+      <p class="lede">Your bank texts you every time money moves. Tijori reads those messages on your phone and writes the ledger for you: accounts, cards, budgets and what you are worth today. Then ask it anything, out loud if you like.</p>
       <div class="cta">
         <a class="btn btn-brass" href="#get">Get Tijori</a>
         <a class="btn btn-line" href="#how">See how it works</a>
@@ -259,18 +294,70 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
     <div class="book">
       <div class="rows" role="tablist" aria-label="What Tijori keeps" aria-orientation="vertical">
         <button role="tab" aria-selected="true" data-shot="home" data-alt="Home: net worth, spent this month, score, safe to spend today"><b>Today</b><span>What you have, what you spent this month and how much is safe to spend today.<img loading="lazy" src="shots/home.webp" alt=""></span></button>
-        <button role="tab" aria-selected="false" data-shot="budgets" data-alt="Budgets: Fuel, Dining and Groceries with the day each runs out"><b>Budgets</b><span>A monthly limit for each kind of spending. It tells you the day a budget runs out at your pace.<img loading="lazy" src="shots/budgets.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="budgets" data-alt="Budgets: Fuel, Dining and Groceries with the day each runs out"><b>Budgets</b><span>A monthly limit for each kind of spending. It tells you the day a budget runs out at your pace. Leave rent out of the total when you want to see the rest.<img loading="lazy" src="shots/budgets.webp" alt=""></span></button>
         <button role="tab" aria-selected="false" data-shot="ask" data-alt="Search answering: spent on dining this month, AED 161.00 in 3 payments"><b>Ask it</b><span>Type "how much on dining this month" and get the number, with the entries behind it.<img loading="lazy" src="shots/ask.webp" alt=""></span></button>
         <button role="tab" aria-selected="false" data-shot="afford" data-alt="Can I afford it: 1500 costs 6.6 working days and takes the month over budget"><b>Can I afford it?</b><span>Enter a price before you buy. See it in working days, and what it does to your month.<img loading="lazy" src="shots/afford.webp" alt=""></span></button>
         <button role="tab" aria-selected="false" data-shot="wealth" data-alt="Net worth: bank, cash, cards, loans and lending in one total"><b>Net worth</b><span>Banks, cash, credit cards, deposits, SIPs, shares, gold, property and loans in one total.<img loading="lazy" src="shots/wealth.webp" alt=""></span></button>
-        <button role="tab" aria-selected="false" data-shot="flow" data-alt="Cash flow for December with a chart by day and by category"><b>Cash flow</b><span>Money in and money out, by day, month or year, split by category.<img loading="lazy" src="shots/flow.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="report" data-alt="Daily report: shares down Rs 1,262 today, one holding that needs a look and one that dipped while its trend is up"><b>Daily share report</b><span>What your shares and funds did since yesterday, one by one. It points at what needs a look, and at what dipped while its trend is still up.<img loading="lazy" src="shots/report.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="guidance" data-alt="AI guidance: holdings sorted into falling and rising, each with the reason in plain words"><b>Rising or falling</b><span>Each holding checked against its last year of prices, with the reason in plain words. It also writes the message to ask Claude for a second look.<img loading="lazy" src="shots/guidance.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="flow" data-alt="Cash flow for December with a chart by day and by category"><b>Cash flow</b><span>Money in and money out, by day, month or year. Tap a filter to count only the categories you want.<img loading="lazy" src="shots/flow.webp" alt=""></span></button>
         <button role="tab" aria-selected="false" data-shot="calendar" data-alt="Spending calendar: each day coloured by how much was spent"><b>Calendar</b><span>Every day of the month coloured by how heavy it was. No-spend days count too.<img loading="lazy" src="shots/calendar.webp" alt=""></span></button>
         <button role="tab" aria-selected="false" data-shot="insights" data-alt="Insights: this month against last month by category, with links to reports"><b>Reports</b><span>This month against last, subscriptions that got dearer, a year in review, and a PDF or CSV for your CA.<img loading="lazy" src="shots/insights.webp" alt=""></span></button>
         <button role="tab" aria-selected="false" data-shot="wealth" data-alt="Net worth page with Give and Take, card loans and credit cards"><b>Udhaar and byaaz</b><span>Money you lent or owe, with interest worked out by the day, and a reminder when it is due.<img loading="lazy" src="shots/wealth.webp" alt=""></span></button>
         <button role="tab" aria-selected="false" data-shot="invoice" data-alt="An invoice for Acme Trading LLC, AED 13,217.40 with VAT 5%, ready to share as a PDF"><b>Invoices</b><span>Bill a client in a minute. VAT or GST is worked out for the country, and it goes out as a PDF on WhatsApp or email.<img loading="lazy" src="shots/invoice.webp" alt=""></span></button>
-        <button role="tab" aria-selected="false" data-shot="home" data-alt="Home screen"><b>Charged twice?</b><span>When the same shop takes the same amount twice within minutes, Tijori points at it.<img loading="lazy" src="shots/home.webp" alt=""></span></button>
+        <button role="tab" aria-selected="false" data-shot="lock-slide" data-alt="The strongroom door: a clock behind glass, a brass plate with a fingerprint and three steel bolts"><b>The door</b><span>Opens with your fingerprint, face or PIN. Pick a vault wheel, or a strongroom door that rolls away on its rail.<img loading="lazy" src="shots/lock-slide.webp" alt=""></span></button>
       </div>
       <div class="phone"><img id="stage" src="shots/home.webp" width="780" height="1688" alt="Home: net worth, spent this month, score, safe to spend today"></div>
+    </div>
+    <h3 class="also-h">Small things that save you typing</h3>
+    <dl class="also">
+      <div><dt>Send it a file</dt><dd>Share a PDF, Excel sheet or photo to Tijori. It asks what it is: a bank statement, a bill, an invoice or a mutual fund statement. Then it files it.</dd></div>
+      <div><dt>Tap to pay counts</dt><dd>Google Wallet taps on Android are read as spends, even when the bank text is late.</dd></div>
+      <div><dt>Autopay notices wait</dt><dd>"Your card will be charged tomorrow" is not a spend yet, so it is not counted as one.</dd></div>
+      <div><dt>Charged twice?</dt><dd>When the same shop takes the same amount twice within minutes, Tijori points at it.</dd></div>
+      <div><dt>Excel for your investments</dt><dd>Pick shares, funds, FDs, gold or property, and get one file with every holding and the totals.</dd></div>
+      <div><dt>Updates in one tap</dt><dd>When a new version is out, a button in the Android app gets it. Your data stays.</dd></div>
+    </dl>
+  </div>
+</section>
+</div>
+
+<section class="khaz" id="khazanchi">
+  <div class="wrap">
+    <div class="khaz-say">
+      <svg class="dial" viewBox="0 0 80 80" role="img" aria-label="Khazanchi's mark, a safe dial with a spark at its centre">
+        <circle cx="40" cy="40" r="38" fill="#1A1E29" stroke="#E0A526" stroke-width="3"/>
+        <g class="ticks" stroke="#F6D77A" stroke-width="2.4" stroke-linecap="round"><path stroke="#fff" d="M40 7v9"/><path d="M40 64v9M7 40h9M64 40h9M16.7 16.7l5 5M58.3 58.3l5 5M63.3 16.7l-5 5M21.7 58.3l-5 5"/></g>
+        <circle cx="40" cy="40" r="19" fill="none" stroke="#E0A526" stroke-width="3"/>
+        <path class="spark" fill="#F6D77A" d="M40 31Q40 40 49 40Q40 40 40 49Q40 40 31 40Q40 40 40 31Z"/>
+      </svg>
+      <h2>Khazanchi keeps your book, and talks.</h2>
+      <p class="sub">A khazanchi is a treasurer. This one lives in the app, on the right edge of every main page. Tap it and ask.</p>
+      <dl>
+        <dt>"Where did my money go this month?"</dt><dd>It looks up your entries and answers with the numbers, and a chart when that helps.</dd>
+        <dt>"Add 45 petrol from yesterday."</dt><dd>It fills in a card with the shop, category, account and date. Nothing is saved until you tap Save.</dd>
+        <dt>Say it instead of typing</dt><dd>Turn on voice mode, speak, and hear the answer. Pick the voice you like. Voice is new, so expect rough edges.</dd>
+        <dt>Your choice of brain</dt><dd>Claude, Gemini or Grok, on any model they offer today. You add your own API key and pay them directly for what you use.</dd>
+      </dl>
+      <p class="straight">To be straight with you: to answer, Khazanchi sends your question, your account and category names, and the numbers it looks up to the AI you picked. It cannot edit or delete entries. Without a key, nothing goes to any AI.</p>
+    </div>
+    <div class="phone"><img loading="lazy" src="shots/khazanchi-add.webp" width="780" height="1688" alt="Khazanchi answering with a chart of December spending, then a card for a 45 dirham fuel spend with Save, Edit and Cancel"></div>
+  </div>
+</section>
+
+<div class="paper">
+<section id="split">
+  <div class="wrap split">
+    <div class="phone"><img loading="lazy" src="shots/split-group.webp" width="780" height="1688" alt="A group called Hatta weekend: you are owed AED 973.00, and three payments clear the whole group"></div>
+    <div>
+      <h2>Four friends, one trip, three payments.</h2>
+      <p class="sub">SplitMoney keeps the shared bills next to your own. Your ledger counts only your share as your spending.</p>
+      <dl>
+        <dt>The fewest payments</dt><dd>Smart settle works out who should pay whom, so the group clears in as few transfers as it can.</dd>
+        <dt>Split it the way it happened</dt><dd>Equally, by exact amounts, by percent, by shares, or item by item from a photo of the bill.</dd>
+        <dt>It starts from the bank text</dt><dd>Pay for dinner by card, and Tijori offers to split it with the people you usually split with.</dd>
+        <dt>Friends join from a link</dt><dd>Send it on WhatsApp. They open it in the browser or the app, sign in with Google, and the group stays in step for everyone.</dd>
+      </dl>
     </div>
   </div>
 </section>
@@ -307,6 +394,7 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
     <ul>
       <li><s>✕</s><span>Ask for your bank user name, password or OTP.</span></li>
       <li><s>✕</s><span>Send your bank messages anywhere. They are read on your phone and stay there.</span></li>
+      <li><s>✕</s><span>Talk to an AI on its own. Khazanchi works only after you add a key, and only when you ask.</span></li>
       <li><s>✕</s><span>Show you ads or sell what you spend on.</span></li>
       <li><s>✕</s><span>Stop working without internet. The ledger lives on your phone.</span></li>
       <li><s>✕</s><span>Hold your data hostage. Back it up or export it whenever you like.</span></li>
@@ -317,8 +405,8 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
 <section id="claude" style="padding-top:10px">
   <div class="wrap ask">
     <div>
-      <h2>Ask Claude about your money.</h2>
-      <p class="sub">Install the Tijori plugin in the Claude desktop app. Then ask in plain words, and Claude reads your book or writes in it for you.</p>
+      <h2>At your desk? Ask from Claude.</h2>
+      <p class="sub">Already use the Claude desktop app? Add the Tijori plugin to it. Then ask in plain words, and Claude reads your book or writes in it for you.</p>
       <p style="margin-top:22px"><a href="/tijori.plugin">Download the plugin</a> &nbsp; <a href="https://github.com/raghavvsobti/tijori/tree/main/plugins/tijori">Read the guide</a></p>
     </div>
     <div class="chat" aria-label="An example conversation with Claude">
@@ -340,12 +428,15 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
     <div>
       <details open><summary>How does it know my balance without my bank login?</summary><p>Your bank puts the balance at the end of most messages: "Avl bal AED 20,760.20". Tijori reads that line. You type an opening balance once for accounts whose bank does not say.</p></details>
       <details><summary>Which banks work?</summary><p>Banks in India and the UAE that send a text for each transaction. If a message is not understood, you teach it once from the app and it is read from then on.</p></details>
-      <details><summary>What if I pay in cash, or my bank sent no text?</summary><p>Add it by hand in two taps. Cash has its own wallet: a withdrawal fills it, and cash spends come out of it.</p></details>
+      <details><summary>What if I pay in cash, or my bank sent no text?</summary><p>Add it by hand in two taps, or tell Khazanchi. Cash has its own wallet: a withdrawal fills it, and cash spends come out of it.</p></details>
+      <details><summary>What does Khazanchi cost?</summary><p>Tijori adds nothing on top. You use your own API key from Claude, Gemini or Grok, and they bill you for what you use. It starts you on a low-cost model, and each answer shows how many tokens it took.</p></details>
+      <details><summary>Do my friends need the app to split bills?</summary><p>No. The link opens in a browser too, and they sign in with Google. You can also add a friend by name only and keep the count yourself.</p></details>
+      <details><summary>Does Tijori tell me what to buy?</summary><p>No. The daily report and AI guidance show price signals on what you already own, to help you decide. They are not financial advice.</p></details>
       <details><summary>What happens if I lose my phone?</summary><p>With family sync on, sign in on the new phone and type your passphrase. Everything comes back. Without sync, keep a backup file: the app makes one whenever you ask.</p></details>
       <details><summary>What if I forget the passphrase?</summary><p>The owner sets a new one from any phone that is already linked. Nobody else can, and that includes us: the server never sees the passphrase.</p></details>
       <details><summary>Can I make invoices with tax?</summary><p>Yes. Pick the country and the standard rate is filled in: VAT 5% in the UAE, 15% in Saudi Arabia, GST 18% in India split into CGST and SGST, and more. Change the rate if your sale has a different one. The invoice is a PDF you can share or print.</p></details>
       <details><summary>Does Claude see my passphrase?</summary><p>No. The plugin opens a page on your computer, and you type it there. It stays in memory on your computer for that one session and is gone when the session ends.</p></details>
-      <details><summary>Is there a lock on the app?</summary><p>Yes. The phone app opens with your fingerprint, face or phone PIN, behind a vault door. On the web the same door stands in front, and Sign out clears the browser.</p></details>
+      <details><summary>Is there a lock on the app?</summary><p>Yes. The phone app opens with your fingerprint, face or phone PIN, behind a vault door. There are two doors to pick from. On the web a door stands in front too, and Sign out clears the browser.</p></details>
     </div>
   </div>
 </section>
@@ -358,9 +449,9 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
     <div class="ways">
       <div>
         <h3>Android</h3>
-        <p>The full thing. Reads bank SMS as they arrive, with a fingerprint lock and a home screen widget.</p>
+        <p>The full thing. Reads bank SMS as they arrive, with Khazanchi, a fingerprint lock and home screen widgets.</p>
         <a class="btn btn-brass" href="/download">Download the app</a>
-        <small>Not on the Play Store yet. You install the APK file yourself, and Android will ask you to allow that once.</small>
+        <small>Not on the Play Store yet. You install the APK file yourself, and Android will ask you to allow that once. After that, the app tells you when there is a new version.</small>
       </div>
       <div>
         <h3>Web</h3>
