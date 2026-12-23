@@ -9,6 +9,19 @@
   # The project URL and publishable key are public by design. The app bundle holds them. Skip the secrets scan for these two.
   SECRETS_SCAN_OMIT_KEYS = "EXPO_PUBLIC_SUPABASE_URL,EXPO_PUBLIC_SUPABASE_KEY"
 
+# Share and fund prices. Browsers may not ask these sites directly, so the host passes the question on.
+[[redirects]]
+  from = "/prices/chart/:symbol"
+  to = "https://query1.finance.yahoo.com/v8/finance/chart/:symbol"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/prices/fund/:code"
+  to = "https://api.mfapi.in/mf/:code"
+  status = 200
+  force = true
+
 # One page app: every address opens the app, which shows the right page.
 [[redirects]]
   from = "/*"

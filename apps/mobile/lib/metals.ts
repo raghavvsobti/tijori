@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '@tijori/core';
+import { chartUrl } from './price-urls';
 import type { Fetcher } from './prices';
 
 export type Metal = 'Gold' | 'Silver';
@@ -45,7 +46,7 @@ export function metalValueMinor(rates: MetalRates | null, metal: Metal, grams: n
 
 async function quote(symbol: string, fetcher: Fetcher): Promise<number | null> {
   try {
-    const res = await fetcher(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`, {
+    const res = await fetcher(chartUrl(symbol, '1d', '1d'), {
       headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
     });
     if (!res.ok) return null;

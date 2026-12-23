@@ -4,7 +4,11 @@
   "buildCommand": "pnpm --filter mobile exec expo export --platform web --output-dir ../../dist",
   "outputDirectory": "dist",
   "framework": null,
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/prices/chart/:symbol", "destination": "https://query1.finance.yahoo.com/v8/finance/chart/:symbol" },
+    { "source": "/prices/fund/:code", "destination": "https://api.mfapi.in/mf/:code" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

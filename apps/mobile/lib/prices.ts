@@ -1,4 +1,5 @@
 import { MARKET_CURRENCY, type Market, type Stock } from './investments';
+import { chartUrl } from './price-urls';
 
 /** Yahoo Finance symbol for a holding: NSE gets ".NS", Dubai (DFM) ".AE", US as typed. A symbol
  *  that already has a suffix (HDFCBANK.BO for BSE, ALDAR.AD for Abu Dhabi) is used as it is. */
@@ -30,7 +31,7 @@ export type Fetcher = (url: string, init?: { headers?: Record<string, string> })
 
 export async function fetchQuote(s: Stock, fetcher: Fetcher): Promise<Quote | null> {
   try {
-    const res = await fetcher(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(s))}?interval=1d&range=1d`, {
+    const res = await fetcher(chartUrl(yahooSymbol(s), '1d', '1d'), {
       headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
     });
     if (!res.ok) return null;
@@ -65,7 +66,7 @@ export function parseSeries(json: unknown): number[] {
 
 export async function fetchSeries(symbol: string, range: ChartRange, fetcher: Fetcher): Promise<number[]> {
   try {
-    const res = await fetcher(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${INTERVAL[range]}&range=${range}`, {
+    const res = await fetcher(chartUrl(symbol, INTERVAL[range], range), {
       headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
     });
     return res.ok ? parseSeries(await res.json()) : [];

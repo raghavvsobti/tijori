@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, Modal, Platform, Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Entry } from '@tijori/core';
@@ -431,7 +431,9 @@ export default function Khazanchi() {
                 <KhazanchiLogo id={config.logo} size={92} state={logoState} />
                 <Text style={{ fontSize: 24, fontWeight: '800', color: p.text, textAlign: 'center' }}>{name ? `Namaste, ${name}` : 'Namaste'}</Text>
                 <Text style={{ fontSize: 15, lineHeight: 21, color: p.sub, textAlign: 'center', maxWidth: 300 }}>
-                  {key ? 'I am Khazanchi. Ask me about your money, tell me to add an entry, or plan something with me.' : 'I am Khazanchi. I need an API key from Claude, Gemini or Grok to think. It stays on this phone.'}
+                  {key
+                    ? 'I am Khazanchi. Ask me about your money, tell me to add an entry, or plan something with me.'
+                    : 'I am Khazanchi. I need an API key from Claude, Gemini or Grok to think. It stays ' + (Platform.OS === 'web' ? 'in this browser.' : 'on this phone.')}
                 </Text>
                 {keys && !key ? (
                   <Pressable

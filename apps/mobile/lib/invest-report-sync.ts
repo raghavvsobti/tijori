@@ -1,4 +1,5 @@
 import type { Settings } from '@tijori/capture';
+import { chartUrl } from './price-urls';
 import { BrokerError } from './brokers';
 import { nowLocal } from './clock';
 import { keepTechs, technicals, todaysTechs, type Technicals } from './guidance';
@@ -106,7 +107,7 @@ export async function loadTechs(settings: Settings, day: string, http: Http = fe
   await Promise.all([
     ...stocks.map(async (s) => {
       const list = await closes(async () => {
-        const res = await http(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(s))}?interval=1d&range=1y`, HEADERS);
+        const res = await http(chartUrl(yahooSymbol(s), '1d', '1y'), HEADERS);
         return res.ok ? parseSeries(await res.json()) : [];
       });
       out[s.id] = technicals(list);

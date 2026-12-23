@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Text } from '../../components/text';
 import { HeroCard, heroInk } from '../../components/hero';
@@ -86,6 +86,13 @@ export default function SplitHome() {
           <Pressable testID="split.error.dismiss" onPress={s.clearError} hitSlop={8}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: p.link }}>Dismiss</Text>
           </Pressable>
+        </Card>
+      ) : null}
+
+      {Platform.OS === 'web' && s.groups.length === 0 ? (
+        <Card testID="split.web-hint" onPress={() => router.push('/split/join')} style={{ padding: 14, gap: 4 }}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>Already split bills on your phone?</Text>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>Open the group there, tap Invite and copy the link. Open the link in this browser, signed in as you, and the group shows here too.</Text>
         </Card>
       ) : null}
 

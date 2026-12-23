@@ -1,4 +1,5 @@
 import { newId } from './ids';
+import { fundUrl } from './price-urls';
 import type { HoldingSource, Sip, Stock } from './investments';
 
 /** One share or fund line from a statement or a broker, before it becomes a Stock or a Sip. */
@@ -336,7 +337,7 @@ export function matchScheme(name: string, navs: Map<string, AmfiNav>): { isin: s
   return best && best.score >= 0.6 ? { isin: best.isin, nav: best.nav } : null;
 }
 
-export const mfapiUrl = (code: string) => `https://api.mfapi.in/mf/${encodeURIComponent(code)}`;
+export const mfapiUrl = (code: string) => fundUrl(code);
 
 /** NAV history from mfapi.in, oldest first, as [YYYY-MM-DD, nav]. */
 export function parseMfapi(json: unknown): [string, number][] {

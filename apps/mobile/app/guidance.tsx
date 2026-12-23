@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { chartUrl } from '../lib/price-urls';
 import { Linking, Platform, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
@@ -20,7 +21,7 @@ const HEADERS = { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/j
 
 async function stockCloses(s: Stock): Promise<number[]> {
   try {
-    const res = await http(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(s))}?interval=1d&range=1y`, HEADERS);
+    const res = await http(chartUrl(yahooSymbol(s), '1d', '1y'), HEADERS);
     return res.ok ? parseSeries(await res.json()) : [];
   } catch {
     return [];
