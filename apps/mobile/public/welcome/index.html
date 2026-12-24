@@ -124,6 +124,12 @@ h2{font-size:clamp(34px,4.4vw,58px);line-height:1.06;max-width:16em}
 .seal{margin-top:34px;display:inline-flex;gap:14px;align-items:center;padding:14px 18px;border:1.5px dashed rgba(251,239,227,.6);border-radius:14px;font-size:16px;max-width:30em}
 .seal svg{flex:none}
 
+/* film */
+.film{padding-bottom:0}
+.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;margin-top:34px;background:var(--green);border-radius:14px}
+.film video:focus-visible{outline:3px solid var(--brass);outline-offset:4px}
+.film p{margin-top:16px;font-size:16px;color:var(--ink-2)}
+
 /* small things */
 .also-h{font-size:30px;margin-top:84px}
 .also{margin:22px 0 0;border-top:2px solid var(--ink);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:44px}
@@ -254,7 +260,7 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
       <p class="lede">Your bank texts you every time money moves. Tijori reads those messages on your phone and writes the ledger for you: accounts, cards, budgets and what you are worth today. Then ask it anything, out loud if you like.</p>
       <div class="cta">
         <a class="btn btn-brass" href="#get">Get Tijori</a>
-        <a class="btn btn-line" href="#how">See how it works</a>
+        <a class="btn btn-line" href="#film">Watch the video</a>
       </div>
       <p class="fine">Free. No bank password, ever.<span class="mouse"> Move your mouse. The sand follows.</span></p>
     </div>
@@ -274,6 +280,16 @@ footer b{font:400 22px/1 Rozha,serif;color:var(--paper);margin-right:auto}
 </div>
 
 <div class="paper">
+<section class="film" id="film">
+  <div class="wrap">
+    <h2>See it in two minutes.</h2>
+    <video controls playsinline preload="none" poster="video/poster.webp" width="1280" height="720" aria-label="A short film about Tijori: what it does, who it is for and how it keeps your data private">
+      <source src="video/tijori.mp4" type="video/mp4">
+      <track kind="captions" src="video/tijori.vtt" srclang="en" label="English" default>
+    </video>
+    <p>The screens are from the real app. The names and amounts are made up. <span>Sources: NPCI, November 2026, and India's Ministry of External Affairs, 2026.</span></p>
+  </div>
+</section>
 <section id="how">
   <div class="wrap">
     <h2>You spend. Your bank texts. Tijori writes it down.</h2>
