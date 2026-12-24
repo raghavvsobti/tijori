@@ -21,8 +21,8 @@
 <main>
   <img src="/welcome/mark.png" alt="">
   <h1>Tijori for Android</h1>
-  <p id="info">Finding the newest version…</p>
-  <a class="btn" id="get" href="https://github.com/raghavvsobti/tijori/releases">Download the app</a>
+  <p id="info">Tap the button and pick the top file.</p>
+  <a class="btn" id="get" data-download="android" href="https://github.com/raghavvsobti/tijori/releases">Download the app</a>
   <ol>
     <li>Tap Download. Open the file when it is done.</li>
     <li>Android asks to allow the install once. Tap Allow.</li>
@@ -31,22 +31,13 @@
   <small>Not on the Play Store yet. After this, the app tells you when a new version is out.</small>
 </main>
 <script>
-  // Always the newest build: the app's releases are tagged apk-N, the biggest N wins.
-  fetch('https://api.github.com/repos/raghavvsobti/tijori/releases?per_page=10', { headers: { Accept: 'application/vnd.github+json' } })
-    .then(function (r) { return r.json(); })
-    .then(function (list) {
-      var best = null;
-      list.forEach(function (r) {
-        var m = /^apk-(\d+)$/.exec(r.tag_name || '');
-        var a = (r.assets || []).filter(function (x) { return /\.apk$/.test(x.name); })[0];
-        if (m && a && !r.draft && (!best || +m[1] > best.n)) best = { n: +m[1], url: a.browser_download_url, mb: Math.round(a.size / 1e6) };
-      });
-      if (!best) throw 0;
-      document.getElementById('get').href = best.url;
-      document.getElementById('get').textContent = 'Download Tijori (' + best.mb + ' MB)';
-      document.getElementById('info').textContent = 'Newest version: ' + best.n;
-    })
-    .catch(function () { document.getElementById('info').textContent = 'Tap the button and pick the top file.'; });
+  // welcome/download.js finds the newest build and fills in the address. This page also shows its number and size.
+  var info = document.getElementById('info'), get = document.getElementById('get');
+  document.addEventListener('app-download', function (e) {
+    get.textContent = 'Download Tijori (' + e.detail.mb + ' MB)';
+    info.textContent = 'Newest version: ' + e.detail.tag.replace('apk-', '');
+  });
 </script>
+<script src="/welcome/download.js"></script>
 </body>
 </html>
