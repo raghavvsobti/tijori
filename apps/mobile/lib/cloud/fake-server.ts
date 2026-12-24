@@ -3,7 +3,7 @@ import type { HttpFetch } from '../brokers';
 /** A stand-in for the Supabase project, for tests only. It follows the same rules as supabase/schema.sql:
  *  members read, owners and members write, viewers only read, invites work once. */
 export class FakeCloud {
-  users = new Map<string, { id: string; email: string; name: string }>();
+  users = new Map<string, { id: string; email: string; name: string; data?: Record<string, unknown> }>();
   codes = new Map<string, { userId: string; challenge?: string }>();
   tokens = new Map<string, string>();
   refresh = new Map<string, string>();
@@ -24,7 +24,7 @@ export class FakeCloud {
   /** What the Google page would do: hand back a one-time code for this person. */
   signIn(email: string, name = email): string {
     const id = `user-${email}`;
-    this.users.set(id, { id, email, name });
+    this.users.set(id, { ...this.users.get(id), id, email, name });
     const code = `code-${++this.n}`;
     this.codes.set(code, { userId: id });
     return code;
@@ -74,6 +74,10 @@ export class FakeCloud {
     const me = this.tokens.get((init.headers?.Authorization ?? '').replace('Bearer ', ''));
     if (!me) return reply(401, { code: 'PGRST301', message: 'JWT expired' });
     const user = this.users.get(me)!;
+    if (u.pathname === '/auth/v1/user') {
+      if (method === 'PUT') user.data = { ...user.data, ...(body as { data: Record<string, unknown> }).data };
+      return reply(200, { id: me, user_metadata: { full_name: user.name, ...user.data } });
+    }
     const path = u.pathname.replace('/rest/v1/', '');
 
     if (path === 'rpc/create_vault') {

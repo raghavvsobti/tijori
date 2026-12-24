@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Card, GroupLabel, NavLink, Segmented, SheetScreen, noOutline } from '../components/ui';
+import { PickFirst } from '../components/pick-first';
 import { useAppState } from '../lib/app-state';
 import { BANK_CONFIG_KEY, configFor, type BankConfigs } from '../lib/bank-config';
 import { newId } from '../lib/ids';
@@ -27,7 +28,7 @@ export default function Teach() {
   const [trial, setTrial] = useState('');
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/bank-messages'));
-  if (!account) return null;
+  if (!account) return <PickFirst title="Teach a message" />;
 
   const fields = sample.trim() ? findFields(sample, kind, merchant) : [];
   const pattern = fields.length ? learnTemplate(sample, kind, fields) : '';

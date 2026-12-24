@@ -310,3 +310,62 @@ describe('schema', () => {
     expect(sql).toContain("kind text not null check (kind in ('entry', 'account', 'category', 'rule', 'setting'))");
   });
 });
+
+describe('your groups on all your devices', () => {
+  const link = (p: Phone, keyHex = 'ab'.repeat(32)) => writeJson(p.env.settings, 'cloudVault', { id: 'v1', name: 'Home', role: 'owner', keyHex });
+  async function two() {
+    const server = new FakeCloud();
+    const a = phone(server, 'Sam');
+    const b = phone(server, 'SamWeb');
+    await signIn(server, a, 'sam@x.com');
+    await signIn(server, b, 'sam@x.com');
+    link(a);
+    link(b);
+    let id = '';
+    a.change((s, c) => {
+      const r = createGroup(s, c, { name: 'Flat', currency: 'AED', names: ['Ali'] });
+      id = r.groupId;
+      return r.state;
+    });
+    const sync = async (...ps: Phone[]) => {
+      for (const p of ps) expect((await syncSplits(p.env))?.ok).toBe(true);
+    };
+    // the first round puts the group in the cloud, the next one shares its key
+    await sync(a, a);
+    return { server, a, b, id, sync };
+  }
+
+  it('a group made on the phone shows on the web, as you, and the server never sees its key', async () => {
+    const { server, a, b, id, sync } = await two();
+    await sync(b);
+    expect(group(b, id).group.name).toBe('Flat');
+    expect(group(b, id).me).toBe(group(a, id).me);
+    expect(JSON.stringify([...server.users.values()])).not.toContain(loadMeta(a.env.settings)[id]!.keyHex);
+  });
+
+  it('leaving on one device does not bring the group back, and does not remove it from the other', async () => {
+    const { a, b, id, sync } = await two();
+    await sync(b);
+    b.change((s) => {
+      const groups = { ...s.groups };
+      delete groups[id];
+      return { ...s, groups };
+    });
+    await sync(b, b, a, a, b);
+    expect(b.state().groups[id]).toBeUndefined();
+    expect(group(a, id).group.name).toBe('Flat');
+  });
+
+  it('a family member gets nothing, and neither does a device that is not in the family', async () => {
+    const { server, id } = await two();
+    const wife = phone(server, 'Asha');
+    await signIn(server, wife, 'asha@x.com');
+    link(wife);
+    const loose = phone(server, 'SamNew');
+    await signIn(server, loose, 'sam@x.com');
+    for (const p of [wife, loose]) {
+      await syncSplits(p.env);
+      expect(p.state().groups[id]).toBeUndefined();
+    }
+  });
+});

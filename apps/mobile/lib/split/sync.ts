@@ -9,6 +9,7 @@ import { openText, sealText } from '../cloud/vault-key';
 import { createSplitGroup, createSplitInvite, joinSplitGroup, pullSplitRows, pushSplitRows } from './api';
 import { buildInviteLink, inviteMessage, parseInviteLink, type SplitInvite } from './invite';
 import { isRecKind, parseRecord, recKey, recordJson, type GroupData, type RecKind, type SplitState } from './model';
+import { syncRing, type Ring } from './keyring';
 import { loadSplit, memberForFriend, reconcileFriends, saveSplit, stampUserId, SplitError, type Ctx } from './store';
 
 /** Phone-only facts per group: the data key, whether the cloud has the group, and how far this phone has read. */
@@ -209,6 +210,24 @@ async function syncGroup(env: SplitEnv, conn: Awaited<ReturnType<typeof connect>
   return { sent: pending.length, received: applied.changed };
 }
 
+/** An empty group to pour the cloud's rows into. */
+function addPlaceholder(env: SplitEnv, id: string, name: string): void {
+  const s = loadSplit(env.settings);
+  if (s.groups[id]) return;
+  const group: GroupData = { group: { id, name, kind: 'group', currency: 'AED', simplify: true, createdAt: nowLocal(), updatedAt: 0 }, members: {}, expenses: {}, payments: {}, tombs: {}, dirty: {} };
+  saveSplit(env.settings, { ...s, groups: { ...s.groups, [id]: group } });
+}
+
+/** Coming back to a group you were in, or opening it on another device: you are already known by your sign-in. */
+function knowMe(env: SplitEnv, id: string, userId: string): void {
+  const s = loadSplit(env.settings);
+  const g = s.groups[id];
+  const known = g && !g.me ? Object.values(g.members).find((m) => m.userId === userId && !m.removed) : undefined;
+  if (!g || !known) return;
+  g.me = known.id;
+  saveSplit(env.settings, reconcileFriends(s, ctxFor(env, userId)));
+}
+
 let running: Promise<SplitSyncStatus | null> | null = null;
 
 /** One sync round for every group. Null when this phone is not signed in to the cloud: groups then stay on this phone. */
@@ -245,6 +264,22 @@ async function round(env: SplitEnv, onlyGroup?: string): Promise<SplitSyncStatus
   let sent = 0;
   let received = 0;
   const groupErrors: Record<string, string> = {};
+  let fresh: string[] = [];
+  if (!onlyGroup) {
+    try {
+      const metas = loadMeta(env.settings);
+      const here: Ring = {};
+      for (const id of Object.keys(loadSplit(env.settings).groups)) if (metas[id]?.onServer) here[id] = metas[id].keyHex;
+      const add = (await syncRing(env, conn, here)) ?? {};
+      fresh = Object.keys(add);
+      for (const [id, keyHex] of Object.entries(add)) {
+        saveMeta(env.settings, { ...loadMeta(env.settings), [id]: { keyHex, onServer: true, seq: 0, url: config.url } });
+        addPlaceholder(env, id, 'Group');
+      }
+    } catch {
+      // The groups already here still sync. The keys are tried again next time.
+    }
+  }
   const ids = Object.keys(loadSplit(env.settings).groups).filter((id) => !onlyGroup || id === onlyGroup);
   for (const id of ids) {
     try {
@@ -258,6 +293,7 @@ async function round(env: SplitEnv, onlyGroup?: string): Promise<SplitSyncStatus
       groupErrors[id] = e instanceof CloudError && e.status === 403 ? 'You are no longer in this group.' : e instanceof Error ? e.message : String(e);
     }
   }
+  for (const id of fresh) knowMe(env, id, userId);
   if (received) {
     const s = loadSplit(env.settings);
     const r = reconcileFriends(s, ctx);
@@ -293,32 +329,14 @@ export async function joinByLink(env: SplitEnv, text: string): Promise<JoinResul
   const meta = loadMeta(env.settings);
   meta[gid] = { keyHex: invite.keyHex, onServer: true, seq: meta[gid]?.keyHex === invite.keyHex ? meta[gid]!.seq : 0, url: invite.config.url };
   saveMeta(env.settings, meta);
-  const s = loadSplit(env.settings);
-  if (!s.groups[gid]) {
-    const placeholder: GroupData = {
-      group: { id: gid, name: invite.groupName, kind: 'group', currency: 'AED', simplify: true, createdAt: nowLocal(), updatedAt: 0 },
-      members: {},
-      expenses: {},
-      payments: {},
-      tombs: {},
-      dirty: {},
-    };
-    saveSplit(env.settings, { ...s, groups: { ...s.groups, [gid]: placeholder } });
-  }
+  addPlaceholder(env, gid, invite.groupName);
   env.settings.set(SPLIT_PENDING_KEY, '');
   touch(SPLIT_PENDING_KEY);
   const first = await syncSplits(env, gid);
   const problem = first?.groupErrors?.[gid];
   if (problem) throw new SplitError(problem);
-  let g = loadSplit(env.settings).groups[gid]!;
-  // Coming back to a group you were in: you are already known.
-  const known = Object.values(g.members).find((m) => m.userId === session.userId && !m.removed);
-  if (!g.me && known) {
-    const st = loadSplit(env.settings);
-    st.groups[gid]!.me = known.id;
-    saveSplit(env.settings, reconcileFriends(st, ctxFor(env, session.userId)));
-    g = loadSplit(env.settings).groups[gid]!;
-  }
+  knowMe(env, gid, session.userId);
+  const g = loadSplit(env.settings).groups[gid]!;
   const claimable = Object.values(g.members)
     .filter((m) => !m.userId && !m.removed)
     .map((m) => ({ id: m.id, name: m.name }));

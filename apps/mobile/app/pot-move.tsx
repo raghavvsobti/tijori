@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { balanceOf, formatMoney, money, type Entry } from '@tijori/core';
 import { FormInput, FormRow, isDate } from '../components/form';
 import { Card, GroupLabel, Icon, NavLink, Segmented, SheetScreen } from '../components/ui';
+import { PickFirst } from '../components/pick-first';
 import { useAppState } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
 import { balanceAsOf, nowLocal } from '../lib/clock';
@@ -30,7 +31,7 @@ export default function PotMove() {
   const [other, setOther] = useState<string>(parent ?? banks[0]?.id ?? '');
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/banks'));
-  if (!pot) return null;
+  if (!pot) return <PickFirst title="Moved on" />;
   const inPot = balanceOf(pot.id, pot.currency, store.entries(), balanceAsOf()).minor;
 
   const save = () => {

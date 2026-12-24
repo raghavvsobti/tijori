@@ -136,7 +136,6 @@ export default function CasImport() {
       left={<NavLink label="Cancel" onPress={close} />}
       right={found && chosen.length ? <NavLink testID="cas.save" label={`Import ${chosen.length}`} bold onPress={() => void save()} /> : undefined}
     >
-      {Platform.OS === 'web' ? <Text style={{ fontSize: 15, color: p.sub }}>Reading PDFs works in the phone app. Import there, and with Family sync the funds show here too.</Text> : null}
       {!found ? (
         <>
           <GroupLabel>No CAS yet?</GroupLabel>
@@ -155,7 +154,9 @@ export default function CasImport() {
           <FormInput testID="cas.password" value={password} onChange={setPassword} placeholder="Your PAN, or the one you set" raw secure />
         </FormRow>
       </Card>
-      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>Works with the CAMS or KFintech CAS, the MF Central CAS, and the CDSL or NSDL CAS. Tijori reads it on your phone. Nothing is uploaded.</Text>
+      <Text style={{ marginHorizontal: 16, fontSize: 13, color: p.sub }}>
+        Works with the CAMS or KFintech CAS, the MF Central CAS, and the CDSL or NSDL CAS. {Platform.OS === 'web' ? 'Tijori reads it in this browser.' : 'Tijori reads it on your phone.'} Nothing is uploaded.
+      </Text>
       {shared && !found?.length ? <PrimaryButton testID="cas.reopen" label={busy ? 'Reading…' : 'Read the opened PDF again'} onPress={() => void read(shared)} disabled={busy} /> : null}
       <PrimaryButton testID="cas.pick" tone={shared && !found?.length ? 'plain' : 'accent'} label={busy ? 'Reading…' : found ? 'Pick another PDF' : 'Pick CAS PDF'} onPress={() => void pick()} disabled={busy} />
       {busy ? <ActivityIndicator /> : null}

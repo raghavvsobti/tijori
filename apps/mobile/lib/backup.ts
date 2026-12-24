@@ -78,7 +78,7 @@ export const CLOUD_KEYS = ['cloudConfig', 'cloudSession', 'cloudVault', 'cloudSt
 
 /** Device facts that must not travel to another phone or overwrite the current one on restore. */
 /** SplitMoney's group keys, sync place and status: they belong to this phone only (see lib/split/sync.ts). */
-export const SPLIT_DEVICE_KEYS = ['splitMeta', 'splitStatus', 'splitPending'] as const;
+export const SPLIT_DEVICE_KEYS = ['splitMeta', 'splitStatus', 'splitPending', 'splitRing'] as const;
 
 export const DEVICE_ONLY_KEYS = new Set<string>(['reports', 'khazanchi', 'khazanchiChat', 'khazanchiModels', 'signedIn', 'onboarded', 'askedNotify', 'scheduledReminders', LAST_BACKUP_KEY, ...CLOUD_KEYS, ...SPLIT_DEVICE_KEYS]);
 

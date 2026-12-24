@@ -92,7 +92,9 @@ export default function SplitHome() {
       {Platform.OS === 'web' && s.groups.length === 0 ? (
         <Card testID="split.web-hint" onPress={() => router.push('/split/join')} style={{ padding: 14, gap: 4 }}>
           <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>Already split bills on your phone?</Text>
-          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>Open the group there, tap Invite and copy the link. Open the link in this browser, signed in as you, and the group shows here too.</Text>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>
+            Sign in here and open your family Tijori. Your groups follow by themselves once your phone has synced. Or open the group on the phone, tap Invite, and open the link here.
+          </Text>
         </Card>
       ) : null}
 

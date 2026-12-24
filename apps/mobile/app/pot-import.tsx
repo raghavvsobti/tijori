@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { Platform } from 'react-native';
 import { Text } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { File } from 'expo-file-system';
 import { balanceOf, formatMoney, money } from '@tijori/core';
 import { Card, GroupLabel, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
+import { PickFirst } from '../components/pick-first';
 import { useAppState } from '../lib/app-state';
 import { balanceAsOf } from '../lib/clock';
-import { withoutLock } from '../lib/lock-hold';
+import { pickFile } from '../lib/pick-file';
 import { parseStatement, planImport, type ImportPlan } from '../lib/pot-import';
 import { useTheme } from '../lib/theme';
 import { readXls } from '../lib/xls';
@@ -22,7 +21,7 @@ export default function PotImport() {
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/banks'));
-  if (!pot) return null;
+  if (!pot) return <PickFirst title="Import statement" />;
   const fm = (minor: number) => formatMoney(money(minor, pot.currency));
   const now = balanceOf(pot.id, pot.currency, store.entries(), balanceAsOf()).minor;
 
@@ -30,11 +29,9 @@ export default function PotImport() {
     setError('');
     setPlan(null);
     try {
-      if (Platform.OS === 'web') throw new Error('Pick the file on the phone');
-      const r = await withoutLock(() => File.pickFileAsync({ mimeTypes: ['application/vnd.ms-excel', 'application/octet-stream', '*/*'] }));
-      if (r.canceled || !r.result) return;
-      const bytes = new Uint8Array(await r.result.arrayBuffer());
-      const rows = parseStatement(readXls(bytes));
+      const got = await pickFile(['application/vnd.ms-excel', 'application/octet-stream', '*/*']);
+      if (!got) return;
+      const rows = parseStatement(readXls(got.bytes));
       const interest = categories.find((c) => c.kind === 'income' && c.name.toLowerCase() === 'interest');
       const next = planImport(rows, store.entries(), pot.id, interest?.id);
       if (rows.some((x) => x.currency !== pot.currency)) throw new Error(`The statement is not in ${pot.currency}`);

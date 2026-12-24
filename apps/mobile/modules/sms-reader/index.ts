@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { readPdfInBrowser } from '../../lib/pdf-web';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
 import type { NativeSmsMessage, NativeUpiNotification, PostedNotification, SmsMessage, SmsPermissionStatus } from './src/SmsReader.types';
 import { localIsoFromMillis } from './src/time';
@@ -211,6 +212,7 @@ export const canReadDocs = (): boolean => native !== null;
 /** All text in a PDF, opened with its password. Rejects with an error whose code is BAD_PASSWORD
  *  when the password is wrong. */
 export async function readPdfText(uri: string, password: string): Promise<string> {
+  if (Platform.OS === 'web') return readPdfInBrowser(uri, password);
   if (!native) throw new Error('Reading PDFs needs the phone app');
   return native.readPdfText(uri, password);
 }

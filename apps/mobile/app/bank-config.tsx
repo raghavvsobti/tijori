@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Card, GroupLabel, NavLink, PrimaryButton, Row, SheetScreen, noOutline } from '../components/ui';
+import { PickFirst } from '../components/pick-first';
 import { useAppState } from '../lib/app-state';
 import { BANK_CONFIG_KEY, configFor, type BankConfigs } from '../lib/bank-config';
 import { usePersisted } from '../lib/persisted';
@@ -20,7 +21,7 @@ export default function BankConfigScreen() {
   const config = account ? configFor(configs, account) : { fdWords: [], templates: [] };
   const [words, setWords] = useState(config.fdWords.join(', '));
   const close = () => (router.canGoBack() ? router.back() : router.replace('/bank-messages'));
-  if (!account) return null;
+  if (!account) return <PickFirst title="None yet" />;
 
   const save = (
     next = {

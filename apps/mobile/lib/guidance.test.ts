@@ -63,6 +63,7 @@ describe('portfolio', () => {
   });
 
   it('writes a prompt with weights, and amounts only when asked', () => {
+    expect(health(checks.slice(0, 1).map((c) => ({ ...c, weightPct: 100 })))[0]!.notes[0]).toMatch(/All of this is in one/);
     const quiet = guidancePrompt(checks, health(checks), { today: '2026-12-17', amounts: false });
     expect(quiet).toContain('Today is 2026-12-17');
     expect(quiet).toContain('60.0% of INR');

@@ -206,6 +206,7 @@ export function health(checks: HoldingCheck[], fixedByCurrency: Partial<Record<C
     const losers = mine.filter((c) => c.investedMinor > 0 && c.valueMinor < c.investedMinor).length;
     const weak = mine.filter((c) => c.verdict === 'weak').length;
     const notes: string[] = [];
+    if (mine.length === 1 && top) notes.push(`All of this is in one ${mine[0]!.kind === 'stock' ? 'share' : 'fund'}, ${top.name}. If it falls, everything here falls.`);
     if (top && top.weightPct >= 25 && mine.length > 1) notes.push(`${top.name} is ${round(top.weightPct)}% of your money here. If it falls, your whole portfolio falls.`);
     if (mine.length >= 4 && top3Pct >= 60) notes.push(`Your top 3 holdings are ${round(top3Pct)}% of your money here.`);
     if (shares >= 15) notes.push(`You hold ${shares} different shares. That is a lot to follow, and the small ones barely change your total.`);

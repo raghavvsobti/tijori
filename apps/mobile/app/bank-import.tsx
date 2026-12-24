@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 import { Text } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { File } from 'expo-file-system';
 import { formatMoney, money } from '@tijori/core';
 import { Card, GroupLabel, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
+import { PickFirst } from '../components/pick-first';
 import { useAppState } from '../lib/app-state';
 import { parseBankStatement, planBankImport, type ParsedStatement, type StatementPlan } from '../lib/bank-import';
-import { withoutLock } from '../lib/lock-hold';
+import { pickFile } from '../lib/pick-file';
 import { useTheme } from '../lib/theme';
 import { readXls } from '../lib/xls';
 import { recallPdfText } from '../lib/share-in';
@@ -39,7 +39,7 @@ export default function BankImport() {
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not read this file'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file, acc?.id]);
-  if (!acc) return null;
+  if (!acc) return <PickFirst title="Import statement" />;
   const fm = (minor: number) => formatMoney(money(minor, acc.currency));
 
   /** A PDF statement: text from the share screen if it was unlocked there, else read now with the password typed here. */
@@ -75,11 +75,10 @@ export default function BankImport() {
     setError('');
     setParsed(null);
     try {
-      if (Platform.OS === 'web') throw new Error('Pick the file on the phone');
-      const r = await withoutLock(() => File.pickFileAsync({ mimeTypes: ['*/*'] }));
-      if (r.canceled || !r.result) return;
-      const bytes = new Uint8Array(await r.result.arrayBuffer());
-      if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) await loadPdf(r.result.uri);
+      const got = await pickFile();
+      if (!got) return;
+      const { bytes, uri } = got;
+      if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) await loadPdf(uri);
       else load(bytes);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not read this file');

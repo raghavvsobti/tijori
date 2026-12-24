@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { balanceOf, formatMoney, money, type Entry } from '@tijori/core';
 import { FormInput, FormRow, isDate } from '../components/form';
 import { Card, GroupLabel, Icon, NavLink, SheetScreen } from '../components/ui';
+import { PickFirst } from '../components/pick-first';
 import { useAppState } from '../lib/app-state';
 import { tryParseAmount } from '../lib/amount';
 import { balanceAsOf, nowLocal } from '../lib/clock';
@@ -28,7 +29,7 @@ export default function CardPay() {
   const [from, setFrom] = useState<string>(banks.find((b) => b.kind === 'bank')?.id ?? '');
   const [error, setError] = useState('');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/cards'));
-  if (!card) return null;
+  if (!card) return <PickFirst title="Pay card bill" />;
 
   const save = () => {
     const parsed = tryParseAmount(amount, card.currency);
