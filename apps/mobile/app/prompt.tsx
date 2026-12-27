@@ -129,6 +129,9 @@ function CandidatePrompt({
   }, [candidate.id]);
   const [splitAfter, setSplitAfter] = useState(false);
   const [splitDismissed, setSplitDismissed] = useState(false);
+  // A move between your own accounts and money lent have nothing to split.
+  const canSplit = spending && !giveTake && categories.find((c) => c.id === categoryId)?.kind !== 'transfer';
+  const splitOn = splitAfter && canSplit;
   const splitGroup = suggestion ? split.group(suggestion.groupId) : null;
   const how = suggestion?.splitType === 'shares' ? 'by shares' : suggestion?.splitType === 'percent' ? 'by percent' : 'equally';
   const splitText =
@@ -184,7 +187,7 @@ function CandidatePrompt({
             <Text style={{ fontSize: 15, color: p.sub }}>{accountLabel(account)}</Text>
           </View>
 
-          {suggestion && splitGroup && !splitDismissed ? (
+          {canSplit && suggestion && splitGroup && !splitDismissed ? (
             <View testID="prompt.split" style={{ backgroundColor: p.card, borderRadius: 14, padding: 14, gap: 10, borderWidth: 1, borderColor: splitAfter ? p.accent : p.card }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icon name="split" size={18} color={p.accent} />
@@ -208,6 +211,15 @@ function CandidatePrompt({
                   </Pressable>
                 )}
               </View>
+            </View>
+          ) : canSplit ? (
+            <View testID="prompt.split-row" style={{ backgroundColor: p.card, borderRadius: 14, minHeight: 50, paddingVertical: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Icon name="split" size={20} color={p.accent} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 15, color: p.text }}>Split with friends</Text>
+                <Text style={{ fontSize: 12, color: p.sub }}>{splitOn ? 'Pick a category and save. Then pick the people.' : 'Only your share counts as your spending'}</Text>
+              </View>
+              <Switch testID="prompt.split-toggle" value={splitAfter} onValueChange={setSplitAfter} trackColor={{ false: p.off, true: p.on }} thumbColor="#FFFFFF" ios_backgroundColor={p.off} />
             </View>
           ) : null}
 
@@ -275,9 +287,9 @@ function CandidatePrompt({
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 16, paddingTop: 8 }}>
         <PrimaryButton
           testID="prompt.save"
-          label={!categoryId ? 'Pick a category' : giveTake && !person ? 'Pick a person' : splitAfter && !giveTake ? `Save as ${picked} and split` : `Save as ${picked}`}
+          label={!categoryId ? 'Pick a category' : giveTake && !person ? 'Pick a person' : splitOn ? `Save as ${picked} and split` : `Save as ${picked}`}
           disabled={!categoryId || (giveTake && !person)}
-          onPress={() => onSave(categoryId, alwaysUse && !giveTake, giveTake && person ? person : undefined, splitAfter && !giveTake)}
+          onPress={() => onSave(categoryId, alwaysUse && !giveTake, giveTake && person ? person : undefined, splitOn)}
         />
       </View>
     </View>
