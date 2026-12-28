@@ -8,7 +8,9 @@ import { WALLET_PROFILES } from './wallet';
 /** Reads the shapes most bank alerts share, for banks with no hand-written profile:
  *  "Rs 450.00 debited from A/c XX1234 ... to SWIGGY", "Purchase of AED 95.00 at ENOC with card
  *  ending 4821", "INR 50,000 credited to your account ... Avl Bal INR 1,20,000.00". */
-const CUR = String.raw`(?:AED|Dhs?\.?|INR|Rs\.?|₹|USD|US\$|\$)`;
+/** The currency is caught by name: a card in dirhams is often charged in dollars, and "USD 25.00" is not AED 25.00.
+ *  The second line holds currencies Tijori does not keep. They are caught so the amount is not taken for the bank's own. */
+const CUR = String.raw`(?<currency>AED|Dhs?\.?|INR|Rs\.?|₹|USD|US\$|\$|\b(?:EUR|GBP|SAR|QAR|OMR|KWD|BHD|SGD|THB|TRY|CHF|JPY|CNY|HKD|AUD|CAD|NZD|MYR|IDR|LKR|PKR|NPR|BDT|PHP|EGP|ZAR|GEL|AZN|MVR|VND|KRW|SEK|NOK|DKK|PLN|RUB)\b|€|£)`;
 const AMT = String.raw`(?<amount>\d[\d,]*(?:\.\d{1,2})?)`;
 const MONEY = String.raw`${CUR}\s?${AMT}`;
 const STOP = String.raw`(?=\s+(?:on|with|using|via|from|ref|refno|upi|avl|available|card|a\/c|acct|thru|by|dated|at\s+\d)\b|\s*[.,;(]|\s*$)`;

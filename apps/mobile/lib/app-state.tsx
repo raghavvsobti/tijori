@@ -24,7 +24,7 @@ import {
   type Entry,
   type Money,
 } from '@tijori/core';
-import { fixCardPayments, processMessage, type AppStorage, type CaptureStore, type Candidate, type Settings, type StoreSeed } from '@tijori/capture';
+import { fixCardPayments, fixForeignSpends, foreignAmount, foreignNote, processMessage, type AppStorage, type CaptureStore, type Candidate, type Settings, type StoreSeed } from '@tijori/capture';
 import { openStorage } from './store-factory';
 import { newId } from './ids';
 import { balanceAsOf, nowLocal } from './clock';
@@ -35,6 +35,8 @@ import { BUDGETS_KEY, PEOPLE_KEY, readJson, usePersisted, writeJson, type Budget
 import { applyGiveTake, giveTakeNote, type PersonPick } from './give-take-link';
 import { SCOPE_KEY, personTag, scopedStore, setPersonLabels, type Scope } from './people';
 import { applyEntryReplacement } from './pot-import';
+import { liveRate } from './fx';
+import { METAL_RATES_KEY, type MetalRates } from './metals';
 import { POTS_KEY, potLinks, type PotSettings } from './pots';
 import { CATEGORY_RULES_KEY, HIDDEN_CATEGORIES_KEY, dropRule, isUserMade, suggestWithRules, type CategoryKeywordRule } from './category-rules';
 
@@ -205,6 +207,10 @@ function upgradeTransferCategories(storage: AppStorage): void {
 
 const TRANSFER_UPGRADE = 'transferCategoriesV1';
 
+/** Today's rate between two currencies, from the rates already fetched for gold and net worth. */
+const rateIn = (settings: Settings) => (from: CurrencyCode, to: CurrencyCode) => liveRate(readJson<MetalRates | null>(settings, METAL_RATES_KEY, null), from, to);
+const profilesIn = (settings: Settings, accounts: Account[]) => profilesWithTemplates(accounts, readJson<BankConfigs>(settings, BANK_CONFIG_KEY, {}));
+
 const AppStateContext = createContext<AppStateValue | null>(null);
 
 export function AppStateProvider({ children, storage: injected }: { children: ReactNode; storage?: AppStorage }) {
@@ -219,6 +225,9 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
     // Card bills paid before Tijori knew them as transfers: waiting for a category, or counted as spending. Fix them on every launch.
     try {
       fixCardPayments({ store: s.store, trackingOn: true, newId });
+      // Dollars read as dirhams before Tijori looked at the currency.
+      const mine = scopedStore(() => s.store, 'me');
+      fixForeignSpends({ store: mine, trackingOn: true, newId, profiles: profilesIn(s.settings, mine.accounts()), rate: rateIn(s.settings) });
     } catch {
       /* never stop the app opening over this */
     }
@@ -310,7 +319,14 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       // Built-in bank profiles, a general one for every bank the user added, and messages they taught Tijori.
       const known = new Set(own.candidates().map((c) => c.id));
       const eventsBefore = own.events().length;
-      const outcome = processMessage(raw, { store: own, trackingOn: true, newId, profiles: profilesWithTemplates(accounts, configs), pots: potLinks(accounts, readJson<PotSettings>(storage.settings, POTS_KEY, {})) });
+      const outcome = processMessage(raw, {
+        store: own,
+        trackingOn: true,
+        newId,
+        profiles: profilesWithTemplates(accounts, configs),
+        pots: potLinks(accounts, readJson<PotSettings>(storage.settings, POTS_KEY, {})),
+        rate: rateIn(storage.settings),
+      });
       // A card bill paid: say so, and a tap opens Credit cards.
       const paid = own
         .events()
@@ -389,6 +405,9 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
       const candidate = store.candidates().find((c) => c.id === candidateId);
       if (!candidate) return;
       const lent = categoryId === GIVE_TAKE_CATEGORY_ID && person ? recordGiveTake(storage.settings, person, candidate.money) : null;
+      const raw = store.recentMessages().find((m) => m.id === candidate.rawMessageId);
+      const account = store.accounts().find((a) => a.id === candidate.accountId);
+      const charged = raw && account ? foreignAmount(raw, account, profilesIn(storage.settings, store.accounts())) : null;
       const entry: Entry = {
         id: newId('ent'),
         accountId: candidate.accountId,
@@ -402,6 +421,7 @@ export function AppStateProvider({ children, storage: injected }: { children: Re
         rawMessageId: candidate.rawMessageId,
         categoryId,
         ...(candidate.merchant ? { merchant: candidate.merchant } : {}),
+        ...(charged ? { note: foreignNote(charged) } : {}),
         // Kept with the person, never paired with another account as a transfer.
         ...(lent ? { note: lent.note, transferId: `gt_${lent.personId}_${candidateId}` } : {}),
       };

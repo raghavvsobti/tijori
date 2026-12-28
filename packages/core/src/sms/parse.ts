@@ -39,7 +39,7 @@ export function senderMatches(a: string, b: string): boolean {
 /** The currency a message names, as the profile's `currency` group caught it. Undefined for one Tijori does not keep. */
 function currencyNamed(text: string): CurrencyCode | undefined {
   const t = text.trim().toUpperCase().replace(/\.$/, '');
-  if (t === 'AED') return 'AED';
+  if (t === 'AED' || t === 'DH' || t === 'DHS') return 'AED';
   if (t === 'USD' || t === '$' || t === 'US$') return 'USD';
   if (t === 'INR' || t === 'RS' || t === '₹') return 'INR';
   return undefined;
@@ -62,7 +62,8 @@ export function parseBankSms(raw: RawMessage, profiles: readonly BankProfile[]):
     const g = pat.regex.exec(body)?.groups;
     if (!g?.amount) continue;
     const currency = g.currency ? currencyNamed(g.currency) : p.currency;
-    if (!currency) continue;
+    // A currency Tijori does not keep. Reading on would find another number, such as the card's limit.
+    if (!currency) return { type: 'unknown', bank: p.bank };
     const result: Extract<ParseResult, { type: 'transaction' }> = {
       type: 'transaction',
       bank: p.bank,

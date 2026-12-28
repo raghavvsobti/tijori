@@ -5,12 +5,14 @@ import { Pressable, ScrollView, Switch, View } from 'react-native';
 import { Text } from '../components/text';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Candidate } from '@tijori/capture';
-import { GIVE_TAKE_CATEGORY_ID, type Account, type Category } from '@tijori/core';
+import { foreignAmount, type Candidate } from '@tijori/capture';
+import { GIVE_TAKE_CATEGORY_ID, type Account, type Category, type Money } from '@tijori/core';
 import { NewCategory, PlusIcon } from '../components/new-category';
 import { AvoidKeyboard, Icon, PrimaryButton, useKeyboardRoom } from '../components/ui';
 import { useAppState } from '../lib/app-state';
+import { BANK_CONFIG_KEY, profilesWithTemplates, type BankConfigs } from '../lib/bank-config';
 import { formatAbs } from '../lib/format';
+import { readJson } from '../lib/persisted';
 import { useSplit } from '../lib/split/use-split';
 import { accountLabel, whenLabel } from '../lib/present';
 import { categoryLook, tone, useTheme } from '../lib/theme';
@@ -21,7 +23,7 @@ export default function Prompt() {
   const router = useRouter();
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
-  const { catchup, catchupTotal, candidates, confirmCandidate, ignoreCandidate, categories, accounts, store } = useAppState();
+  const { catchup, catchupTotal, candidates, confirmCandidate, ignoreCandidate, categories, accounts, store, settings } = useAppState();
   const list = catchup ?? candidates;
   const current = list[0];
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
@@ -45,6 +47,9 @@ export default function Prompt() {
   const position = catchup ? catchupTotal - catchup.length + 1 : null;
   const raw = store.recentMessages().find((m) => m.id === current.rawMessageId);
 
+  const account = accounts.find((a) => a.id === current.accountId);
+  const charged = raw && account ? foreignAmount(raw, account, profilesWithTemplates(accounts, readJson<BankConfigs>(settings, BANK_CONFIG_KEY, {}))) : null;
+
   return (
     <CandidatePrompt
       key={current.id}
@@ -53,7 +58,8 @@ export default function Prompt() {
       total={catchupTotal}
       queued={list.length}
       categories={categories.filter((c) => (current.money.minor < 0 ? c.kind !== 'income' : c.kind === 'income' || c.kind === 'transfer'))}
-      account={accounts.find((a) => a.id === current.accountId)}
+      account={account}
+      charged={charged}
       sms={raw?.body}
       sender={raw?.sender}
       onLater={close}
@@ -79,6 +85,7 @@ function CandidatePrompt({
   queued,
   categories,
   account,
+  charged,
   sms,
   sender,
   onLater,
@@ -92,6 +99,8 @@ function CandidatePrompt({
   queued: number;
   categories: Category[];
   account: Account | undefined;
+  /** The amount in the message, when it is not in the account's currency. */
+  charged: Money | null;
   sms: string | undefined;
   sender: string | undefined;
   onLater: () => void;
@@ -173,6 +182,11 @@ function CandidatePrompt({
               {candidate.merchant ? `${candidate.merchant} · ` : ''}
               {whenLabel(candidate.occurredAt, new Date())}
             </Text>
+            {charged ? (
+              <Text testID="prompt.charged" style={{ marginTop: 6, fontSize: 14, lineHeight: 19, textAlign: 'center', color: p.sub }}>
+                Charged as {charged.currency} {(charged.minor / 100).toFixed(2)}. The {candidate.money.currency} amount is an estimate. Your bank may add a fee.
+              </Text>
+            ) : null}
           </View>
 
           {sms ? (

@@ -24,6 +24,7 @@ import {
   type BalanceCheck,
   type BankProfile,
   type Category,
+  type CurrencyCode,
   type CategoryRule,
   type Entry,
   type Money,
@@ -93,7 +94,29 @@ export interface CaptureContext {
   profiles?: readonly BankProfile[];
   /** Savings pots and the bank account their money moves through. */
   pots?: readonly PotLink[];
+  /** How many of `to` one unit of `from` buys, for a card charged in another currency. Null when it is not known. */
+  rate?: (from: CurrencyCode, to: CurrencyCode) => number | null;
 }
+
+/** The dirham is fixed to the dollar, so this one is always known. */
+const AED_PER_USD = 3.6725;
+
+/** An amount in the account's own currency. Null when there is no rate for it. */
+function inCurrency(m: Money, to: CurrencyCode, ctx: Pick<CaptureContext, 'rate'>): Money | null {
+  const known = ctx.rate?.(m.currency, to);
+  const fixed = m.currency === 'USD' && to === 'AED' ? AED_PER_USD : m.currency === 'AED' && to === 'USD' ? 1 / AED_PER_USD : null;
+  const r = known && known > 0 ? known : fixed;
+  return r ? { minor: Math.round(m.minor * r), currency: to } : null;
+}
+
+/** What the message says was charged, when that is not the account's own currency: USD 25.00 on a card in dirhams. */
+export function foreignAmount(raw: RawMessage, account: Pick<Account, 'currency'>, profiles: readonly BankProfile[]): Money | null {
+  const parsed = parseBankSms(raw, profiles);
+  return parsed.type === 'transaction' && parsed.amount.currency !== account.currency ? parsed.amount : null;
+}
+
+/** Kept on the entry, so the amount the shop charged is never lost. */
+export const foreignNote = (m: Money): string => `Charged as ${m.currency} ${(Math.abs(m.minor) / 100).toFixed(2)}. The amount here is an estimate.`;
 
 export interface PotLink {
   potId: string;
@@ -141,17 +164,27 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   if (!fromApp && isDuplicate(raw, store.recentMessages())) return skip(ctx, raw, 'duplicate');
   store.saveMessage(raw);
 
-  const parsed = parseBankSms(raw, ctx.profiles ?? BANK_PROFILES);
+  let parsed = parseBankSms(raw, ctx.profiles ?? BANK_PROFILES);
   if (parsed.type === 'otp' || parsed.type === 'promo' || parsed.type === 'upcoming') return skip(ctx, raw, parsed.type);
   if (parsed.type === 'ignored' || parsed.type === 'unknown') return skip(ctx, raw, 'unreadable');
 
+  const digits = parsed.last4;
   // A card bill payment names the card's digits, not the account's: the money leaves the bank account, not the card.
   const paysCard = parsed.type === 'transaction' && !parsed.isRefund ? cardPayment(raw.body) : null;
-  const account =
-    paysCard && parsed.type === 'transaction' && parsed.direction === 'debit' ? payingAccount(bankAccounts, raw.body, paysCard.cardLast4) : (bankAccounts.find((a) => !parsed.last4 || a.last4 === parsed.last4) ?? bankAccounts[0]!);
+  const account = paysCard && parsed.type === 'transaction' && parsed.direction === 'debit' ? payingAccount(bankAccounts, raw.body, paysCard.cardLast4) : (bankAccounts.find((a) => !digits || a.last4 === digits) ?? bankAccounts[0]!);
 
   // A tap abroad shows the foreign amount. The bank's SMS gives the amount the card was charged, so leave it to that.
   if (fromWallet && parsed.type === 'transaction' && parsed.amount.currency !== account.currency) return skip(ctx, raw, 'unreadable');
+
+  // The card was charged in another currency. The account is kept in its own, so the amount is converted.
+  let charged: Money | undefined;
+  if (parsed.type === 'transaction' && parsed.amount.currency !== account.currency) {
+    const amount = inCurrency(parsed.amount, account.currency, ctx);
+    if (!amount) return skip(ctx, raw, 'unreadable');
+    charged = parsed.amount;
+    parsed = { ...parsed, amount };
+  }
+  const note = charged ? { note: foreignNote(charged) } : {};
 
   if (parsed.type === 'balanceOnly') {
     runBalanceCheck(ctx, account, parsed.availableBalance, raw.receivedAt);
@@ -245,7 +278,7 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
   }
 
   if (parsed.isRefund) {
-    const entry: Entry = { id: ctx.newId('ent'), accountId: account.id, kind: 'refund', money: signed, occurredAt: raw.receivedAt, source: 'sms', rawMessageId: raw.id, ...(parsed.merchant ? { merchant: parsed.merchant } : {}) };
+    const entry: Entry = { id: ctx.newId('ent'), accountId: account.id, kind: 'refund', money: signed, occurredAt: raw.receivedAt, source: 'sms', rawMessageId: raw.id, ...(parsed.merchant ? { merchant: parsed.merchant } : {}), ...note };
     const original = pairRefund(entry, store.entries());
     if (original?.categoryId) entry.categoryId = original.categoryId;
     store.saveEntry(entry);
@@ -270,6 +303,7 @@ export function processMessage(raw: RawMessage, ctx: CaptureContext): Outcome {
       rawMessageId: raw.id,
       categoryId: suggestion.categoryId,
       ...(parsed.merchant ? { merchant: parsed.merchant } : {}),
+      ...note,
     };
     store.saveEntry(entry);
     store.log({ type: 'auto-saved', messageId: raw.id, entryId: entry.id, ruleId: suggestion.ruleId });
@@ -438,6 +472,42 @@ export function fixCardPayments(ctx: CaptureContext): number {
     else store.deleteEntry(w.id);
     const account = w.money.minor < 0 ? payingAccount(senders, raw.body, pays.cardLast4) : (senders.find((a) => a.kind === 'card' && a.last4 === pays.cardLast4) ?? senders[0]!);
     payCard(ctx, raw, account, w.money, pays.cardLast4);
+    fixed++;
+  }
+  return fixed;
+}
+
+/**
+ * Spends in another currency read before Tijori looked at it: "USD 25.00" kept as AED 25.00. Each gets the converted
+ * amount. An amount the person has changed since is left alone, and so is one already converted. Returns how many it fixed.
+ */
+export function fixForeignSpends(ctx: CaptureContext): number {
+  const { store } = ctx;
+  const accounts = new Map(store.accounts().map((a) => [a.id, a]));
+  const byId = new Map(store.recentMessages().map((m) => [m.id, m]));
+  const right = (x: { accountId: string; rawMessageId?: string; money: Money }): { money: Money; charged: Money } | null => {
+    const raw = x.rawMessageId ? byId.get(x.rawMessageId) : undefined;
+    const account = accounts.get(x.accountId);
+    if (!raw || !account || x.money.currency !== account.currency) return null;
+    const charged = foreignAmount(raw, account, ctx.profiles ?? BANK_PROFILES);
+    if (!charged || charged.minor !== Math.abs(x.money.minor)) return null;
+    const m = inCurrency(charged, account.currency, ctx);
+    return m && m.minor !== charged.minor ? { money: { ...m, minor: x.money.minor < 0 ? -m.minor : m.minor }, charged } : null;
+  };
+  let fixed = 0;
+  for (const c of [...store.candidates()]) {
+    const r = right(c);
+    if (!r) continue;
+    store.removeCandidate(c.id);
+    store.saveCandidate({ ...c, money: r.money });
+    fixed++;
+  }
+  for (const e of [...store.entries()]) {
+    if (e.transferId || (e.kind !== 'expense' && e.kind !== 'income' && e.kind !== 'refund')) continue;
+    const r = right(e);
+    if (!r) continue;
+    store.deleteEntry(e.id);
+    store.saveEntry({ ...e, money: r.money, note: e.note ? `${e.note} ${foreignNote(r.charged)}` : foreignNote(r.charged) });
     fixed++;
   }
   return fixed;
