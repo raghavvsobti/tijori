@@ -8,7 +8,7 @@ import { Card, GroupLabel, NavLink, Segmented, SheetScreen } from '../components
 import { useAppState } from '../lib/app-state';
 import { newId } from '../lib/ids';
 import { niceDate, timeUntil } from '../lib/calendar';
-import { DEPOSITS_KEY, depositMaturity, splitMonths, type Deposit } from '../lib/investments';
+import { depositEnd, depositFinished, DEPOSITS_KEY, depositMaturity, splitMonths, type Deposit } from '../lib/investments';
 import { usePersisted } from '../lib/persisted';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
@@ -74,8 +74,17 @@ export default function DepositSheet() {
     close();
   };
 
+  // Follows the form: turning on Auto-renews or fixing the term brings it back at once.
+  const over = !!ex && !!draft && depositFinished(draft, todayIso());
+
   return (
     <SheetScreen testID="deposit.screen" title={ex ? 'Edit deposit' : src ? 'Copy of deposit' : 'New deposit'} left={<NavLink label="Cancel" onPress={close} />} right={<NavLink testID="deposit.save" label="Save" bold onPress={save} />}>
+      {over && draft ? (
+        <Card testID="deposit.finished" style={{ padding: 14, gap: 4 }}>
+          <Text style={{ fontSize: 16, fontWeight: '700', color: p.sub }}>Finished</Text>
+          <Text style={{ fontSize: 14, lineHeight: 20, color: p.sub }}>This deposit matured on {niceDate(depositEnd(draft))}. It is not in your investments or net worth. If the bank renewed it, turn on Auto-renews below and save.</Text>
+        </Card>
+      ) : null}
       <Segmented<'FD' | 'RD'>
         options={[
           { key: 'FD', label: 'Fixed (FD)' },
@@ -144,7 +153,9 @@ export default function DepositSheet() {
                 {niceDate(m.maturesOn)}
               </Text>
             </View>
-            <Text style={{ fontSize: 13, color: p.sub, marginTop: -4, textAlign: 'right' }}>Matures {timeUntil(todayIso(), m.maturesOn)}</Text>
+            <Text style={{ fontSize: 13, color: p.sub, marginTop: -4, textAlign: 'right' }}>
+              {over ? 'Matured' : 'Matures'} {timeUntil(todayIso(), m.maturesOn)}
+            </Text>
             {[
               ['Interest', fmt(m.interest.minor)],
               [`TDS (${currency === 'INR' ? type : 'none'})`, currency === 'INR' ? `−${fmt(m.tds.minor)}` : fmt(0)],

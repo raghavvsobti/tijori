@@ -6,7 +6,7 @@ import { formatMoney, money, type CurrencyCode } from '@tijori/core';
 import { Card, CircleButton, GroupLabel, Row, Screen, Segmented, SettingRow } from '../../components/ui';
 import { Donut } from '../../components/charts';
 import { useAppState } from '../../lib/app-state';
-import { MARKET_CURRENCY, depositHeld, depositProgress, sipValue, stockValue, upcomingInvestments } from '../../lib/investments';
+import { activeDeposits, MARKET_CURRENCY, depositHeld, sipValue, stockValue, upcomingInvestments } from '../../lib/investments';
 import { todayIso } from '../../lib/plans';
 import { COUNT_OFF_KEY, isMetal } from '../../lib/assets';
 import { usePersisted } from '../../lib/persisted';
@@ -71,21 +71,22 @@ export default function Invest() {
   const { holdings: h, currencies, off } = useNetWorth();
   const today = todayIso();
   const [cur, setCur] = useState<CurrencyCode | null>(null);
+  const active = activeDeposits(h.deposits, today);
   const counts: Record<Kind, number> = {
-    deposits: h.deposits.length,
+    deposits: active.length,
     sips: h.sips.length,
     stocks: h.stocks.length,
     property: h.properties.length,
     metals: h.assets.filter((a) => isMetal(a.kind)).length,
     other: h.assets.filter((a) => !isMetal(a.kind)).length,
   };
-  const withInvest = currencies.filter((c) => [...h.deposits, ...h.sips, ...h.properties, ...h.assets].some((x) => x.currency === c) || h.stocks.some((s) => MARKET_CURRENCY[s.market] === c));
+  const withInvest = currencies.filter((c) => [...active, ...h.sips, ...h.properties, ...h.assets].some((x) => x.currency === c) || h.stocks.some((s) => MARKET_CURRENCY[s.market] === c));
   const c = cur && withInvest.includes(cur) ? cur : (withInvest[0] ?? currencies[0] ?? 'INR');
   const fmt = (m: number) => formatMoney(money(m, c));
 
   const mine = <T extends { currency: CurrencyCode }>(l: readonly T[]) => l.filter((x) => x.currency === c);
   const stocks = h.stocks.filter((s) => MARKET_CURRENCY[s.market] === c);
-  const deposits = mine(h.deposits).filter((d) => depositProgress(d, today).daysLeft >= 0 || d.autoRenew);
+  const deposits = activeDeposits(mine(h.deposits), today);
   const value: Record<Kind, number> = {
     deposits: deposits.reduce((s, d) => s + depositHeld(d, today), 0),
     sips: mine(h.sips).reduce((s, x) => s + sipValue(x).value, 0),
@@ -196,10 +197,18 @@ export default function Invest() {
             icon={k.icon}
             iconTone={k.tone}
             title={k.label}
-            meta={counts[k.key] ? (counted(k.key) ? `${counts[k.key]} · ${total ? Math.round((value[k.key] / total) * 100) : 0}% of ${c}` : `${counts[k.key]} · Not in total`) : 'Tap to add'}
+            meta={
+              counts[k.key]
+                ? counted(k.key)
+                  ? `${counts[k.key]} · ${total ? Math.round((value[k.key] / total) * 100) : 0}% of ${c}`
+                  : `${counts[k.key]} · Not in total`
+                : k.key === 'deposits' && h.deposits.length
+                  ? 'All finished'
+                  : 'Tap to add'
+            }
             {...(value[k.key] ? { value: fmt(value[k.key]) } : {})}
             chevron
-            onPress={() => router.push((counts[k.key] ? k.href : k.add) as never)}
+            onPress={() => router.push((counts[k.key] || (k.key === 'deposits' && h.deposits.length) ? k.href : k.add) as never)}
             last={i === KINDS.length - 1}
           />
         ))}

@@ -1,5 +1,5 @@
 import { outstanding, type CurrencyCode, type IsoDate } from '@tijori/core';
-import { MARKET_CURRENCY, depositHeld, depositProgress, sipValue, stockValue, type Deposit, type Sip, type Stock } from './investments';
+import { activeDeposits, MARKET_CURRENCY, depositHeld, sipValue, stockValue, type Deposit, type Sip, type Stock } from './investments';
 import { outstandingMinor, type Loan } from './loans';
 import type { Person } from './persisted';
 import type { Tone } from './theme';
@@ -86,7 +86,7 @@ export interface Holdings {
 export function breakdown(currency: CurrencyCode, accountsMinor: number, h: Holdings, today: IsoDate, cardsOwedMinor = 0): Breakdown {
   const sum = <T>(list: readonly T[], f: (x: T) => number) => list.reduce((s, x) => s + f(x), 0);
   const mine = <T extends { currency: CurrencyCode }>(list: readonly T[]) => list.filter((x) => x.currency === currency);
-  const deposits = mine(h.deposits).filter((d) => depositProgress(d, today).daysLeft >= 0 || d.autoRenew);
+  const deposits = activeDeposits(mine(h.deposits), today);
   const assets: Part[] = [
     { key: 'accounts', label: 'Bank and cash', minor: accountsMinor, tone: 'blue' },
     { key: 'deposits', label: 'Fixed deposits', minor: sum(deposits, (d) => depositHeld(d, today)), tone: 'teal' },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { depositHeld, depositMaturity, depositProgress, investedByCurrency, nextSipDate, remindersFor, sipValue, stockValue, upcomingInvestments, type Deposit, type Sip, type Stock } from './investments';
+import { depositHeld, depositMaturity, depositProgress, investedByCurrency, nextSipDate, remindersFor, sipValue, stockValue, upcomingInvestments, type Deposit, type Sip, type Stock, activeDeposits, depositFinished } from './investments';
 
 const fd: Deposit = { id: 'f1', bank: 'HDFC', kind: 'FD', type: 'NRE', currency: 'INR', amountMinor: 50_000_000, ratePct: 7.25, startOn: '2025-12-14', termMonths: 12, autoRenew: false, remindDays: 7 };
 const rd: Deposit = { id: 'r1', bank: 'SBI', kind: 'RD', type: 'Local', currency: 'INR', amountMinor: 500_000, ratePct: 7, startOn: '2026-10-05', termMonths: 12, autoRenew: false, remindDays: 3 };
@@ -74,6 +74,17 @@ describe('terms in years, months and days', () => {
     expect(termLabel(odd)).toBe('1 year 5 months 10 days');
     expect(termLabel({ termMonths: 12 })).toBe('1 year');
     expect(termLabel({ termMonths: 0, termDays: 45 })).toBe('45 days');
+  });
+});
+
+describe('finished deposits', () => {
+  const fd: Deposit = { id: 'a', bank: 'Axis', kind: 'FD', type: 'Local', currency: 'INR', amountMinor: 100_000, ratePct: 7, startOn: '2025-12-28', termMonths: 12, autoRenew: false, remindDays: 7 };
+  it('stop counting the day after they mature, unless they renew', () => {
+    expect(investedByCurrency([fd], [], [], '2026-12-28')).toEqual({ INR: 100_000 });
+    expect(depositFinished(fd, '2026-12-28')).toBe(false);
+    expect(depositFinished(fd, '2026-12-29')).toBe(true);
+    expect(investedByCurrency([fd], [], [], '2026-12-29')).toEqual({});
+    expect(activeDeposits([fd, { ...fd, id: 'b', autoRenew: true }], '2026-12-29').map((d) => d.id)).toEqual(['b']);
   });
 });
 

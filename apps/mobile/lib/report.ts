@@ -1,6 +1,6 @@
 import { addDays, addMonths, formatMoney, isEarning, isSpending, money, type Account, type Category, type CurrencyCode, type Entry, type IsoDate } from '@tijori/core';
 import { cardDueDate, cardName, outstandingOf, type CardSettings } from './cards';
-import { depositEnd, depositHeld, sipValue, stockValue, MARKET_CURRENCY, type Deposit, type Sip, type Stock } from './investments';
+import { activeDeposits, depositEnd, depositHeld, sipValue, stockValue, MARKET_CURRENCY, type Deposit, type Sip, type Stock } from './investments';
 import { blockedOn, endsOn, monthlyOn, nextEmi, outstandingMinor, type Loan } from './loans';
 import type { Breakdown, OtherAsset, Property } from './assets';
 import type { Budget } from './persisted';
@@ -360,7 +360,7 @@ export function buildReport(i: ReportInput): ReportData {
   }
 
   if (want('investments')) {
-    const dep = i.deposits.filter((d) => inCur(d.currency));
+    const dep = activeDeposits(i.deposits, i.today).filter((d) => inCur(d.currency));
     if (dep.length) {
       const rows = sortRows(
         dep,

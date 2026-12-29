@@ -8,6 +8,7 @@ import { todaysTechs } from '../lib/guidance';
 import { EXPORT_KINDS, EXPORT_KINDS_KEY, type ExportKind } from '../lib/invest-export';
 import { shareInvestments } from '../lib/invest-export-share';
 import { usePersisted } from '../lib/persisted';
+import { activeDeposits } from '../lib/investments';
 import { todayIso } from '../lib/plans';
 import { useTheme } from '../lib/theme';
 import { useNetWorth } from '../lib/use-networth';
@@ -26,7 +27,7 @@ export default function ExportInvest() {
   const today = todayIso();
 
   const counts: Record<ExportKind, number> = {
-    deposits: h.deposits.length,
+    deposits: activeDeposits(h.deposits, today).length,
     sips: h.sips.length,
     stocks: h.stocks.length,
     property: h.properties.length,

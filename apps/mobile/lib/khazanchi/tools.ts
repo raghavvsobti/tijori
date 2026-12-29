@@ -2,7 +2,7 @@ import { GIVE_TAKE_CATEGORY_ID, balanceOf, isEarning, isSpending, type Account, 
 import type { Breakdown } from '../assets';
 import type { Goal } from '../goals';
 import { loggedMinor } from '../goals';
-import { termLabel, type Deposit } from '../investments';
+import { depositFinished, depositProgress, termLabel, type Deposit } from '../investments';
 import type { Budget, Person } from '../persisted';
 import type { HoldingRow } from '../portfolio';
 import { accountLabel } from '../present';
@@ -461,8 +461,18 @@ function investments(b: Book) {
         gain_pct: Math.round(h.returnsPct * 100) / 100,
         ...(h.day != null ? { change_today: amt(h.day), change_today_pct: Math.round((h.dayPct ?? 0) * 100) / 100 } : {}),
       })),
-    deposits: b.deposits.map((d) => ({ bank: d.bank, kind: d.kind, currency: d.currency, amount: amt(d.amountMinor), rate_pct: d.ratePct, started: d.startOn, months: d.termMonths })),
-    note: 'Prices are the last ones Tijori fetched. This is information, not financial advice.',
+    deposits: b.deposits.map((d) => ({
+      bank: d.bank,
+      kind: d.kind,
+      currency: d.currency,
+      amount: amt(d.amountMinor),
+      rate_pct: d.ratePct,
+      started: d.startOn,
+      term: termLabel(d),
+      ends: depositProgress(d, b.now.slice(0, 10)).maturesOn,
+      ...(depositFinished(d, b.now.slice(0, 10)) ? { finished: true } : {}),
+    })),
+    note: 'Deposits marked finished have matured. The money is no longer in them, so never count them as invested. Prices are the last ones Tijori fetched. This is information, not financial advice.',
   };
 }
 

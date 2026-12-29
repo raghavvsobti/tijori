@@ -125,6 +125,12 @@ export function depositProgress(d: Deposit, today: IsoDate): { pct: number; days
   return { pct: Math.round((done / total) * 100), daysLeft: daysBetween(today, maturesOn), maturesOn, renewals };
 }
 
+/** The term ended and the bank did not renew it: the money left the deposit, so it no longer counts as invested. */
+export const depositFinished = (d: Deposit, today: IsoDate): boolean => !d.autoRenew && depositEnd(d) < today;
+
+/** Deposits that still hold money. */
+export const activeDeposits = (list: readonly Deposit[], today: IsoDate): Deposit[] => list.filter((d) => !depositFinished(d, today));
+
 export function sipValue(s: Sip): { value: number; gain: number; gainPct: number } {
   const value = s.valueMinor ?? s.investedMinor;
   const gain = value - s.investedMinor;
@@ -148,7 +154,7 @@ export function stockValue(s: Stock): { value: Money; gain: Money; gainPct: numb
 export function investedByCurrency(deposits: readonly Deposit[], sips: readonly Sip[], stocks: readonly Stock[], today: IsoDate): Record<string, number> {
   const out: Record<string, number> = {};
   const add = (c: string, m: number) => void (out[c] = (out[c] ?? 0) + m);
-  deposits.filter((d) => depositProgress(d, today).daysLeft >= 0 || d.autoRenew).forEach((d) => add(d.currency, depositHeld(d, today)));
+  activeDeposits(deposits, today).forEach((d) => add(d.currency, depositHeld(d, today)));
   sips.forEach((s) => add(s.currency, sipValue(s).value));
   stocks.forEach((s) => add(MARKET_CURRENCY[s.market], stockValue(s).value.minor));
   return out;

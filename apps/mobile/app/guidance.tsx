@@ -10,7 +10,7 @@ import { useAppState } from '../lib/app-state';
 import { usePersisted } from '../lib/persisted';
 import { useTheme } from '../lib/theme';
 import { todayIso } from '../lib/plans';
-import { DEPOSITS_KEY, SIPS_KEY, STOCKS_KEY, type Deposit, type Sip, type Stock } from '../lib/investments';
+import { activeDeposits, DEPOSITS_KEY, SIPS_KEY, STOCKS_KEY, type Deposit, type Sip, type Stock } from '../lib/investments';
 import { foldRows, fundGroups, fundRow, stockRow } from '../lib/portfolio';
 import { fundKey, mfapiUrl, parseMfapi } from '../lib/holdings';
 import { parseSeries, yahooSymbol, type Fetcher } from '../lib/prices';
@@ -82,7 +82,7 @@ export default function Guidance() {
 
   const fixed = useMemo(() => {
     const out: Partial<Record<CurrencyCode, number>> = {};
-    for (const d of deposits) out[d.currency] = (out[d.currency] ?? 0) + (d.kind === 'FD' ? d.amountMinor : d.amountMinor * Math.max(1, Math.min(d.termMonths, monthsSince(d.startOn, today))));
+    for (const d of activeDeposits(deposits, today)) out[d.currency] = (out[d.currency] ?? 0) + (d.kind === 'FD' ? d.amountMinor : d.amountMinor * Math.max(1, Math.min(d.termMonths, monthsSince(d.startOn, today))));
     return out;
   }, [deposits, today]);
 
