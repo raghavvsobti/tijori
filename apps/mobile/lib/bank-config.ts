@@ -1,6 +1,6 @@
 import { GENERIC_PATTERNS, findProfile, genericProfile, profilesFor, senderMatches, type Account, type BankProfile, type Entry, type IsoDate } from '@tijori/core';
 import { defaultFdWords, monthsBetween, readFdMessage, type FdMessage } from './fd-sms';
-import type { Deposit } from './investments';
+import { termLabel, type Deposit } from './investments';
 import { templateFd, templatePattern, type SmsTemplate } from './sms-template';
 
 export const BANK_CONFIG_KEY = 'bankConfigs';
@@ -51,9 +51,16 @@ export interface FdOutcome {
 
 const fmt = (minor: number, c: string) => `${c} ${(minor / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
+/** The term to save: what the message says, else up to the maturity date. Undefined when it gives neither. */
+function termOf(m: FdMessage, day: IsoDate): Pick<Deposit, 'termMonths' | 'termDays'> | undefined {
+  if (m.termMonths || m.termDays) return { termMonths: m.termMonths ?? 0, ...(m.termDays ? { termDays: m.termDays } : {}) };
+  return m.maturesOn ? { termMonths: monthsBetween(day, m.maturesOn) } : undefined;
+}
+
 /** Applies an FD message: opening adds a deposit, renewal updates it, maturity removes it. */
 export function applyFdMessage(deposits: readonly Deposit[], m: FdMessage, a: Account, at: string, newId: (p: string) => string): FdOutcome {
   const day = at.slice(0, 10) as IsoDate;
+  const term = termOf(m, day);
   const match = (d: Deposit) => d.currency === a.currency && d.bank === a.institution && (m.ref ? d.ref === m.ref : m.amountMinor ? d.amountMinor === m.amountMinor : true);
   const existing = deposits.find(match);
   const transfer = (minor: number, label: string): Entry => ({ id: newId('ent'), accountId: a.id, kind: 'transfer', money: { minor, currency: a.currency }, occurredAt: at, source: 'sms', merchant: label });
@@ -68,8 +75,8 @@ export function applyFdMessage(deposits: readonly Deposit[], m: FdMessage, a: Ac
       amountMinor: m.amountMinor ?? 0,
       ratePct: m.ratePct ?? 0,
       startOn: day,
-      termMonths: m.maturesOn ? monthsBetween(day, m.maturesOn) : 12,
-      autoRenew: false,
+      ...(term ?? { termMonths: 12 }),
+      autoRenew: m.autoRenew ?? false,
       remindDays: 7,
       ...(m.ref ? { ref: m.ref } : {}),
     };
@@ -77,12 +84,20 @@ export function applyFdMessage(deposits: readonly Deposit[], m: FdMessage, a: Ac
       deposits: [...deposits, d],
       ...(m.event === 'opened' && m.amountMinor ? { entry: transfer(-m.amountMinor, `To ${a.institution} deposit`) } : {}),
       title: `Deposit added: ${fmt(d.amountMinor, d.currency)}`,
-      text: `${a.institution}${d.ratePct ? ` at ${d.ratePct}%` : ''}${m.maturesOn ? `, matures ${m.maturesOn}` : ''}. Tap to check the details.`,
+      text: `${a.institution}${d.ratePct ? ` at ${d.ratePct}%` : ''}${term ? `, for ${termLabel(d)}` : ''}. ${term ? '' : 'The message did not say how long, so Tijori put 1 year. '}Tap to check the details.`,
     };
   }
   if (m.event === 'renewed') {
     const d = existing!;
-    const next: Deposit = { ...d, startOn: day, termMonths: m.maturesOn ? monthsBetween(day, m.maturesOn) : d.termMonths, ratePct: m.ratePct ?? d.ratePct, amountMinor: m.amountMinor ?? d.amountMinor };
+    const { termDays: oldDays, ...rest } = d;
+    const next: Deposit = {
+      ...rest,
+      startOn: day,
+      ...(term ?? { termMonths: d.termMonths, ...(oldDays ? { termDays: oldDays } : {}) }),
+      autoRenew: m.autoRenew ?? d.autoRenew,
+      ratePct: m.ratePct ?? d.ratePct,
+      amountMinor: m.amountMinor ?? d.amountMinor,
+    };
     return { deposits: deposits.map((x) => (x.id === d.id ? next : x)), title: 'Deposit renewed', text: `${a.institution} ${fmt(next.amountMinor, next.currency)}${m.ratePct ? ` at ${m.ratePct}%` : ''}.` };
   }
   // matured or closed

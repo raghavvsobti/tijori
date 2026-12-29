@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FD_WORDS, defaultFdWords, monthsBetween, parseBankDate, readFdMessage } from './fd-sms';
+import { DEFAULT_FD_WORDS, defaultFdWords, monthsBetween, parseBankDate, readFdMessage, readTerm } from './fd-sms';
 
 describe('reading FD messages', () => {
   it('parses bank dates', () => {
@@ -27,6 +27,22 @@ describe('reading FD messages', () => {
   it('reads maturity and renewal', () => {
     expect(readFdMessage('Your FD 004521 has matured. Rs 5,37,248.00 credited to your a/c XX1234', DEFAULT_FD_WORDS, 'INR')).toMatchObject({ event: 'matured', amountMinor: 53_724_800 });
     expect(readFdMessage('Your term deposit no 4521 has been renewed for 12 months at 7.10%, maturing on 14/12/2028', DEFAULT_FD_WORDS, 'INR')).toMatchObject({ event: 'renewed', ratePct: 7.1, maturesOn: '2028-12-14' });
+  });
+
+  it('reads the term, and does not take "Auto Renewal: N" for a renewal', () => {
+    const body = (tail: string) => `Your FD no. X7311 is booked for INR 50000 for a tenure of 15M 0D at 6.50%. Nomination Registered: Y, Auto Renewal: ${tail} - Axis Bank`;
+    expect(readFdMessage(body('N'), DEFAULT_FD_WORDS, 'INR')).toEqual({ event: 'opened', amountMinor: 5_000_000, ratePct: 6.5, termMonths: 15, autoRenew: false, ref: '7311' });
+    expect(readFdMessage(body('Y'), DEFAULT_FD_WORDS, 'INR')).toMatchObject({ event: 'opened', autoRenew: true });
+    expect(readFdMessage('Your FD no 7311 has been auto renewed for 12 months at 7%', DEFAULT_FD_WORDS, 'INR')).toMatchObject({ event: 'renewed', termMonths: 12 });
+  });
+
+  it('reads terms in the forms banks use', () => {
+    expect(readTerm('for a tenure of 1Y 3M 10D at 7%')).toEqual({ termMonths: 15, termDays: 10 });
+    expect(readTerm('for 444 days at 7%')).toEqual({ termMonths: 0, termDays: 444 });
+    expect(readTerm('Tenure: 1 year and 6 months')).toEqual({ termMonths: 18, termDays: 0 });
+    expect(readTerm('for a period of 24 months')).toEqual({ termMonths: 24, termDays: 0 });
+    expect(readTerm('booked for INR 50000 at 7%')).toBeUndefined();
+    expect(readTerm('booked for 50000 at 7%')).toBeUndefined();
   });
 
   it('ignores spends and other messages that mention none of the words', () => {

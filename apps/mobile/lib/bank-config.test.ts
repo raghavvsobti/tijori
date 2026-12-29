@@ -29,6 +29,15 @@ describe('per-bank config', () => {
     expect(r.title).toMatch(/Deposit added/);
   });
 
+  it('keeps the term and auto renewal the message gives, and says so when there is none', () => {
+    const m = fdMessageFor(sbi, configFor({}, sbi), 'Your FD no. X7311 is booked for INR 50000 for a tenure of 15M 5D at 6.50%. Nomination Registered: Y, Auto Renewal: N')!;
+    const r = applyFdMessage([], m, sbi, '2026-12-29T10:57', id);
+    expect(r.deposits[0]).toMatchObject({ startOn: '2026-12-29', termMonths: 15, termDays: 5, autoRenew: false });
+    expect(r.entry).toMatchObject({ kind: 'transfer', money: { minor: -5_000_000 } });
+    expect(r.text).toMatch(/1 year 3 months 5 days/);
+    expect(applyFdMessage([], { event: 'opened', amountMinor: 100 }, sbi, '2026-12-29T10:57', id).text).toMatch(/did not say how long/);
+  });
+
   it('renewal updates it, maturity removes it and brings the money back', () => {
     const opened = applyFdMessage([], { event: 'opened', amountMinor: 50_000_000, ratePct: 7.25, maturesOn: '2027-12-06', ref: '4521' }, sbi, '2026-12-06T10:00', id).deposits;
     const renewed = applyFdMessage(opened, { event: 'renewed', ratePct: 7, maturesOn: '2028-12-06', ref: '4521' }, sbi, '2027-12-06T10:00', id);

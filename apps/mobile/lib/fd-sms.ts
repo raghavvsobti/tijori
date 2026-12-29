@@ -14,6 +14,11 @@ export interface FdMessage {
   amountMinor?: number;
   ratePct?: number;
   maturesOn?: IsoDate;
+  /** How long the money stays in, when the message says it: "15M 0D", "1 year 3 months", "444 days". */
+  termMonths?: number;
+  termDays?: number;
+  /** Set when the message says the auto renewal is on or off. */
+  autoRenew?: boolean;
   /** Last 4 digits of the deposit number, when the message has one. */
   ref?: string;
 }
@@ -44,11 +49,32 @@ export function parseBankDate(t: string): IsoDate | undefined {
 const escapeRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const MONEY = String.raw`(?:₹|Rs\.?|INR|AED|Dhs?\.?|USD|US\$|\$)\s?(\d[\d,]*(?:\.\d{1,2})?)`;
 
+const YEARS = String.raw`(?:(\d{1,2})\s?-?(?:years?|yrs?|y)\b)`;
+const MONTHS_PART = String.raw`(?:(\d{1,3})\s?-?(?:months?|mths?|mos?|m)\b)`;
+const DAYS = String.raw`(?:(\d{1,4})\s?-?(?:days?|d)\b)`;
+const GAP = String.raw`(?:\s*(?:,|&|and)?\s*)`;
+const TERM = new RegExp(String.raw`\b(?:tenure|tenor|term|period|duration|for)\b(?:\s+(?:of|is))?\s*[:=-]?\s*(?=\d)${YEARS}?${GAP}${MONTHS_PART}?${GAP}${DAYS}?`, 'gi');
+
+/** The term written in a message, as months plus days. */
+export function readTerm(body: string): { termMonths: number; termDays: number } | undefined {
+  for (const m of body.matchAll(TERM)) {
+    const termMonths = Number(m[1] ?? 0) * 12 + Number(m[2] ?? 0);
+    const termDays = Number(m[3] ?? 0);
+    if (termMonths || termDays) return { termMonths, termDays };
+  }
+  return undefined;
+}
+
+/** "Auto Renewal: N" is a setting printed on the booking. It does not mean the deposit was renewed. */
+const RENEW_SETTING = /\bauto[- ]?renew(?:al|ed)?(?:\s+(?:option|facility|instruction|status))?\s*(?:[:=-]|\bis\b)?\s*(yes|no|y|n|on|off|enabled|disabled|opted|not opted)\b/i;
+
 /** Reads an FD message for a bank whose deposits go by `words`. Null for anything else. */
 export function readFdMessage(body: string, words: readonly string[], currency: CurrencyCode): FdMessage | null {
   const named = words.some((w) => new RegExp(`(^|[^a-z])${escapeRx(w)}([^a-z]|$)`, 'i').test(body));
   if (!named) return null;
-  const event: FdEvent | null = /\b(renew(?:ed|al)|rolled over|auto[- ]?renew)/i.test(body)
+  const setting = RENEW_SETTING.exec(body);
+  const said = setting ? body.replace(setting[0], ' ') : body;
+  const event: FdEvent | null = /\b(renew(?:ed|al)|rolled over|auto[- ]?renew)/i.test(said)
     ? 'renewed'
     : /\b(matured|has matured|maturity proceeds|closed|redeemed|prematurely|withdrawn from)\b/i.test(body)
       ? 'matured'
@@ -72,6 +98,12 @@ export function readFdMessage(body: string, words: readonly string[], currency: 
   const all = [...body.matchAll(new RegExp(DATE, 'gi'))].map((x) => parseBankDate(x[1]!)).filter((d): d is IsoDate => !!d);
   const maturity = (near && parseBankDate(near[1]!)) || (event === 'opened' && all.length ? all.sort().at(-1) : undefined);
   if (maturity) out.maturesOn = maturity;
+  const term = event === 'matured' ? undefined : readTerm(body);
+  if (term) {
+    out.termMonths = term.termMonths;
+    if (term.termDays) out.termDays = term.termDays;
+  }
+  if (setting) out.autoRenew = /^(yes|y|on|enabled|opted)$/i.test(setting[1]!);
   const ref = /(?:no\.?|number|a\/c|acct|account|#)\s*[:.]?\s*[xX*]*(\d{3,})/i.exec(body);
   if (ref) out.ref = ref[1]!.slice(-4);
   return out;
