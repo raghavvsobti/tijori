@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import * as Clipboard from 'expo-clipboard';
 import { matchShops, recentShops } from '../lib/shop';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { NewCategory, PlusIcon } from '../components/new-category';
-import { Card, GroupLabel, Icon, NavLink, Segmented, SheetScreen, noOutline } from '../components/ui';
-import { recordGiveTake, useAppState } from '../lib/app-state';
+import { Card, GroupLabel, Icon, NavLink, PrimaryButton, Segmented, SheetScreen, noOutline } from '../components/ui';
+import { profilesIn, rateIn, recordGiveTake, useAppState } from '../lib/app-state';
+import { GrowInput } from '../components/khazanchi/grow-input';
 import { PersonPicker } from '../components/person-pick';
 import type { PersonPick } from '../lib/give-take-link';
 import { tryParseAmount } from '../lib/amount';
@@ -18,22 +20,53 @@ import { accountLabel } from '../lib/present';
 import { categoryLook, tone, useTheme } from '../lib/theme';
 import { RECEIPTS_KEY, keepBill, removeAttachment, takeBillPhoto, type Receipts } from '../lib/attachments';
 import type { Attachment } from '../lib/assets';
-import { usePersisted } from '../lib/persisted';
+import { CATEGORY_RULES_KEY, type CategoryKeywordRule } from '../lib/category-rules';
+import { readPasted, type PasteResult } from '../lib/pasted-sms';
+import { readJson, usePersisted } from '../lib/persisted';
 import { readReceipt } from '../lib/receipt';
 import { readImageText } from '../modules/sms-reader';
 import { DateField } from '../components/date-field';
 
 type Kind = 'expense' | 'income';
+type Filled = Extract<PasteResult, { type: 'filled' }>;
+
+const SPECIAL = {
+  deposit: 'This is about a fixed deposit, not spending. Tijori saves it in Deposits.',
+  'card-bill': 'This is a card bill payment. Tijori saves it as a transfer, not as spending.',
+  cash: 'This is cash taken out. Tijori moves it from your bank to your cash, not to spending.',
+} as const;
+const NOT_READ = {
+  code: 'This is a code message, not a payment.',
+  upcoming: 'This payment has not happened yet, so there is nothing to add.',
+  'no-rate': 'Tijori has no rate for this currency yet. Type the amount your bank charged.',
+  unreadable: 'Tijori could not read a payment in this message. Paste the whole message, or fill in the boxes below.',
+} as const;
+const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/** What to check after a message filled the form. */
+function pasteNote(f: Filled): string {
+  if (f.same) {
+    const what = `${f.same.merchant ? `${f.same.merchant}, ` : ''}${shortDay(f.same.date)}`;
+    return f.same.waiting ? `This payment is already waiting for you to pick a category (${what}). Save here only if this is a different one.` : `Tijori already has a payment like this (${what}). Save only if this is a different one.`;
+  }
+  return ['Filled from the message. Check it, then save.', f.sure ? '' : 'It does not name one of your accounts, so check the account.', f.date ? '' : 'It has no date, so the date is today.', f.note ?? ''].filter(Boolean).join(' ');
+}
 
 /** A manual entry for spend that never arrives by SMS: cash, a friend's transfer. */
 export default function AddLog() {
   const router = useRouter();
   const { p } = useTheme();
   const params = useLocalSearchParams<{ kind?: string; account?: string; category?: string; amount?: string; merchant?: string; date?: string; bill?: string; billName?: string; billMime?: string; note?: string }>();
-  const { accounts, categories, addEntry, addPastEntry, store, settings } = useAppState();
+  const { accounts, categories, addEntry, addPastEntry, injectSms, trackingOn, candidates, store, settings } = useAppState();
   const [receipts, setReceipts] = usePersisted<Receipts>(settings, RECEIPTS_KEY, {});
   // A bill shared to Tijori arrives as a file in the cache; keep a copy so it stays with the entry.
   const [bill, setBill] = useState<Attachment | null>(() => (params.bill ? keepBill(params.bill, params.billName ?? 'bill', params.billMime) : null));
+  /** The pasted bank message. Null while the box is closed. */
+  const [sms, setSms] = useState<string | null>(null);
+  const [smsDone, setSmsDone] = useState('');
+  /** The boxes hold what a message said, not what was typed. */
+  const filledBySms = useRef(false);
+  const amountBox = useRef<ComponentRef<typeof TextInput>>(null);
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState(params.bill ? (params.note ?? (params.amount ? 'Filled from the bill. Check the amount before you save.' : 'Could not find the total. Type it in.')) : '');
   const [kind, setKind] = useState<Kind>(params.kind === 'income' ? 'income' : 'expense');
@@ -79,6 +112,66 @@ export default function AddLog() {
     }
   };
 
+  const readSms = (text: string): PasteResult =>
+    readPasted(text, {
+      accounts,
+      categories,
+      entries: store.entries(),
+      waiting: candidates,
+      profiles: profilesIn(settings, accounts),
+      rules: store.rules(),
+      keywordRules: readJson<CategoryKeywordRule[]>(settings, CATEGORY_RULES_KEY, []),
+      rate: rateIn(settings),
+      now: nowLocal(),
+    });
+  const found = useMemo(() => (sms?.trim() ? readSms(sms) : null), [sms]);
+  const filled = found?.type === 'filled' ? found : null;
+
+  /** Puts what the message says into the form. A new message replaces everything the one before it filled in. */
+  const pasteText = (text: string) => {
+    setSms(text);
+    setSmsDone('');
+    const r = text.trim() ? readSms(text) : null;
+    if (r?.type !== 'filled') {
+      // The form still holds the message before this one. Saving that now would be wrong.
+      if (filledBySms.current) {
+        setAmountText('');
+        setMerchant('');
+        setCategoryId(undefined);
+        setDate(nowLocal().slice(0, 10));
+        filledBySms.current = false;
+      }
+      return;
+    }
+    filledBySms.current = true;
+    setKind(r.kind);
+    setAccountId(r.account.id);
+    setKeep(null);
+    setAmountText((r.amountMinor / 100).toFixed(2));
+    setMerchant(r.merchant ?? '');
+    setCategoryId(r.categoryId);
+    setDate(r.date ?? nowLocal().slice(0, 10));
+    setError('');
+  };
+  const openPaste = async () => {
+    amountBox.current?.blur();
+    const copied = await Clipboard.getStringAsync().catch(() => '');
+    // Only a bank message is put in the box. Anything else you copied stays where it is.
+    const useful = copied.trim() && copied.length < 2000 && readSms(copied);
+    if (useful && !(useful.type === 'none' && useful.reason !== 'upcoming')) pasteText(copied);
+    else setSms('');
+  };
+  const addSpecial = () => {
+    if (found?.type !== 'special' || sms === null) return;
+    if (!trackingOn) {
+      setSmsDone('Bank messages are turned off. Turn them on in Settings, then try again.');
+      return;
+    }
+    const r = injectSms(found.sender, sms.trim(), found.at);
+    if (r.outcome === 'saved') close();
+    else setSmsDone('Tijori did not add it. It may be there already.');
+  };
+
   const shops = matchShops(recentShops(store.entries(), 12), merchant).slice(0, 6);
   const save = () => {
     if (!account) return;
@@ -102,6 +195,13 @@ export default function AddLog() {
       return;
     }
     const today = date === nowLocal().slice(0, 10);
+    // Kept with the entry, so the same message is not added again if the phone still delivers it.
+    const from: Filled | null = filled && filled.account.id === account.id && account.smsSenders.length > 0 ? filled : null;
+    const clock = filled?.time && (filled.date ?? nowLocal().slice(0, 10)) === date && `${date}T${filled.time}` <= nowLocal() ? `${date}T${filled.time}` : null;
+    const occurredAt = clock ?? (today ? nowLocal() : `${date}T12:00`);
+    const rawMessageId = from && sms ? newId('raw') : undefined;
+    // The note says the amount is an estimate, which is no longer true once it is typed by hand.
+    const estimate = filled?.note && filled.account.id === account.id && filled.amountMinor === minor ? filled.note : undefined;
     const signed = { ...parsed, minor: kind === 'expense' ? -minor : minor };
     let lent: { personId: string; note: string } | null = null;
     if (giveTake && person) {
@@ -117,13 +217,16 @@ export default function AddLog() {
       accountId: account.id,
       kind: lent ? 'transfer' : kind,
       money: signed,
-      occurredAt: today ? nowLocal() : `${date}T12:00`,
-      source: 'manual',
+      occurredAt,
+      source: rawMessageId ? 'sms' : 'manual',
+      ...(rawMessageId ? { rawMessageId } : {}),
+      ...(estimate ? { note: estimate } : {}),
       ...(pickedId ? { categoryId: pickedId! } : {}),
       ...(merchant.trim() ? { merchant: merchant.trim() } : {}),
       // Kept with the person, never paired with another account as a transfer.
       ...(lent ? { note: lent.note, transferId: `gt_${lent.personId}_${Date.now()}` } : {}),
     };
+    if (rawMessageId && sms) store.saveMessage({ id: rawMessageId, sender: account.smsSenders[0]!, body: sms.trim(), receivedAt: occurredAt });
     if (today) addEntry(entry);
     else addPastEntry(entry, past && keep);
     if (bill) setReceipts({ ...receipts, [entry.id]: bill });
@@ -173,6 +276,47 @@ export default function AddLog() {
           </Pressable>
         </View>
       ) : null}
+      {sms === null ? (
+        <Pressable
+          testID="add-log.paste"
+          accessibilityRole="button"
+          onPress={() => void openPaste()}
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 12, backgroundColor: p.card }}
+        >
+          <Icon name="message" size={18} color={p.link} />
+          <Text style={{ fontSize: 16, fontWeight: '600', color: p.link }}>Paste a bank message</Text>
+        </Pressable>
+      ) : (
+        <Card style={{ padding: 14, gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: p.text }}>Bank message</Text>
+            <Pressable testID="add-log.paste.close" accessibilityRole="button" hitSlop={12} onPress={() => setSms(null)}>
+              <Text style={{ fontSize: 15, color: p.link }}>Remove</Text>
+            </Pressable>
+          </View>
+          <GrowInput
+            testID="add-log.paste.text"
+            value={sms}
+            onChangeText={pasteText}
+            autoFocus={!sms}
+            placeholder="Copy the message in your SMS app and paste it here"
+            placeholderTextColor={p.chev}
+            style={{ ...noOutline, fontSize: 15, color: p.text, textAlignVertical: 'top', paddingHorizontal: 0 }}
+          />
+          {found?.type === 'special' ? (
+            <>
+              <Text testID="add-log.paste.note" style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>
+                {smsDone || SPECIAL[found.kind]}
+              </Text>
+              <PrimaryButton testID="add-log.paste.special" label={`Add it to ${accountLabel(found.account)}`} onPress={addSpecial} />
+            </>
+          ) : found ? (
+            <Text testID="add-log.paste.note" style={{ fontSize: 13, lineHeight: 18, color: filled?.same ? p.neg : p.sub }}>
+              {filled ? pasteNote(filled) : found.type === 'none' ? NOT_READ[found.reason] : ''}
+            </Text>
+          ) : null}
+        </Card>
+      )}
       {bill || scanning || scanNote ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {bill ? <Image source={{ uri: bill.uri }} style={{ width: 48, height: 64, borderRadius: 8, backgroundColor: p.fill }} /> : null}
@@ -186,6 +330,7 @@ export default function AddLog() {
           <Text style={{ fontSize: 24, fontWeight: '600', color: p.sub }}>{account?.currency ?? ''}</Text>
           <TextInput
             testID="add-log.amount"
+            ref={amountBox}
             value={amountText}
             onChangeText={(t) => {
               setAmountText(t);

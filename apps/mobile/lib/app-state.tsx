@@ -208,8 +208,8 @@ function upgradeTransferCategories(storage: AppStorage): void {
 const TRANSFER_UPGRADE = 'transferCategoriesV1';
 
 /** Today's rate between two currencies, from the rates already fetched for gold and net worth. */
-const rateIn = (settings: Settings) => (from: CurrencyCode, to: CurrencyCode) => liveRate(readJson<MetalRates | null>(settings, METAL_RATES_KEY, null), from, to);
-const profilesIn = (settings: Settings, accounts: Account[]) => profilesWithTemplates(accounts, readJson<BankConfigs>(settings, BANK_CONFIG_KEY, {}));
+export const rateIn = (settings: Settings) => (from: CurrencyCode, to: CurrencyCode) => liveRate(readJson<MetalRates | null>(settings, METAL_RATES_KEY, null), from, to);
+export const profilesIn = (settings: Settings, accounts: Account[]) => profilesWithTemplates(accounts, readJson<BankConfigs>(settings, BANK_CONFIG_KEY, {}));
 
 const AppStateContext = createContext<AppStateValue | null>(null);
 

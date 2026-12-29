@@ -102,7 +102,7 @@ export interface CaptureContext {
 const AED_PER_USD = 3.6725;
 
 /** An amount in the account's own currency. Null when there is no rate for it. */
-function inCurrency(m: Money, to: CurrencyCode, ctx: Pick<CaptureContext, 'rate'>): Money | null {
+export function inCurrency(m: Money, to: CurrencyCode, ctx: Pick<CaptureContext, 'rate'>): Money | null {
   const known = ctx.rate?.(m.currency, to);
   const fixed = m.currency === 'USD' && to === 'AED' ? AED_PER_USD : m.currency === 'AED' && to === 'USD' ? 1 / AED_PER_USD : null;
   const r = known && known > 0 ? known : fixed;

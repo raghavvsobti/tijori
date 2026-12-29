@@ -237,11 +237,59 @@ export function netBalances(expenses: readonly SplitLedgerExpense[], payments: r
 
 const byAmountThenId = (a: [MemberId, number], b: [MemberId, number]) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 
+/** Up to this many people with a balance, the best split into groups is worked out exactly. */
+const EXACT_PEOPLE = 14;
+
 /**
- * The fewest-ish payments that clear every balance in one currency.
- * First pairs people whose amounts match exactly, then always the biggest debtor pays the biggest creditor.
+ * Splits people into as many groups as possible whose balances add up to zero. Each group settles inside itself
+ * with one payment less than it has people, so more groups means fewer payments.
  */
+function zeroGroups(net: ShareMap): ShareMap[] {
+  const people = Object.entries(net)
+    .filter(([, v]) => v !== 0)
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  const n = people.length;
+  if (n > EXACT_PEOPLE) return [net];
+  const size = 1 << n;
+  const sum = new Array<number>(size).fill(0);
+  const groups = new Array<number>(size).fill(0);
+  const last = new Array<number>(size).fill(0);
+  for (let set = 1; set < size; set++) {
+    let best = -1;
+    for (let i = 0; i < n; i++) {
+      if (!(set & (1 << i))) continue;
+      const rest = set ^ (1 << i);
+      sum[set] = sum[rest]! + people[i]![1];
+      if (groups[rest]! > best) {
+        best = groups[rest]!;
+        last[set] = i;
+      }
+    }
+    groups[set] = best + (sum[set] === 0 ? 1 : 0);
+  }
+  const out: ShareMap[] = [];
+  let group: ShareMap = {};
+  for (let set = size - 1; set > 0; set ^= 1 << last[set]!) {
+    if (sum[set] === 0 && Object.keys(group).length) {
+      out.push(group);
+      group = {};
+    }
+    const [id, v] = people[last[set]!]!;
+    group[id] = v;
+  }
+  if (Object.keys(group).length) out.push(group);
+  return out;
+}
+
+/** The fewest payments that clear every balance in one currency. No money moves that does not have to. */
 export function simplifyDebts(net: ShareMap, currency: CurrencyCode): SplitTransfer[] {
+  return zeroGroups(net)
+    .flatMap((g) => settleGroup(g, currency))
+    .sort((x, y) => y.amountMinor - x.amountMinor || (x.from < y.from ? -1 : x.from > y.from ? 1 : 0));
+}
+
+/** First pairs people whose amounts match exactly, then always the biggest debtor pays the biggest creditor. */
+function settleGroup(net: ShareMap, currency: CurrencyCode): SplitTransfer[] {
   const owed = new Map<MemberId, number>();
   const owes = new Map<MemberId, number>();
   for (const [id, v] of Object.entries(net)) {
@@ -339,6 +387,7 @@ export function settlePlans(expenses: readonly SplitLedgerExpense[], payments: r
     if (Object.values(net).every((v) => v === 0)) continue;
     const detailed = detailedAll.filter((t) => t.currency === currency);
     let simplified = simplifyDebts(net, currency);
+    // Only a very big group can end up here: smaller ones always get the fewest payments.
     if (simplified.length > detailed.length) simplified = detailed;
     out.push({ currency, net, simplified, detailed, saved: detailed.length - simplified.length });
   }

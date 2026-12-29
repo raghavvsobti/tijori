@@ -250,6 +250,16 @@ describe('smart settle', () => {
     ]);
   });
 
+  it('finds groups that settle among themselves', () => {
+    // Biggest pays biggest would need 4 payments here. {a, c, d} and {b, e} need 3.
+    const t = simplifyDebts({ a: -700, b: -600, e: 600, c: 400, d: 300 }, 'AED');
+    expect(t).toHaveLength(3);
+    // No two amounts match: {a, b, x} and {c, d, y}, 4 payments and not 5.
+    const u = simplifyDebts({ a: -100, b: -400, x: 500, c: -250, d: -350, y: 600 }, 'AED');
+    expect(u).toHaveLength(4);
+    expect(u.reduce((s, p) => s + p.amountMinor, 0)).toBe(1100);
+  });
+
   it('keeps all money and clears every balance, never more payments than people minus one, never more than detailed', () => {
     const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
     const expense = fc.record({
