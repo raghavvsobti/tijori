@@ -1,4 +1,5 @@
-import { StyleSheet, Text as RNText, TextInput as RNTextInput, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
+import type { ComponentProps } from 'react';
+import { StyleSheet, Text as RNText, TextInput as RNTextInput, type TextProps, type TextStyle } from 'react-native';
 import { useTheme } from '../lib/theme';
 
 /** Hanken Grotesk, one file per weight. Android and iOS pick a font by family name, so the weight in a style is turned into the matching family. */
@@ -42,7 +43,7 @@ export function Text(props: TextProps) {
   return <RNText {...props} style={withFont(props.style, p.modern)} />;
 }
 
-export function TextInput(props: TextInputProps) {
+export function TextInput(props: ComponentProps<typeof RNTextInput>) {
   const { p } = useTheme();
   return <RNTextInput {...props} style={withFont(props.style, p.modern)} />;
 }

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, Modal, Platform, Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Platform, Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Entry } from '@tijori/core';
 import { AnswerBubble, FileChip, Glyph, LiveBubble, UserBubble, type CardActions } from '../components/khazanchi/chat-parts';
 import { KhazanchiLogo, type LogoState } from '../components/khazanchi/logo';
 import { ModelList } from '../components/khazanchi/model-list';
+import { GrowInput } from '../components/khazanchi/grow-input';
 import { Text, TextInput } from '../components/text';
 import { AvoidKeyboard, Icon, Segmented, noOutline } from '../components/ui';
 import { useAppState } from '../lib/app-state';
@@ -35,6 +36,8 @@ import { useTheme } from '../lib/theme';
 const READ_IDEA = 'Read my statement or a screenshot';
 const IDEAS = ['How much did I spend this month?', 'Add 45 for car wash', READ_IDEA, 'How are my investments doing?', 'Help me plan to save 20,000 in 6 months'];
 
+/** This close to the end counts as being at the end. */
+const NEAR_END = 24;
 const MAX_FILES = 4;
 /** What a file sent with no words asks for. */
 const FILE_QUESTION = 'Read this and tell me what it is and what you can do with it.';
@@ -80,6 +83,10 @@ export default function Khazanchi() {
   const list = useRef<FlatList<ChatItem>>(null);
   const stick = useRef(true);
   const lastY = useRef(0);
+  const dragging = useRef(false);
+  const [viewHeight, setViewHeight] = useState(0);
+  /** How tall the last answer is, to offer a way back to its first line. */
+  const [lastHeight, setLastHeight] = useState(0);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const buf = useRef('');
@@ -164,20 +171,48 @@ export default function Khazanchi() {
   const toEnd = useCallback((animated = false) => {
     requestAnimationFrame(() => list.current?.scrollToEnd({ animated }));
   }, []);
-  // Follow the newest words only while the person is already at the bottom. Scrolling up to read stops the follow.
+  // Follow the newest words only while the person is at the bottom. Scrolling up to read stops the follow, and coming back down starts it again.
   const follow = useCallback(() => {
     if (stick.current) toEnd();
   }, [toEnd]);
+  /** New words arrived. When the person is reading further up, the button that leads back down shows. */
+  const grow = useCallback(() => {
+    if (stick.current) toEnd();
+    else setAway(true);
+  }, [toEnd]);
+  const gapOf = ({ contentOffset, contentSize, layoutMeasurement }: NativeScrollEvent) => contentSize.height - (contentOffset.y + layoutMeasurement.height);
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    const atBottom = contentSize.height - (contentOffset.y + layoutMeasurement.height) < 70;
-    // Only an upward move is the person reading back. A card that lands while the list is still gliding down also leaves a gap below, and must not stop the follow.
-    const wentUp = contentOffset.y < lastY.current - 2;
-    lastY.current = contentOffset.y;
-    if (atBottom) stick.current = true;
-    else if (wentUp) stick.current = false;
-    setAway(!stick.current);
+    const gap = gapOf(e.nativeEvent);
+    const y = e.nativeEvent.contentOffset.y;
+    // A card that lands while the list is gliding down also leaves a gap below. Only an upward move is the person reading back.
+    const wentUp = y < lastY.current - 1;
+    lastY.current = y;
+    if (dragging.current || (wentUp && gap > 4)) stick.current = false;
+    else if (!wentUp && gap < NEAR_END) stick.current = true;
+    setAway(!stick.current && gap > 70);
   }, []);
+  // The finger always wins: nothing scrolls by itself while it is on the list.
+  const onDragStart = useCallback(() => {
+    dragging.current = true;
+    stick.current = false;
+  }, []);
+  const onDragEnd = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    dragging.current = false;
+    if (gapOf(e.nativeEvent) < NEAR_END) stick.current = true;
+  }, []);
+  /** The keyboard, a taller text box or an attached file took some room. The last message stays in view. */
+  const onListLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      setViewHeight(e.nativeEvent.layout.height);
+      follow();
+    },
+    [follow],
+  );
+  // Older messages are measured after the first draw, so the list may still be a little short of the end.
+  useEffect(() => {
+    const again = [120, 450].map((ms) => setTimeout(follow, ms));
+    return () => again.forEach(clearTimeout);
+  }, [follow]);
 
   const commit = useCallback(
     (item: ChatItem, base: readonly ChatItem[] = itemsRef.current) => {
@@ -519,84 +554,114 @@ export default function Khazanchi() {
       </View>
 
       <AvoidKeyboard>
-        <FlatList
-          ref={list}
-          testID="khazanchi.list"
-          data={items}
-          keyExtractor={(i) => i.id}
-          renderItem={({ item }) => (item.role === 'user' ? <UserBubble text={item.text} files={item.files} /> : <AnswerBubble item={item} a={actions} onSpeak={onSpeak} onRetry={retry} speaking={speakingId === item.id} />)}
-          contentContainerStyle={{ padding: 16, gap: 16, flexGrow: 1 }}
-          onScroll={onScroll}
-          scrollEventThrottle={32}
-          onContentSizeChange={follow}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          ListEmptyComponent={
-            live ? undefined : (
-              <View testID="khazanchi.welcome" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 24 }}>
-                <KhazanchiLogo id={config.logo} size={92} state={logoState} />
-                <Text style={{ fontSize: 24, fontWeight: '800', color: p.text, textAlign: 'center' }}>{name ? `Namaste, ${name}` : 'Namaste'}</Text>
-                <Text style={{ fontSize: 15, lineHeight: 21, color: p.sub, textAlign: 'center', maxWidth: 300 }}>
-                  {key
-                    ? 'I am Khazanchi. Ask me about your money, tell me to add an entry, or plan something with me.'
-                    : 'I am Khazanchi. I need an API key from Claude, Gemini or Grok to think. It stays ' + (Platform.OS === 'web' ? 'in this browser.' : 'on this phone.')}
-                </Text>
-                {keys && !key ? (
-                  <Pressable
-                    testID="khazanchi.add-key"
-                    onPress={() => router.push('/khazanchi-settings' as never)}
-                    style={{ height: 48, paddingHorizontal: 22, borderRadius: 16, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: p.onAccent }}>Add an API key</Text>
-                  </Pressable>
-                ) : (
-                  <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 6 }}>
-                    {IDEAS.map((idea) => (
-                      <Pressable
-                        key={idea}
-                        onPress={() => (idea === READ_IDEA ? setAttach(true) : void send(idea))}
-                        style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, backgroundColor: p.card, borderWidth: 1, borderColor: p.line, opacity: pressed ? 0.6 : 1 })}
-                      >
-                        <Text style={{ fontSize: 15, color: p.text }}>{idea}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                )}
-              </View>
-            )
-          }
-          ListFooterComponent={live ? <LiveBubble text={live.text} cards={live.cards} status={live.status} typing={config.typing} finished={!!live.done} a={actions} onCaughtUp={caughtUp} onGrow={follow} /> : undefined}
-          ListFooterComponentStyle={live && items.length ? { marginTop: 16 } : undefined}
-        />
+        <View style={{ flex: 1 }}>
+          <FlatList
+            ref={list}
+            testID="khazanchi.list"
+            data={items}
+            keyExtractor={(i) => i.id}
+            renderItem={({ item, index }) =>
+              item.role === 'user' ? (
+                <UserBubble text={item.text} files={item.files} />
+              ) : (
+                <View onLayout={index === items.length - 1 ? (e) => setLastHeight(e.nativeEvent.layout.height) : undefined}>
+                  <AnswerBubble item={item} a={actions} onSpeak={onSpeak} onRetry={retry} speaking={speakingId === item.id} />
+                </View>
+              )
+            }
+            contentContainerStyle={{ padding: 16, gap: 16, flexGrow: 1 }}
+            onScroll={onScroll}
+            onScrollBeginDrag={onDragStart}
+            onScrollEndDrag={onDragEnd}
+            onLayout={onListLayout}
+            onScrollToIndexFailed={() => undefined}
+            scrollEventThrottle={16}
+            onContentSizeChange={follow}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            ListEmptyComponent={
+              live ? undefined : (
+                <View testID="khazanchi.welcome" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 24 }}>
+                  <KhazanchiLogo id={config.logo} size={92} state={logoState} />
+                  <Text style={{ fontSize: 24, fontWeight: '800', color: p.text, textAlign: 'center' }}>{name ? `Namaste, ${name}` : 'Namaste'}</Text>
+                  <Text style={{ fontSize: 15, lineHeight: 21, color: p.sub, textAlign: 'center', maxWidth: 300 }}>
+                    {key
+                      ? 'I am Khazanchi. Ask me about your money, tell me to add an entry, or plan something with me.'
+                      : 'I am Khazanchi. I need an API key from Claude, Gemini or Grok to think. It stays ' + (Platform.OS === 'web' ? 'in this browser.' : 'on this phone.')}
+                  </Text>
+                  {keys && !key ? (
+                    <Pressable
+                      testID="khazanchi.add-key"
+                      onPress={() => router.push('/khazanchi-settings' as never)}
+                      style={{ height: 48, paddingHorizontal: 22, borderRadius: 16, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <Text style={{ fontSize: 16, fontWeight: '700', color: p.onAccent }}>Add an API key</Text>
+                    </Pressable>
+                  ) : (
+                    <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 6 }}>
+                      {IDEAS.map((idea) => (
+                        <Pressable
+                          key={idea}
+                          onPress={() => (idea === READ_IDEA ? setAttach(true) : void send(idea))}
+                          style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, backgroundColor: p.card, borderWidth: 1, borderColor: p.line, opacity: pressed ? 0.6 : 1 })}
+                        >
+                          <Text style={{ fontSize: 15, color: p.text }}>{idea}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              )
+            }
+            ListFooterComponent={live ? <LiveBubble text={live.text} cards={live.cards} status={live.status} typing={config.typing} finished={!!live.done} a={actions} onCaughtUp={caughtUp} onGrow={grow} /> : undefined}
+            ListFooterComponentStyle={live && items.length ? { marginTop: 16 } : undefined}
+          />
 
-        {away ? (
-          <Pressable
-            testID="khazanchi.latest"
-            accessibilityLabel="Go to the latest message"
-            onPress={() => {
-              stick.current = true;
-              setAway(false);
-              toEnd(true);
-            }}
-            style={{
-              position: 'absolute',
-              alignSelf: 'center',
-              bottom: 86 + (note ? 30 : 0),
-              height: 36,
-              paddingHorizontal: 14,
-              borderRadius: 18,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              backgroundColor: p.card,
-              borderWidth: 1,
-              borderColor: p.line,
-            }}
-          >
-            <Glyph name="down" size={15} color={p.text} />
-            <Text style={{ fontSize: 13, fontWeight: '700', color: p.text }}>{busy ? 'New words below' : 'Latest'}</Text>
-          </Pressable>
-        ) : null}
+          {away ? (
+            <Pressable
+              testID="khazanchi.latest"
+              accessibilityLabel="Go to the latest message"
+              onPress={() => {
+                stick.current = true;
+                setAway(false);
+                toEnd(true);
+              }}
+              style={{
+                position: 'absolute',
+                alignSelf: 'center',
+                bottom: 12,
+                height: 36,
+                paddingHorizontal: 14,
+                borderRadius: 18,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                backgroundColor: p.card,
+                borderWidth: 1,
+                borderColor: p.line,
+              }}
+            >
+              <Glyph name="down" size={15} color={p.text} />
+              <Text style={{ fontSize: 13, fontWeight: '700', color: p.text }}>{busy ? 'New words below' : 'Latest'}</Text>
+            </Pressable>
+          ) : null}
+
+          {!away && !live && items.length > 1 && items[items.length - 1]?.role === 'assistant' && viewHeight > 0 && lastHeight > viewHeight ? (
+            <Pressable
+              testID="khazanchi.start"
+              accessibilityRole="button"
+              accessibilityLabel="Go to the start of this answer"
+              onPress={() => {
+                stick.current = false;
+                setAway(true);
+                list.current?.scrollToIndex({ index: items.length - 1, viewPosition: 0, viewOffset: 12, animated: true });
+              }}
+              style={{ position: 'absolute', right: 14, bottom: 12, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: p.card, borderWidth: 1, borderColor: p.line }}
+            >
+              <Glyph name="up" size={18} color={p.text} />
+            </Pressable>
+          ) : null}
+        </View>
 
         {note ? (
           <Pressable onPress={() => setNote('')} style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
@@ -658,21 +723,19 @@ export default function Khazanchi() {
 
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: insets.bottom + 10, borderTopWidth: 0.5, borderTopColor: p.sep, backgroundColor: p.bg }}>
           <View style={{ height: 46, justifyContent: 'center' }}>{round(() => setAttach(true), <Glyph name="plus" size={22} color={p.text} />, { label: 'Attach a file or photo', fill: p.fill, testID: 'khazanchi.attach' })}</View>
-          <View style={{ flex: 1, minHeight: 46, maxHeight: 130, borderRadius: 23, paddingHorizontal: 16, paddingVertical: 4, justifyContent: 'center', backgroundColor: p.card, borderWidth: 1, borderColor: listening ? p.accent : p.line }}>
+          <View style={{ flex: 1, minHeight: 46, borderRadius: 23, paddingHorizontal: 16, paddingVertical: 4, justifyContent: 'center', backgroundColor: p.card, borderWidth: 1, borderColor: listening ? p.accent : p.line }}>
             {listening ? (
-              <Text testID="khazanchi.heard" style={{ fontSize: 16, lineHeight: 22, paddingVertical: 8, color: heard ? p.text : p.sub }}>
+              <Text testID="khazanchi.heard" numberOfLines={6} ellipsizeMode="head" style={{ fontSize: 16, lineHeight: 22, paddingVertical: 8, color: heard ? p.text : p.sub }}>
                 {heard || 'Listening. Speak now.'}
               </Text>
             ) : (
-              <TextInput
+              <GrowInput
                 testID="khazanchi.input"
                 value={input}
                 onChangeText={setInput}
                 placeholder={files.length ? 'What should I do with it?' : 'Ask, or say what to add'}
                 placeholderTextColor={p.sub2}
-                multiline
-                rows={1}
-                style={[{ fontSize: 16, lineHeight: 22, color: p.text, paddingVertical: 8 }, noOutline]}
+                style={[{ fontSize: 16, color: p.text }, noOutline]}
                 onSubmitEditing={() => void send(input)}
                 submitBehavior="submit"
                 returnKeyType="send"
