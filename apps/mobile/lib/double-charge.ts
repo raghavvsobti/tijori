@@ -10,9 +10,10 @@ const same = (a: Entry, b: Entry): boolean =>
 
 /** The earlier or later payment that looks like the same charge taken twice: same shop, amount and account, minutes apart. */
 export function twinOf(entry: Entry, entries: readonly Entry[]): Entry | undefined {
-  if (!isSpending(entry)) return undefined;
+  // A bank cannot charge twice for something the person typed in, such as a duplicated entry.
+  if (!isSpending(entry) || entry.source === 'manual') return undefined;
   const t = minutes(entry.occurredAt);
-  return entries.find((o) => isSpending(o) && same(entry, o) && Math.abs(minutes(o.occurredAt) - t) <= TWIN_MINUTES);
+  return entries.find((o) => isSpending(o) && o.source !== 'manual' && same(entry, o) && Math.abs(minutes(o.occurredAt) - t) <= TWIN_MINUTES);
 }
 
 /** Every pair since `fromDay` that looks charged twice and was not marked fine. Newest first, the later payment of each pair. */

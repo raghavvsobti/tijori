@@ -56,7 +56,20 @@ function pasteNote(f: Filled): string {
 export default function AddLog() {
   const router = useRouter();
   const { p } = useTheme();
-  const params = useLocalSearchParams<{ kind?: string; account?: string; category?: string; amount?: string; merchant?: string; date?: string; bill?: string; billName?: string; billMime?: string; note?: string }>();
+  const params = useLocalSearchParams<{
+    kind?: string;
+    account?: string;
+    category?: string;
+    amount?: string;
+    merchant?: string;
+    date?: string;
+    bill?: string;
+    billName?: string;
+    billMime?: string;
+    note?: string;
+    copyOf?: string;
+    about?: string;
+  }>();
   const { accounts, categories, addEntry, addPastEntry, injectSms, trackingOn, candidates, store, settings } = useAppState();
   const [receipts, setReceipts] = usePersisted<Receipts>(settings, RECEIPTS_KEY, {});
   // A bill shared to Tijori arrives as a file in the cache; keep a copy so it stays with the entry.
@@ -68,7 +81,14 @@ export default function AddLog() {
   const filledBySms = useRef(false);
   const amountBox = useRef<ComponentRef<typeof TextInput>>(null);
   const [scanning, setScanning] = useState(false);
-  const [scanNote, setScanNote] = useState(params.bill ? (params.note ?? (params.amount ? 'Filled from the bill. Check the amount before you save.' : 'Could not find the total. Type it in.')) : '');
+  const [scanNote, setScanNote] = useState(
+    params.bill
+      ? (params.note ?? (params.amount ? 'Filled from the bill. Check the amount before you save.' : 'Could not find the total. Type it in.'))
+      : params.copyOf
+        ? `Copied from ${shortDay(params.copyOf)}. The date is today. Change what is different, then save.`
+        : '',
+  );
+  const [about, setAbout] = useState(params.about ?? '');
   const [kind, setKind] = useState<Kind>(params.kind === 'income' ? 'income' : 'expense');
   const [accountId, setAccountId] = useState(params.account ?? accounts.find((a) => a.kind !== 'cash')?.id ?? accounts[0]?.id ?? '');
   const [amountText, setAmountText] = useState(params.amount && /^[\d.,]+$/.test(params.amount) ? params.amount : '');
@@ -220,7 +240,7 @@ export default function AddLog() {
       occurredAt,
       source: rawMessageId ? 'sms' : 'manual',
       ...(rawMessageId ? { rawMessageId } : {}),
-      ...(estimate ? { note: estimate } : {}),
+      ...(about.trim() || estimate ? { note: [about.trim(), estimate].filter(Boolean).join('. ') } : {}),
       ...(pickedId ? { categoryId: pickedId! } : {}),
       ...(merchant.trim() ? { merchant: merchant.trim() } : {}),
       // Kept with the person, never paired with another account as a transfer.
@@ -339,7 +359,7 @@ export default function AddLog() {
             placeholder="0.00"
             placeholderTextColor={p.chev}
             keyboardType="decimal-pad"
-            autoFocus
+            autoFocus={!params.copyOf}
             style={{ ...noOutline, minWidth: 160, fontSize: 56, fontWeight: '700', letterSpacing: -1, color: p.text, textAlign: 'center', padding: 0 }}
           />
         </View>
@@ -362,6 +382,19 @@ export default function AddLog() {
             style={{ ...noOutline, flex: 1, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
           />
         </View>
+        {pickedId !== GIVE_TAKE_CATEGORY_ID ? (
+          <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 0.5, borderTopColor: p.sep }}>
+            <Text style={{ fontSize: 17, color: p.text, width: 70 }}>Note</Text>
+            <TextInput
+              testID="add-log.note"
+              value={about}
+              onChangeText={setAbout}
+              placeholder="Optional"
+              placeholderTextColor={p.chev}
+              style={{ ...noOutline, flex: 1, fontSize: 17, color: p.text, textAlign: 'right', paddingVertical: 10 }}
+            />
+          </View>
+        ) : null}
       </Card>
 
       {kind === 'expense' && shops.length > 0 ? (

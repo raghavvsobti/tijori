@@ -11,6 +11,7 @@ import { accountLabel, categoryName, entryMeta, groupByDay, timeOf, entryTitle }
 import { categoryLook, tone, useTheme } from '../../lib/theme';
 import { RECEIPTS_KEY, openAttachment, type Receipts } from '../../lib/attachments';
 import { usePersisted } from '../../lib/persisted';
+import { canCopy, copyParams } from '../../lib/copy-entry';
 import { passes, sourceChips, type SourceFilter } from '../../lib/activity-filter';
 
 type Filter = 'All' | CurrencyCode;
@@ -172,6 +173,19 @@ export default function Activity() {
                           <Icon name="activity" size={16} color={p.bg} />
                           <Text style={{ color: p.bg, fontSize: 15, fontWeight: '600' }}>Details</Text>
                         </Pressable>
+                        {canCopy(e) ? (
+                          <Pressable
+                            testID={`${rowId}.duplicate`}
+                            onPress={() => {
+                              setRevealed(null);
+                              router.push({ pathname: '/add-log', params: copyParams(e, categories) });
+                            }}
+                            style={{ flex: 1.15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: p.fill }}
+                          >
+                            <Icon name="copy" size={16} color={p.text} />
+                            <Text style={{ color: p.text, fontSize: 15, fontWeight: '600' }}>Duplicate</Text>
+                          </Pressable>
+                        ) : null}
                         {receipts[e.id] ? (
                           <Pressable
                             testID={`${rowId}.bill`}
@@ -179,7 +193,7 @@ export default function Activity() {
                             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, backgroundColor: p.accent }}
                           >
                             <Icon name="doc" size={16} color="#FFFFFF" />
-                            <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>View bill</Text>
+                            <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>Bill</Text>
                           </Pressable>
                         ) : null}
                         <Pressable

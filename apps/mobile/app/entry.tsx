@@ -16,6 +16,7 @@ import { formatSigned } from '../lib/format';
 import { newId } from '../lib/ids';
 import { PEOPLE_KEY, usePersisted, type Person } from '../lib/persisted';
 import { accountLabel, whenLabel } from '../lib/present';
+import { canCopy, copyParams } from '../lib/copy-entry';
 import { categoryLook, tone, useTheme } from '../lib/theme';
 import { DateField } from '../components/date-field';
 import { todayIso } from '../lib/plans';
@@ -348,7 +349,20 @@ export default function EntryDetail() {
         </View>
       ) : null}
 
-      <Card style={{ marginTop: 8 }}>
+      {canCopy(entry) ? (
+        <Card style={{ marginTop: 8 }}>
+          <Pressable
+            testID="entry.duplicate"
+            accessibilityRole="button"
+            onPress={() => router.replace({ pathname: '/add-log', params: copyParams(entry, categories) })}
+            style={({ pressed }) => ({ minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? p.fill : 'transparent' })}
+          >
+            <Text style={{ fontSize: 17, color: p.link }}>{entry.kind === 'income' ? 'Duplicate income' : 'Duplicate expense'}</Text>
+          </Pressable>
+        </Card>
+      ) : null}
+
+      <Card style={{ marginTop: canCopy(entry) ? 0 : 8 }}>
         <Pressable testID="entry.delete" onPress={remove} style={({ pressed }) => ({ minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? p.fill : 'transparent' })}>
           <Text style={{ fontSize: 17, color: p.neg }}>Delete transaction</Text>
         </Pressable>
