@@ -13,6 +13,7 @@ import { parseCas, type ImportedHolding } from '../lib/holdings';
 import { BROKER_KEYS_KEY, importCas, syncNav, type BrokerKeys } from '../lib/invest-sync';
 import { usePersisted } from '../lib/persisted';
 import { syncPrices } from '../lib/price-sync';
+import { recallPdfText } from '../lib/share-in';
 import { useTheme } from '../lib/theme';
 import { CAS_SOURCES } from '../lib/cas-sources';
 
@@ -44,7 +45,7 @@ export default function CasImport() {
     setError('');
     setBusy(true);
     try {
-      const text = await readPdfText(uri, password.trim());
+      const text = (password.trim() ? undefined : recallPdfText(uri)) ?? (await readPdfText(uri, password.trim()));
       setRaw(text);
       const list = parseCas(text);
       setFound(list);
@@ -73,7 +74,7 @@ export default function CasImport() {
   const { uri: shared } = useLocalSearchParams<{ uri?: string }>();
   const opened = useRef('');
   useEffect(() => {
-    if (!shared || opened.current === shared || Platform.OS === 'web') return;
+    if (!shared || opened.current === shared || (Platform.OS === 'web' && !shared.startsWith('blob:'))) return;
     opened.current = shared;
     void read(shared);
     // eslint-disable-next-line react-hooks/exhaustive-deps

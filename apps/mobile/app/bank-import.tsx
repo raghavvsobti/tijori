@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '../components/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { File } from 'expo-file-system';
 import { formatMoney, money } from '@tijori/core';
 import { Card, GroupLabel, NavLink, PrimaryButton, SheetScreen } from '../components/ui';
 import { PickFirst } from '../components/pick-first';
 import { useAppState } from '../lib/app-state';
 import { parseBankStatement, planBankImport, type ParsedStatement, type StatementPlan } from '../lib/bank-import';
-import { pickFile } from '../lib/pick-file';
+import { pickFile, readBytes } from '../lib/pick-file';
 import { useTheme } from '../lib/theme';
 import { readXls } from '../lib/xls';
 import { recallPdfText } from '../lib/share-in';
@@ -30,10 +29,8 @@ export default function BankImport() {
   useEffect(() => {
     if (!file || !acc || shared.current === file) return;
     shared.current = file;
-    new File(file)
-      .arrayBuffer()
-      .then((b) => {
-        const bytes = new Uint8Array(b);
+    readBytes(file)
+      .then((bytes) => {
         return bytes[0] === 0x25 && bytes[1] === 0x50 ? loadPdf(file) : load(bytes);
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not read this file'));

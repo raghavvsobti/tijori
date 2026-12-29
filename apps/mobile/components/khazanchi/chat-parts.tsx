@@ -1,8 +1,10 @@
 import { memo, useEffect, useMemo, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { formatMoney, type Account, type Category } from '@tijori/core';
+import { formatMoney, type Account, type Category, type CurrencyCode } from '@tijori/core';
+import { termLabel } from '../../lib/investments';
 import { shortCount, type ChatItem } from '../../lib/khazanchi/config';
+import { openFile, type FileRef } from '../../lib/khazanchi/files';
 import { blocks, type Block, type Span } from '../../lib/khazanchi/md';
 import type { Card as ChatCard } from '../../lib/khazanchi/tools';
 import { useTypewriter } from '../../lib/khazanchi/typewriter';
@@ -18,6 +20,12 @@ const GLYPHS = {
   mute: 'M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6',
   down: 'M12 5v14M5 12l7 7 7-7',
   gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.3l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2.3-1.3L14 3h-4l-.3 2.5a7 7 0 0 0-2.3 1.3l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.6l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2.3 1.3L10 21h4l.3-2.5a7 7 0 0 0 2.3-1.3l2.3 1 2-3.4-2-1.5c.1-.4.1-.9.1-1.3z',
+  plus: 'M12 5v14M5 12h14',
+  photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4M15.5 9.5h.01',
+  camera: 'M4 8h4l1.5-2.5h5L16 8h4v11H4zM12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+  close: 'M6 6l12 12M18 6L6 18',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
   newChat: 'M4 5h10M4 5v11h4v4l4-4h8V9M18 2v6M15 5h6',
 } as const;
 export type GlyphName = keyof typeof GLYPHS;
@@ -109,6 +117,9 @@ export interface CardActions {
   onCancel: (card: ChatCard) => void;
   onEdit: (card: ChatCard) => void;
   onOpenEntry: (entryId: string) => void;
+  /** Ticks or unticks one line of a list. */
+  onToggle: (card: ChatCard, row: number) => void;
+  onOpenImport: (card: ChatCard) => void;
 }
 
 function SmallButton({ label, onPress, kind = 'quiet', testID }: { label: string; onPress: () => void; kind?: 'main' | 'quiet'; testID?: string }) {
@@ -136,6 +147,7 @@ function Line({ label, value }: { label: string; value: string }) {
   );
 }
 
+const shortDate = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const niceDate = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 function Shell({ children, tone, testID }: { children: ReactNode; tone?: string | undefined; testID?: string }) {
@@ -188,6 +200,130 @@ function EntryCard({ card, a }: { card: Extract<ChatCard, { type: 'entry' }>; a:
       ) : (
         <Text style={{ fontSize: 14, color: p.sub }}>{card.status === 'edited' ? 'Opened in the form. Finish it there.' : 'Cancelled. Nothing was saved.'}</Text>
       )}
+    </Shell>
+  );
+}
+
+/** Several entries read from a file, with a tick on each line. */
+function EntriesCard({ card, a }: { card: Extract<ChatCard, { type: 'entries' }>; a: CardActions }) {
+  const { p } = useTheme();
+  const pending = card.status === 'pending';
+  const on = card.rows.filter((r) => r.on);
+  const known = card.rows.filter((r) => r.dup).length;
+  const label = [...new Set(card.rows.map((r) => r.draft.accountId))].map((id) => accountLabel(a.accounts.find((x) => x.id === id))).join(', ');
+  const sum = (kind: 'expense' | 'income') => {
+    const by = new Map<CurrencyCode, number>();
+    for (const { draft } of on) if (draft.kind === kind) by.set(draft.currency, (by.get(draft.currency) ?? 0) + draft.minor);
+    return [...by].map(([currency, minor]) => formatMoney({ minor, currency })).join(' + ');
+  };
+  const out = sum('expense');
+  const into = sum('income');
+  return (
+    <Shell testID="khazanchi.card.entries" tone={card.status === 'saved' ? p.pos : undefined}>
+      <View style={{ gap: 2 }}>
+        <Text style={{ fontSize: 17, fontWeight: '700', color: p.text }}>{card.rows.length} entries found</Text>
+        <Text style={{ fontSize: 13, color: p.sub }}>{label}</Text>
+        {known && pending ? (
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>{known === 1 ? '1 looks like it is in Tijori already, so it is not ticked.' : `${known} look like they are in Tijori already, so they are not ticked.`}</Text>
+        ) : null}
+      </View>
+      <View>
+        {card.rows.map((r, i) => {
+          const d = r.draft;
+          return (
+            <Pressable
+              key={i}
+              testID={`khazanchi.row.${i}`}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: r.on, disabled: !pending }}
+              disabled={!pending}
+              onPress={() => a.onToggle(card, i)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: i ? 0.5 : 0, borderTopColor: p.sep, opacity: r.on ? 1 : 0.5 }}
+            >
+              <View style={{ width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center', borderWidth: r.on ? 0 : 1.5, borderColor: p.sub2, backgroundColor: r.on ? p.accent : 'transparent' }}>
+                {r.on ? <Glyph name="check" size={14} width={3} color={p.onAccent} /> : null}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: p.text }}>
+                  {d.merchant || (d.kind === 'expense' ? 'Expense' : 'Income')}
+                </Text>
+                <Text numberOfLines={1} style={{ fontSize: 12, color: p.sub }}>
+                  {[shortDate(d.date), a.categories.find((c) => c.id === d.categoryId)?.name, r.dup ? 'In Tijori already' : ''].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: d.kind === 'expense' ? p.text : p.pos }}>
+                {d.kind === 'expense' ? '−' : '+'}
+                {formatMoney({ minor: d.minor, currency: d.currency })}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {out || into ? (
+        <View style={{ gap: 5, borderTopWidth: 0.5, borderTopColor: p.sep, paddingTop: 10 }}>
+          {out ? <Line label="Money out" value={out} /> : null}
+          {into ? <Line label="Money in" value={into} /> : null}
+        </View>
+      ) : null}
+      {pending ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {on.length ? <SmallButton testID="khazanchi.entries.save" kind="main" label={`Save ${on.length}`} onPress={() => a.onSave(card)} /> : null}
+          <SmallButton testID="khazanchi.entries.cancel" label="Cancel" onPress={() => a.onCancel(card)} />
+        </View>
+      ) : (
+        <Text testID="khazanchi.entries.done" style={{ fontSize: 14, fontWeight: card.status === 'saved' ? '700' : '400', color: card.status === 'saved' ? p.pos : p.sub }}>
+          {card.status === 'saved' ? `Saved ${on.length} to your ledger` : 'Cancelled. Nothing was saved.'}
+        </Text>
+      )}
+    </Shell>
+  );
+}
+
+function DepositCard({ card, a }: { card: Extract<ChatCard, { type: 'deposit' }>; a: CardActions }) {
+  const { p } = useTheme();
+  const d = card.deposit;
+  return (
+    <Shell testID="khazanchi.card.deposit" tone={card.status === 'saved' ? p.pos : undefined}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: p.sub }}>Fixed deposit</Text>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: p.text }}>{d.bank}</Text>
+        </View>
+        <Text style={{ fontSize: 20, fontWeight: '800', color: p.text }}>{formatMoney({ minor: d.amountMinor, currency: d.currency })}</Text>
+      </View>
+      <View style={{ gap: 5 }}>
+        <Line label="Rate" value={`${d.ratePct}% a year`} />
+        <Line label="Started" value={niceDate(d.startOn)} />
+        <Line label="Term" value={termLabel(d)} />
+        {d.currency === 'INR' ? <Line label="Type" value={d.type === 'Local' ? 'Resident' : d.type} /> : null}
+      </View>
+      {card.status === 'pending' ? (
+        <>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>This adds the deposit only. It does not take the money out of an account.</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <SmallButton testID="khazanchi.deposit.save" kind="main" label="Save" onPress={() => a.onSave(card)} />
+            <SmallButton label="Cancel" onPress={() => a.onCancel(card)} />
+          </View>
+        </>
+      ) : (
+        <Text style={{ fontSize: 14, fontWeight: card.status === 'saved' ? '700' : '400', color: card.status === 'saved' ? p.pos : p.sub }}>{card.status === 'saved' ? 'Saved in Deposits' : 'Cancelled. Nothing was saved.'}</Text>
+      )}
+    </Shell>
+  );
+}
+
+function ImportCard({ card, a }: { card: Extract<ChatCard, { type: 'import' }>; a: CardActions }) {
+  const { p } = useTheme();
+  const account = card.accountId ? a.accounts.find((x) => x.id === card.accountId) : undefined;
+  return (
+    <Shell testID="khazanchi.card.import">
+      <View style={{ gap: 2 }}>
+        <Text style={{ fontSize: 17, fontWeight: '700', color: p.text }}>{account ? `Import into ${accountLabel(account)}` : 'Update your funds and shares'}</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub }}>{card.about}. You see a preview before anything is saved.</Text>
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        <SmallButton testID="khazanchi.import.open" kind="main" label="Open the import" onPress={() => a.onOpenImport(card)} />
+      </View>
     </Shell>
   );
 }
@@ -247,13 +383,55 @@ function ChartCard({ card }: { card: Extract<ChatCard, { type: 'chart' }> }) {
 }
 
 export function Cards({ cards, a }: { cards: readonly ChatCard[]; a: CardActions }) {
-  return <>{cards.map((c) => (c.type === 'entry' ? <EntryCard key={c.id} card={c} a={a} /> : c.type === 'budget' ? <BudgetCard key={c.id} card={c} a={a} /> : <ChartCard key={c.id} card={c} />))}</>;
+  return (
+    <>
+      {cards.map((c) => {
+        if (c.type === 'entry') return <EntryCard key={c.id} card={c} a={a} />;
+        if (c.type === 'entries') return <EntriesCard key={c.id} card={c} a={a} />;
+        if (c.type === 'deposit') return <DepositCard key={c.id} card={c} a={a} />;
+        if (c.type === 'import') return <ImportCard key={c.id} card={c} a={a} />;
+        if (c.type === 'budget') return <BudgetCard key={c.id} card={c} a={a} />;
+        return <ChartCard key={c.id} card={c} />;
+      })}
+    </>
+  );
 }
 
 // ---------- bubbles ----------
 
-export const UserBubble = memo(function UserBubble({ text }: { text: string }) {
+/** One attached file: a small picture for a photo, an icon and the name for the rest. */
+export function FileChip({ file, uri, onRemove }: { file: FileRef; uri?: string | undefined; onRemove?: () => void }) {
   const { p } = useTheme();
+  const image = file.kind === 'image' && uri;
+  return (
+    <View testID="khazanchi.file" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 240, padding: 6, paddingRight: 12, borderRadius: 14, backgroundColor: p.card, borderWidth: 1, borderColor: p.line }}>
+      <View style={{ width: 36, height: 36, borderRadius: 9, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: p.fill }}>
+        {image ? <Image source={{ uri }} style={{ width: 36, height: 36 }} resizeMode="cover" /> : <Glyph name={file.kind === 'image' ? 'photo' : 'file'} size={18} color={p.sub} />}
+      </View>
+      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: '600', color: p.text }}>
+        {file.name}
+      </Text>
+      {onRemove ? (
+        <Pressable testID="khazanchi.file.remove" accessibilityLabel={`Remove ${file.name}`} hitSlop={12} onPress={onRemove}>
+          <Glyph name="close" size={15} color={p.sub} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export const UserBubble = memo(function UserBubble({ text, files }: { text: string; files?: readonly FileRef[] | undefined }) {
+  const { p } = useTheme();
+  if (files?.length) {
+    return (
+      <View style={{ alignItems: 'flex-end', gap: 6 }}>
+        {files.map((f) => (
+          <FileChip key={f.id} file={f} uri={openFile(f.id)?.uri} />
+        ))}
+        <UserBubble text={text} />
+      </View>
+    );
+  }
   return (
     <View style={{ alignSelf: 'flex-end', maxWidth: '86%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, borderBottomRightRadius: 6, backgroundColor: p.accent }}>
       <Text selectable style={{ fontSize: 16, lineHeight: 22, color: p.onAccent }}>

@@ -6,6 +6,7 @@ import { holdingLines } from '../invest-export';
 import { BUDGETS_KEY, usePersisted, type Budget } from '../persisted';
 import { useNetWorth } from '../use-networth';
 import { useUpcoming } from '../use-upcoming';
+import { openFiles } from './files';
 import type { Book } from './tools';
 
 /**
@@ -34,6 +35,7 @@ export function useBook(): () => Book {
       deposits: c.holdings.deposits,
       netWorth: c.byCurrency,
       upcoming: c.upcoming,
+      files: openFiles(),
     };
   }, []);
 }

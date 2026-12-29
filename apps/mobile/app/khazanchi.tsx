@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Modal, Platform, Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { ActivityIndicator, FlatList, Modal, Platform, Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Entry } from '@tijori/core';
-import { AnswerBubble, Glyph, LiveBubble, UserBubble, type CardActions } from '../components/khazanchi/chat-parts';
+import { AnswerBubble, FileChip, Glyph, LiveBubble, UserBubble, type CardActions } from '../components/khazanchi/chat-parts';
 import { KhazanchiLogo, type LogoState } from '../components/khazanchi/logo';
 import { ModelList } from '../components/khazanchi/model-list';
 import { Text, TextInput } from '../components/text';
@@ -14,21 +14,30 @@ import { nowLocal } from '../lib/clock';
 import { tapHaptic } from '../lib/haptic';
 import { newId } from '../lib/ids';
 import { KHAZANCHI_CHAT_KEY, KHAZANCHI_MODELS_KEY, historyFor, trimChat, type ChatItem, type ModelCache } from '../lib/khazanchi/config';
+import { LockedFile, openPicked, pick, type PickFrom, type Picked } from '../lib/khazanchi/attach';
 import { ask } from '../lib/khazanchi/engine';
+import { closeFiles, keepOpen, type OpenFile } from '../lib/khazanchi/files';
 import { getKey } from '../lib/khazanchi/keys';
 import { aiFetch } from '../lib/khazanchi/net';
 import { listModels, pickDefault } from '../lib/khazanchi/providers';
 import { sayAloud, stopSpeaking } from '../lib/khazanchi/speak';
-import type { Card as ChatCard } from '../lib/khazanchi/tools';
+import type { Card as ChatCard, EntryDraft } from '../lib/khazanchi/tools';
 import { AiError, PROVIDERS, providerName, type ProviderId } from '../lib/khazanchi/types';
 import { useBook } from '../lib/khazanchi/use-book';
 import { useConfig } from '../lib/khazanchi/use-config';
 import { canListen, listen, stopListening } from '../lib/khazanchi/voice';
+import { DEPOSITS_KEY, type Deposit } from '../lib/investments';
 import { BUDGETS_KEY, readJson, usePersisted, writeJson, type Budget } from '../lib/persisted';
 import { USER_NAME_KEY } from '../lib/simple-mode';
 import { useTheme } from '../lib/theme';
 
-const IDEAS = ['How much did I spend this month?', 'Add 45 for car wash', 'Where does most of my money go?', 'How are my investments doing?', 'Help me plan to save 20,000 in 6 months'];
+/** Opens the file sheet instead of asking something. */
+const READ_IDEA = 'Read my statement or a screenshot';
+const IDEAS = ['How much did I spend this month?', 'Add 45 for car wash', READ_IDEA, 'How are my investments doing?', 'Help me plan to save 20,000 in 6 months'];
+
+const MAX_FILES = 4;
+/** What a file sent with no words asks for. */
+const FILE_QUESTION = 'Read this and tell me what it is and what you can do with it.';
 
 interface Live {
   text: string;
@@ -59,6 +68,14 @@ export default function Khazanchi() {
   const [heard, setHeard] = useState('');
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [voiceMode, setVoiceMode] = useState(false);
+  /** Files picked for the next question. */
+  const [files, setFiles] = useState<OpenFile[]>([]);
+  const [attach, setAttach] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [locked, setLocked] = useState<Picked | null>(null);
+  const [password, setPassword] = useState('');
+  const filesRef = useRef(files);
+  filesRef.current = files;
 
   const list = useRef<FlatList<ChatItem>>(null);
   const stick = useRef(true);
@@ -88,6 +105,49 @@ export default function Khazanchi() {
       };
     }, []),
   );
+
+  /** Opens picked files one by one. A PDF with a password waits for it in a box above the text field. */
+  const take = useCallback(async (picked: readonly Picked[], pass = '') => {
+    setOpening(true);
+    setNote('');
+    for (const f of picked) {
+      try {
+        const opened = await openPicked(f, pass);
+        setFiles((all) => (all.length < MAX_FILES ? [...all, opened] : all));
+        setLocked(null);
+        setPassword('');
+      } catch (e) {
+        if (e instanceof LockedFile) {
+          setLocked(f);
+          if (pass) setNote(e.message);
+        } else setNote(e instanceof Error ? e.message : 'Could not read this file.');
+      }
+    }
+    setOpening(false);
+  }, []);
+
+  const add = async (from: PickFrom) => {
+    setAttach(false);
+    if (filesRef.current.length >= MAX_FILES) {
+      setNote(`You can attach ${MAX_FILES} files to one question.`);
+      return;
+    }
+    try {
+      const got = await pick(from, MAX_FILES - filesRef.current.length);
+      if (got.length) await take(got);
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : 'Could not open this file.');
+    }
+  };
+
+  // A file sent here from "What is this?" after a share.
+  const shared = useLocalSearchParams<{ file?: string; name?: string; mime?: string }>();
+  const taken = useRef('');
+  useEffect(() => {
+    if (!shared.file || taken.current === shared.file) return;
+    taken.current = shared.file;
+    void take([{ uri: shared.file, name: shared.name ?? 'file', mime: shared.mime ?? '' }]);
+  }, [shared.file, shared.mime, shared.name, take]);
 
   const flushRef = useRef<() => void>(() => undefined);
   useEffect(
@@ -154,7 +214,8 @@ export default function Khazanchi() {
 
   const send = useCallback(
     async (raw: string, o: { voice?: boolean; again?: boolean } = {}) => {
-      const q = raw.trim();
+      const sent = o.again ? [] : filesRef.current;
+      const q = raw.trim() || (sent.length ? FILE_QUESTION : '');
       if (!q || abort.current) return;
       const c = configRef.current;
       const apiKey = await getKey(c.provider);
@@ -168,7 +229,11 @@ export default function Khazanchi() {
       flush();
       // Asking again after a failure reuses the question that is already on screen.
       const kept = o.again ? itemsRef.current.filter((i, n, all) => !(n === all.length - 1 && i.failed)) : itemsRef.current;
-      const asked: ChatItem[] = o.again ? [...kept] : trimChat([...kept, { id: newId('kq'), role: 'user', text: q, at: nowLocal(), ...(o.voice ? { voice: true } : {}) }]);
+      const asked: ChatItem[] = o.again
+        ? [...kept]
+        : trimChat([...kept, { id: newId('kq'), role: 'user', text: q, at: nowLocal(), ...(sent.length ? { files: sent.map(({ id, name: file, kind }) => ({ id, name: file, kind })) } : {}), ...(o.voice ? { voice: true } : {}) }]);
+      sent.forEach(keepOpen);
+      if (sent.length) setFiles([]);
       itemsRef.current = asked;
       saveItems(asked);
       setInput('');
@@ -207,7 +272,8 @@ export default function Khazanchi() {
           onCards: (cards) => setLive((l) => (l ? { ...l, cards: [...l.cards, ...cards] } : l)),
         });
         const item: ChatItem = { id: newId('ka'), role: 'assistant', text: answer.text, at: nowLocal(), cards: answer.cards, usage: answer.usage, model: usedModel, ...(o.voice ? { voice: true } : {}) };
-        setLive((l) => (l ? { ...l, text: answer.text, status: null, done: item } : l));
+        // The cards on screen may have been saved while the answer was still arriving, so those are the ones to keep.
+        setLive((l) => (l ? { ...l, text: answer.text, status: null, done: { ...item, cards: l.cards } } : l));
         if (answer.text && (o.voice || c.speak || handsFree.current)) speak(item, () => handsFree.current && hearRef.current());
         // Only a card and no words: nothing to read aloud, so voice mode goes straight back to listening.
         else if (handsFree.current) setTimeout(() => handsFree.current && hearRef.current(), 600);
@@ -289,8 +355,36 @@ export default function Khazanchi() {
       const next = itemsRef.current.map((i) => (i.cards?.some((c) => c.id === id) ? { ...i, cards: i.cards.map((c) => (c.id === id ? ({ ...c, ...patch } as ChatCard) : c)) } : i));
       itemsRef.current = next;
       saveItems(next);
+      // A card in the answer that is still arriving. Without this a second tap on Save would add the entry twice.
+      const fix = (cards: ChatCard[]) => cards.map((c) => (c.id === id ? ({ ...c, ...patch } as ChatCard) : c));
+      setLive((l) => (l?.cards.some((c) => c.id === id) ? { ...l, cards: fix(l.cards), ...(l.done ? { done: { ...l.done, cards: fix(l.done.cards ?? []) } } : {}) } : l));
     },
     [saveItems],
+  );
+
+  /** Saves one entry the person approved. Returns its id, or null when the account is gone. */
+  const saveDraft = useCallback(
+    (d: EntryDraft): string | null => {
+      const account = accounts.find((x) => x.id === d.accountId);
+      if (!account) return null;
+      const today = nowLocal().slice(0, 10);
+      const entry: Entry = {
+        id: newId('ent'),
+        accountId: account.id,
+        kind: d.kind,
+        money: { minor: d.kind === 'expense' ? -d.minor : d.minor, currency: account.currency },
+        occurredAt: d.date === today ? nowLocal() : `${d.date}T12:00`,
+        source: 'manual',
+        categoryId: d.categoryId,
+        ...(d.merchant ? { merchant: d.merchant } : {}),
+        ...(d.note ? { note: d.note } : {}),
+      };
+      // Same rule as the New log form: a past entry behind a balance update is already inside that balance, except on cards.
+      if (d.date === today) addEntry(entry);
+      else addPastEntry(entry, !!anchorAfter(store.entries(), account.id, entry.occurredAt) && account.kind !== 'card');
+      return entry.id;
+    },
+    [accounts, addEntry, addPastEntry, store],
   );
 
   const actions: CardActions = useMemo(
@@ -306,29 +400,30 @@ export default function Khazanchi() {
           tapHaptic();
           return;
         }
+        if (card.type === 'deposit') {
+          writeJson(settings, DEPOSITS_KEY, [...readJson<Deposit[]>(settings, DEPOSITS_KEY, []), { ...card.deposit, id: newId('dep') }]);
+          patchCard(card.id, { status: 'saved' });
+          tapHaptic();
+          return;
+        }
+        if (card.type === 'entries') {
+          const on = card.rows.filter((r) => r.on);
+          if (on.some((r) => !accounts.some((x) => x.id === r.draft.accountId))) {
+            setNote('That account is no longer in Tijori. Ask Khazanchi again.');
+            return;
+          }
+          patchCard(card.id, { status: 'saved' });
+          for (const r of on) saveDraft(r.draft);
+          tapHaptic();
+          return;
+        }
         if (card.type !== 'entry') return;
-        const d = card.draft;
-        const account = accounts.find((x) => x.id === d.accountId);
-        if (!account) {
+        const id = saveDraft(card.draft);
+        if (!id) {
           setNote('That account is no longer in Tijori. Ask Khazanchi again.');
           return;
         }
-        const today = nowLocal().slice(0, 10);
-        const entry: Entry = {
-          id: newId('ent'),
-          accountId: account.id,
-          kind: d.kind,
-          money: { minor: d.kind === 'expense' ? -d.minor : d.minor, currency: account.currency },
-          occurredAt: d.date === today ? nowLocal() : `${d.date}T12:00`,
-          source: 'manual',
-          categoryId: d.categoryId,
-          ...(d.merchant ? { merchant: d.merchant } : {}),
-          ...(d.note ? { note: d.note } : {}),
-        };
-        // Same rule as the New log form: a past entry behind a balance update is already inside that balance, except on cards.
-        if (d.date === today) addEntry(entry);
-        else addPastEntry(entry, !!anchorAfter(store.entries(), account.id, entry.occurredAt) && account.kind !== 'card');
-        patchCard(card.id, { status: 'saved', entryId: entry.id });
+        patchCard(card.id, { status: 'saved', entryId: id });
         tapHaptic();
       },
       onCancel: (card) => patchCard(card.id, { status: 'cancelled' }),
@@ -339,8 +434,16 @@ export default function Khazanchi() {
         router.push({ pathname: '/add-log', params: { kind: d.kind, account: d.accountId, category: d.categoryId, amount: (d.minor / 100).toFixed(2), date: d.date, ...(d.merchant ? { merchant: d.merchant } : {}) } });
       },
       onOpenEntry: (entryId) => router.push({ pathname: '/entry', params: { id: entryId } }),
+      onToggle: (card, row) => {
+        if (card.type === 'entries') patchCard(card.id, { rows: card.rows.map((r, i) => (i === row ? { ...r, on: !r.on } : r)) });
+      },
+      onOpenImport: (card) => {
+        if (card.type !== 'import') return;
+        if (card.what === 'cas') router.push({ pathname: '/cas-import', params: { uri: card.uri } });
+        else router.push({ pathname: '/bank-import', params: { id: card.accountId, file: card.uri } });
+      },
     }),
-    [accounts, addEntry, addPastEntry, categories, patchCard, router, settings, store],
+    [accounts, categories, patchCard, router, saveDraft, settings],
   );
 
   const onSpeak = useCallback(
@@ -372,6 +475,9 @@ export default function Khazanchi() {
     setLive(null);
     itemsRef.current = [];
     saveItems([]);
+    closeFiles();
+    setFiles([]);
+    setLocked(null);
     setNote('');
   };
 
@@ -379,7 +485,7 @@ export default function Khazanchi() {
   const modelName = readJson<ModelCache>(settings, KHAZANCHI_MODELS_KEY, {})[config.provider]?.models.find((m) => m.id === model)?.name ?? model;
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
   const mic = canListen();
-  const typed = input.trim().length > 0;
+  const typed = input.trim().length > 0 || files.length > 0;
 
   const round = (onPress: () => void, child: ReactNode, o: { label: string; fill?: string | undefined; testID?: string } = { label: '' }) => (
     <Pressable
@@ -418,7 +524,7 @@ export default function Khazanchi() {
           testID="khazanchi.list"
           data={items}
           keyExtractor={(i) => i.id}
-          renderItem={({ item }) => (item.role === 'user' ? <UserBubble text={item.text} /> : <AnswerBubble item={item} a={actions} onSpeak={onSpeak} onRetry={retry} speaking={speakingId === item.id} />)}
+          renderItem={({ item }) => (item.role === 'user' ? <UserBubble text={item.text} files={item.files} /> : <AnswerBubble item={item} a={actions} onSpeak={onSpeak} onRetry={retry} speaking={speakingId === item.id} />)}
           contentContainerStyle={{ padding: 16, gap: 16, flexGrow: 1 }}
           onScroll={onScroll}
           scrollEventThrottle={32}
@@ -448,7 +554,7 @@ export default function Khazanchi() {
                     {IDEAS.map((idea) => (
                       <Pressable
                         key={idea}
-                        onPress={() => void send(idea)}
+                        onPress={() => (idea === READ_IDEA ? setAttach(true) : void send(idea))}
                         style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, backgroundColor: p.card, borderWidth: 1, borderColor: p.line, opacity: pressed ? 0.6 : 1 })}
                       >
                         <Text style={{ fontSize: 15, color: p.text }}>{idea}</Text>
@@ -500,7 +606,58 @@ export default function Khazanchi() {
           </Pressable>
         ) : null}
 
+        {locked ? (
+          <View testID="khazanchi.locked" style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8 }}>
+            <Text style={{ fontSize: 14, color: p.text }}>{`"${locked.name}" has a password. It opens on this ${Platform.OS === 'web' ? 'computer' : 'phone'} only. The password is not sent.`}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TextInput
+                testID="khazanchi.password"
+                value={password}
+                onChangeText={setPassword}
+                placeholder="PDF password"
+                placeholderTextColor={p.sub2}
+                secureTextEntry
+                autoCapitalize="none"
+                onSubmitEditing={() => password.trim() && void take([locked], password.trim())}
+                style={[{ flex: 1, height: 42, borderRadius: 13, paddingHorizontal: 14, fontSize: 16, color: p.text, backgroundColor: p.card, borderWidth: 1, borderColor: p.line }, noOutline]}
+              />
+              <Pressable
+                testID="khazanchi.unlock"
+                disabled={!password.trim() || opening}
+                onPress={() => void take([locked], password.trim())}
+                style={{ height: 42, paddingHorizontal: 18, borderRadius: 13, justifyContent: 'center', backgroundColor: password.trim() ? p.accent : p.off }}
+              >
+                <Text style={{ fontSize: 15, fontWeight: '700', color: p.onAccent }}>Open</Text>
+              </Pressable>
+              {round(
+                () => {
+                  setLocked(null);
+                  setPassword('');
+                  setNote('');
+                },
+                <Glyph name="close" size={16} color={p.sub} />,
+                { label: 'Do not open this file' },
+              )}
+            </View>
+          </View>
+        ) : null}
+
+        {files.length || opening ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingTop: 8, alignItems: 'center' }}>
+            {files.map((f) => (
+              <FileChip key={f.id} file={f} uri={f.uri} onRemove={() => setFiles((all) => all.filter((x) => x.id !== f.id))} />
+            ))}
+            {opening ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 8 }}>
+                <ActivityIndicator color={p.sub} />
+                <Text style={{ fontSize: 14, color: p.sub }}>Opening the file</Text>
+              </View>
+            ) : null}
+          </ScrollView>
+        ) : null}
+
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: insets.bottom + 10, borderTopWidth: 0.5, borderTopColor: p.sep, backgroundColor: p.bg }}>
+          <View style={{ height: 46, justifyContent: 'center' }}>{round(() => setAttach(true), <Glyph name="plus" size={22} color={p.text} />, { label: 'Attach a file or photo', fill: p.fill, testID: 'khazanchi.attach' })}</View>
           <View style={{ flex: 1, minHeight: 46, maxHeight: 130, borderRadius: 23, paddingHorizontal: 16, paddingVertical: 4, justifyContent: 'center', backgroundColor: p.card, borderWidth: 1, borderColor: listening ? p.accent : p.line }}>
             {listening ? (
               <Text testID="khazanchi.heard" style={{ fontSize: 16, lineHeight: 22, paddingVertical: 8, color: heard ? p.text : p.sub }}>
@@ -511,7 +668,7 @@ export default function Khazanchi() {
                 testID="khazanchi.input"
                 value={input}
                 onChangeText={setInput}
-                placeholder="Ask, or say what to add"
+                placeholder={files.length ? 'What should I do with it?' : 'Ask, or say what to add'}
                 placeholderTextColor={p.sub2}
                 multiline
                 rows={1}
@@ -536,6 +693,40 @@ export default function Khazanchi() {
               : round(hear, <Glyph name="mic" color={p.onAccent} />, { label: 'Speak', fill: p.accent, testID: 'khazanchi.mic' })}
         </View>
       </AvoidKeyboard>
+
+      <Modal visible={attach} transparent animationType="fade" onRequestClose={() => setAttach(false)}>
+        <Pressable onPress={() => setAttach(false)} style={{ flex: 1, backgroundColor: p.scrim, justifyContent: 'flex-end' }}>
+          <Pressable testID="khazanchi.attach.sheet" onPress={() => undefined} style={{ margin: 12, marginBottom: insets.bottom + 12, borderRadius: 26, padding: 14, gap: 4, backgroundColor: p.bg, borderWidth: 0.5, borderColor: p.line }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: p.text, padding: 4 }}>Show Khazanchi a file</Text>
+            {(
+              [
+                { from: 'photos', icon: 'photo', title: 'Photo or screenshot', hint: 'A receipt, a payment, a bank screen' },
+                ...(Platform.OS === 'web' ? [] : [{ from: 'camera', icon: 'camera', title: 'Take a photo', hint: 'A paper bill or a printed page' }]),
+                { from: 'files', icon: 'file', title: 'PDF, Excel or CSV', hint: 'A bank or card statement, a report' },
+              ] as { from: PickFrom; icon: 'photo' | 'camera' | 'file'; title: string; hint: string }[]
+            ).map((x) => (
+              <Pressable
+                key={x.from}
+                testID={`khazanchi.attach.${x.from}`}
+                accessibilityRole="button"
+                onPress={() => void add(x.from)}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11, paddingHorizontal: 4, opacity: pressed ? 0.6 : 1 })}
+              >
+                <View style={{ width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: p.fill }}>
+                  <Glyph name={x.icon} color={p.text} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 16, fontWeight: '600', color: p.text }}>{x.title}</Text>
+                  <Text style={{ fontSize: 13, color: p.sub }}>{x.hint}</Text>
+                </View>
+              </Pressable>
+            ))}
+            <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, padding: 4 }}>
+              What is in the file goes to {providerName(config.provider)} with your key, so it can be read. The chat keeps only the file name. Nothing is added to Tijori until you tap Save.
+            </Text>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal visible={picker} transparent animationType="fade" onRequestClose={() => setPicker(false)}>
         <Pressable onPress={() => setPicker(false)} style={{ flex: 1, backgroundColor: p.scrim, justifyContent: 'flex-end' }}>

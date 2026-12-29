@@ -1,6 +1,7 @@
 import type { Settings } from '@tijori/capture';
 import { readJson, writeJson } from '../persisted';
 import type { Card } from './tools';
+import { fileNote, openFile, type FileRef } from './files';
 import type { ModelInfo, ProviderId, Turn, Usage } from './types';
 
 /** How Khazanchi is set up on this phone. Never synced and never in a backup. */
@@ -76,6 +77,8 @@ export interface ChatItem {
   text: string;
   at: string;
   cards?: Card[];
+  /** Files that came with the question. Only their names are saved. */
+  files?: FileRef[];
   usage?: Usage;
   /** Which model answered. */
   model?: string;
@@ -89,7 +92,13 @@ export const KEEP_ITEMS = 80;
 /** How many earlier messages go back to the model with each question. More costs more with every message. */
 export const HISTORY_ITEMS = 14;
 
+const stateOf = (status: string): string => (status === 'saved' ? 'saved it' : status === 'cancelled' ? 'cancelled it' : 'has not saved it yet');
+
 function cardNote(c: Card): string {
+  if (c.type === 'entries')
+    return c.status === 'saved' ? `[You showed a list of ${c.rows.length} entries. The user saved ${c.rows.filter((r) => r.on).length} of them.]` : `[You showed a list of ${c.rows.length} entries. The user ${stateOf(c.status)}.]`;
+  if (c.type === 'deposit') return `[You showed a deposit card: ${c.deposit.bank} ${c.deposit.currency} ${(c.deposit.amountMinor / 100).toFixed(2)}. The user ${stateOf(c.status)}.]`;
+  if (c.type === 'import') return `[You showed a button that opens the import screen for "${c.name}".]`;
   if (c.type === 'chart') return `[You showed a chart: ${c.title}]`;
   if (c.type === 'budget') return `[You showed a budget card. The user ${c.status === 'saved' ? 'saved it' : c.status === 'cancelled' ? 'cancelled it' : 'has not saved it yet'}.]`;
   const what = `${c.draft.kind} ${c.draft.currency} ${(c.draft.minor / 100).toFixed(2)}${c.draft.merchant ? ` at ${c.draft.merchant}` : ''} on ${c.draft.date}`;
@@ -99,10 +108,15 @@ function cardNote(c: Card): string {
 
 /** Earlier messages as plain text for the model, oldest first. Cards become one line each, so it knows what was saved. */
 export function historyFor(items: readonly ChatItem[], max = HISTORY_ITEMS): Turn[] {
-  return items
-    .filter((i) => !i.failed)
-    .slice(-max)
-    .map((i) => ({ role: i.role, text: [i.text.trim(), ...(i.cards ?? []).map(cardNote)].filter(Boolean).join('\n') }))
+  const kept = items.filter((i) => !i.failed).slice(-max);
+  const last = kept[kept.length - 1];
+  // Only the newest pictures go again with a follow-up question. Sending all of them each time costs too much.
+  const pictured = [...kept].reverse().find((i) => i.files?.some((f) => openFile(f.id)?.media));
+  return kept
+    .map((i): Turn => {
+      const media = i === pictured ? (i.files ?? []).flatMap((f) => openFile(f.id)?.media ?? []) : [];
+      return { role: i.role, text: [...(i.files ?? []).map((f) => fileNote(f, i === last)), i.text.trim(), ...(i.cards ?? []).map(cardNote)].filter(Boolean).join('\n'), ...(media.length ? { media } : {}) };
+    })
     .filter((t) => t.text);
 }
 

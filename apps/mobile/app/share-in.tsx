@@ -169,6 +169,19 @@ export default function ShareIn() {
             ))}
           </Card>
 
+          <Card>
+            <Row
+              testID="share-in.khazanchi"
+              icon="doc"
+              iconTone="gray"
+              title="Ask Khazanchi about it"
+              meta="Your AI assistant reads it. The file goes to the AI you set up"
+              chevron
+              onPress={() => router.replace({ pathname: '/khazanchi', params: { file: read.file.uri, name: read.file.name, mime: read.file.mime } })}
+              last
+            />
+          </Card>
+
           {invalid ? (
             <Card style={{ padding: 16 }}>
               <Text testID="share-in.invalid" style={{ fontSize: 15, lineHeight: 21, color: p.neg }}>
@@ -247,7 +260,7 @@ export default function ShareIn() {
 
           {!invalid && choice === 'cas' ? <PrimaryButton testID="share-in.cas" label="Import the CAS" onPress={() => router.replace({ pathname: '/cas-import', params: { uri: read.file.uri } })} /> : null}
 
-          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, marginHorizontal: 16 }}>Tijori reads the file on your phone. Nothing is uploaded.</Text>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: p.sub, marginHorizontal: 16 }}>Tijori reads the file on your phone. It is uploaded only if you ask Khazanchi.</Text>
         </>
       )}
     </SheetScreen>

@@ -1,11 +1,12 @@
 import { failure, readEvents } from './sse';
-import { AiError, type FetchLike, type FetchResponse, type ModelInfo, type ProviderId, type Reply, type Session, type StartOptions, type ToolCall, type ToolDef, type Turn, type Usage } from './types';
+import { AiError, type FetchLike, type FetchResponse, type Media, type ModelInfo, type ProviderId, type Reply, type Session, type StartOptions, type ToolCall, type ToolDef, type Turn, type Usage } from './types';
 
 type Init = NonNullable<Parameters<FetchLike>[1]>;
 type Obj = Record<string, unknown>;
 
 const JSON_HEADERS = { 'content-type': 'application/json' };
-const MAX_OUT = 4096;
+// Room for a list of about 40 entries read from a statement.
+const MAX_OUT = 8192;
 
 const isAbort = (e: unknown): boolean => (e as { name?: string } | null)?.name === 'AbortError';
 
@@ -51,8 +52,10 @@ async function claudeModels(key: string, fetch: FetchLike): Promise<ModelInfo[]>
   return (j.data ?? []).map((m) => ({ id: m.id, name: m.display_name ?? m.id }));
 }
 
+const claudeMedia = (m: Media): Obj => ({ type: m.mime === 'application/pdf' ? 'document' : 'image', source: { type: 'base64', media_type: m.mime, data: m.data } });
+
 function claudeStart(o: StartOptions): Session {
-  const messages: Obj[] = clean(o.history).map((t) => ({ role: t.role, content: t.text }));
+  const messages: Obj[] = clean(o.history).map((t) => ({ role: t.role, content: t.media?.length ? [...t.media.map(claudeMedia), { type: 'text', text: t.text }] : t.text }));
   return {
     async send(onText) {
       const body = {
@@ -143,7 +146,7 @@ export function geminiTtsModels(raw: readonly GeminiModel[]): ModelInfo[] {
 }
 
 function geminiStart(o: StartOptions): Session {
-  const contents: Obj[] = clean(o.history).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.text }] }));
+  const contents: Obj[] = clean(o.history).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [...(t.media ?? []).map((m) => ({ inlineData: { mimeType: m.mime, data: m.data } })), { text: t.text }] }));
   return {
     async send(onText) {
       const body = {
@@ -261,8 +264,14 @@ async function grokModels(key: string, fetch: FetchLike): Promise<ModelInfo[]> {
     .map(grokInfo);
 }
 
+function grokContent(t: Turn): unknown {
+  if (!t.media?.length) return t.text;
+  if (t.media.some((m) => !m.mime.startsWith('image/'))) throw new AiError('Grok cannot read a scanned PDF. Attach a screenshot of the page, or switch to Claude or Gemini at the top.');
+  return [...t.media.map((m) => ({ type: 'image_url', image_url: { url: `data:${m.mime};base64,${m.data}` } })), { type: 'text', text: t.text }];
+}
+
 function grokStart(o: StartOptions): Session {
-  const messages: Obj[] = [{ role: 'system', content: o.system }, ...clean(o.history).map((t) => ({ role: t.role, content: t.text }))];
+  const messages: Obj[] = [{ role: 'system', content: o.system }, ...clean(o.history).map((t) => ({ role: t.role, content: grokContent(t) }))];
   return {
     async send(onText) {
       const body = {

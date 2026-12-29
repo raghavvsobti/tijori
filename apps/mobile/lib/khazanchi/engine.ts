@@ -1,5 +1,5 @@
 import { start } from './providers';
-import { TOOLS, runTool, systemPrompt, toolLabel, type Book, type Card } from './tools';
+import { runTool, toolsFor, systemPrompt, toolLabel, type Book, type Card } from './tools';
 import type { FetchLike, ProviderId, Turn, Usage } from './types';
 
 export interface AskOptions {
@@ -29,15 +29,18 @@ export interface Answer {
 
 /** The model may ask for tools, read the results, and ask again. This many rounds, then it must answer. */
 const MAX_ROUNDS = 6;
+/** A long statement is read in parts, so files get more rounds. */
+const MAX_ROUNDS_FILES = 12;
 
 /** Answers one question: sends it, runs the tools the model asks for, and streams the words back. */
 export async function ask(o: AskOptions): Promise<Answer> {
+  const withFiles = !!o.book().files?.length;
   const session = start(o.provider, {
     key: o.key,
     model: o.model,
     system: systemPrompt(o.book(), { ...(o.userName ? { userName: o.userName } : {}), ...(o.voice ? { voice: true } : {}) }),
     history: o.history,
-    tools: TOOLS,
+    tools: toolsFor(o.book()),
     fetch: o.fetch,
     ...(o.signal ? { signal: o.signal } : {}),
   });
@@ -48,7 +51,7 @@ export async function ask(o: AskOptions): Promise<Answer> {
     text += chunk;
     o.onText(chunk);
   };
-  for (let round = 0; round < MAX_ROUNDS; round++) {
+  for (let round = 0; round < (withFiles ? MAX_ROUNDS_FILES : MAX_ROUNDS); round++) {
     o.onStatus(round === 0 ? 'Thinking' : 'Reading the numbers');
     let first = true;
     const reply = await session.send((chunk) => {

@@ -39,10 +39,17 @@ export interface Usage {
   output: number;
 }
 
+/** A photo or a scanned PDF the model looks at, as base64. */
+export interface Media {
+  mime: string;
+  data: string;
+}
+
 /** One earlier message, as plain text. */
 export interface Turn {
   role: 'user' | 'assistant';
   text: string;
+  media?: Media[];
 }
 
 export interface Reply {
