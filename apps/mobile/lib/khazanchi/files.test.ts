@@ -73,7 +73,7 @@ describe('files in the chat', () => {
     const items: ChatItem[] = [
       {id:'legacy', role:'user', text:'LEGACY_PRIVATE', at:''},
       user('1','CLAUDE_PRIVATE',[photo,text]),
-      {id:'2', role:'assistant', provider:'claude', text:'PRIVATE_ANSWER', at:''},
+      {id:'2', role:'assistant', provider:'claude', text:'PRIVATE_ANSWER', at:'', cards:[{type:'entry', id:'prior-card', status:'saved', draft:{kind:'expense', minor:4500, currency:'AED', accountId:'liv', categoryId:'food', merchant:'OLD_MERCHANT', date:'2026-12-22'}}]},
       user('3','Neutral follow-up',undefined,'gemini'),
     ];
     const context = requestContext(items, 'gemini', () => book({files:[photo,text]}));
@@ -85,9 +85,10 @@ describe('files in the chat', () => {
     await askEngine({provider:'gemini', key:'dummy', model:'m', ...context, fetch, onText:()=>{}, onStatus:()=>{}, onCards:()=>{}});
     const payload = bodies.join('\n');
     expect(payload).toContain('Neutral follow-up');
-    for (const marker of ['LEGACY_PRIVATE','CLAUDE_PRIVATE','PRIVATE_ANSWER','QUJD','dec.csv','pay.png','read_file']) expect(payload).not.toContain(marker);
+    for (const marker of ['LEGACY_PRIVATE','CLAUDE_PRIVATE','PRIVATE_ANSWER','OLD_MERCHANT','QUJD','dec.csv','pay.png','read_file']) expect(payload).not.toContain(marker);
     const back = requestContext([...items,user('4','Back to Claude')], 'claude', () => book({files:[photo,text]}));
     expect(JSON.stringify(back.history)).toContain('PRIVATE_ANSWER');
+    expect(JSON.stringify(back.history)).toContain('OLD_MERCHANT');
     expect(JSON.stringify(back.history)).not.toContain('Neutral follow-up');
     expect(JSON.stringify(back.history)).not.toContain('QUJD');
     expect(back.book().files).toEqual([]);
