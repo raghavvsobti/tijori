@@ -5,7 +5,7 @@ import { PART_SIZE, closeFiles, fileNote, keepOpen, openFile, partsOf, rowsToTex
 import { ask as askEngine } from './engine';
 import { start } from './providers';
 import { runTool, systemPrompt, toolsFor, type Book, type Card } from './tools';
-import type { FetchLike } from './types';
+import type { FetchLike, ProviderId } from './types';
 
 const accounts: Account[] = [
   { id: 'liv', profileId: 'me', currency: 'AED', kind: 'bank', institution: 'Liv', last4: '4821', smsSenders: [] },
