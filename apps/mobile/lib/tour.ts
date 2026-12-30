@@ -1,3 +1,4 @@
+import { PLAY_BUILD } from './distribution';
 import type { IconName, Tone } from './theme';
 
 /** The words of the tour, the guide and the Home tips. Screens only draw what is listed here. */
@@ -21,18 +22,18 @@ export const TOUR: TourSlide[] = [
     id: 'welcome',
     eyebrow: 'Welcome',
     title: 'Your money, in one safe',
-    body: 'Tijori keeps every account, card, bill and investment in one place. All of it stays on this phone.',
+    body: PLAY_BUILD ? 'Tijori keeps your records on this phone, with optional sync and AI features.' : 'Tijori keeps every account, card, bill and investment in one place. All of it stays on this phone.',
     points: [
-      { icon: 'sms', tone: 'green', text: 'Reads bank SMS, so spends log themselves' },
-      { icon: 'lock', tone: 'blue', text: 'No account, no server, no upload' },
+      { icon: 'sms', tone: 'green', text: PLAY_BUILD ? 'Paste a bank alert or import a statement' : 'Reads bank SMS, so spends log themselves' },
+      { icon: 'lock', tone: 'blue', text: PLAY_BUILD ? 'No SMS inbox access' : 'No account, no server, no upload' },
       { icon: 'check', tone: 'orange', text: 'You approve what gets saved' },
     ],
   },
   {
     id: 'capture',
     eyebrow: 'Step 1',
-    title: 'Spends log themselves',
-    body: 'A bank SMS arrives. Tijori reads the amount, the shop and the account, then asks you for a category.',
+    title: PLAY_BUILD ? 'Add a spend' : 'Spends log themselves',
+    body: PLAY_BUILD ? 'Paste a bank alert in Add expense or income, then review the fields before saving.' : 'A bank SMS arrives. Tijori reads the amount, the shop and the account, then asks you for a category.',
     points: [
       { icon: 'tag', tone: 'orange', text: 'Pick a category with one tap' },
       { icon: 'check', tone: 'green', text: 'Turn on Always use to teach it for next time' },
@@ -67,7 +68,7 @@ export const TOUR: TourSlide[] = [
     title: 'Cards and their bills',
     body: 'Each credit card shows what you owe, the limit left and the due date.',
     points: [
-      { icon: 'check', tone: 'green', text: 'A bill payment SMS lowers the card and the bank together' },
+      { icon: 'check', tone: 'green', text: PLAY_BUILD ? 'Record bill payments in Credit cards' : 'A bill payment SMS lowers the card and the bank together' },
       { icon: 'card', tone: 'purple', text: 'Give every card its own colour and pattern' },
       { icon: 'bell', tone: 'red', text: 'A reminder comes before each due date' },
     ],
@@ -150,20 +151,20 @@ export interface GuideSection {
   topics: GuideTopic[];
 }
 
-export const GUIDE: GuideSection[] = [
+const ALL_GUIDE: GuideSection[] = [
   {
     id: 'daily',
     title: 'Every day',
     topics: [
       {
         id: 'sms',
-        title: 'Spends from bank SMS',
+        title: PLAY_BUILD ? 'Paste a bank alert' : 'Spends from bank SMS',
         icon: 'sms',
         tone: 'green',
-        about: 'Tijori reads messages from the banks you picked and turns them into entries.',
-        steps: ['Give SMS access in Settings.', 'Spend with your card or account as usual.', 'Tap the alert, pick a category, and save.', 'Turn on Always use so the same shop saves on its own next time.'],
-        href: '/settings',
-        open: 'Open Settings',
+        about: PLAY_BUILD ? 'Tijori fills fields from the messages you paste.' : 'Tijori reads messages from the banks you picked and turns them into entries.',
+        steps: PLAY_BUILD ? ['Copy one bank alert.', 'Open Add expense or income, tap Paste, and review the fields.', 'Confirm the account, amount and category before saving.'] : ['Give SMS access in Settings.', 'Spend with your card or account as usual.', 'Tap the alert, pick a category, and save.', 'Turn on Always use so the same shop saves on its own next time.'],
+        href: PLAY_BUILD ? '/add-log' : '/settings',
+        open: PLAY_BUILD ? 'Add an entry' : 'Open Settings',
       },
       {
         id: 'add',
@@ -829,6 +830,11 @@ export const GUIDE: GuideSection[] = [
 ];
 
 /** Topics that match what was typed, keeping their sections. Every word must appear somewhere in the topic. */
+export const GUIDE: GuideSection[] = PLAY_BUILD ? ALL_GUIDE.map(section => ({
+  ...section,
+  topics: section.topics.filter(topic => !['upi', 'iphone-sms', 'pause'].includes(topic.id)),
+})) : ALL_GUIDE;
+
 export function searchGuide(query: string, guide: GuideSection[] = GUIDE): GuideSection[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return guide;

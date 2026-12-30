@@ -1,3 +1,4 @@
+import { PLAY_BUILD } from '../lib/distribution';
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/text';
@@ -41,11 +42,11 @@ export default function Setup() {
 
   const head: Record<number, [string, string]> = {
     0: ['Your currencies', 'Pick every currency you hold money in. They stay separate.'],
-    1: ['Your banks', 'Pick your banks, or add any other. Tijori reads SMS only from these.'],
-    2: ['Private by design', 'Every message is read on your phone.'],
+    1: ['Your banks', PLAY_BUILD ? 'Pick your banks, or add any other for your entries and imports.' : 'Pick your banks, or add any other. Tijori reads SMS only from these.'],
+    2: ['Private by design', PLAY_BUILD ? 'Enter, paste or import transactions yourself.' : 'Every message is read on your phone.'],
     3: ['You stay in charge', 'Tijori asks before it saves anything new.'],
     4: ['Cash on hand', `How much cash do you have right now, in ${primary}?`],
-    5: ['Old messages', 'Tijori can read past bank SMS to fill in your history.'],
+    5: ['Old messages', PLAY_BUILD ? 'Import statements or paste individual messages to fill in history.' : 'Tijori can read past bank SMS to fill in your history.'],
   };
   const [title, sub] = head[step]!;
 
@@ -125,9 +126,9 @@ export default function Setup() {
 
         {step === 2 ? (
           <Card>
-            <Point icon="sms" tone="green" title="Bank SMS only" body="OTPs, promos and personal chats are skipped." />
-            <Point icon="lock" tone="blue" title="Stays on this phone" body="No account, no server, no upload." />
-            <Point icon="pause" tone="orange" title="Pause any time" body="Bank apps keep working when tracking is off." last />
+            <Point icon="sms" tone="green" title={PLAY_BUILD ? "Manual capture" : "Bank SMS only"} body={PLAY_BUILD ? "Tijori only processes the bank messages you paste." : "OTPs, promos and personal chats are skipped."} />
+            <Point icon="lock" tone="blue" title="Stays on this phone" body={PLAY_BUILD ? "Optional sync and AI features have their own sharing controls." : "No account, no server, no upload."} />
+            <Point icon="pause" tone="orange" title={PLAY_BUILD ? "No inbox access" : "Pause any time"} body={PLAY_BUILD ? "Your SMS inbox stays untouched." : "Bank apps keep working when tracking is off."} last />
           </Card>
         ) : null}
 
@@ -159,7 +160,7 @@ export default function Setup() {
 
         {step === 5 ? (
           <Card>
-            <Point icon="sms" tone="blue" title="Read past messages" body="Coming soon. For now Tijori starts from today." last />
+            <Point icon="sms" tone="blue" title={PLAY_BUILD ? "Import history" : "Read past messages"} body={PLAY_BUILD ? "Open Banks to import a supported statement." : "Coming soon. For now Tijori starts from today."} last />
           </Card>
         ) : null}
 

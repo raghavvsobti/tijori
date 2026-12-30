@@ -1,3 +1,4 @@
+import { PLAY_BUILD } from '../lib/distribution';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,7 +31,7 @@ export function UpdateBanner() {
   }, []);
 
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (PLAY_BUILD || Platform.OS !== 'android') return;
     const first = setTimeout(() => void look(), 4000);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && void look());
     return () => {
