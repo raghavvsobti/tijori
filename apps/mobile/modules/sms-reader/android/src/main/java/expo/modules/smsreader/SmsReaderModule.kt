@@ -76,11 +76,13 @@ class SmsReaderModule : Module() {
 
     // Opens the setting where the user allows Tijori to install apps.
     Function("openInstallSettings") {
-      if (playBuild()) return@Function
-      val ctx = reactContext()
-      val i = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
-      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      ctx.startActivity(i)
+      if (!playBuild()) {
+        val ctx = reactContext()
+        val i = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(i)
+      }
+      null
     }
 
     // Hands a downloaded APK (as a content:// address) to Android's installer.
@@ -100,9 +102,11 @@ class SmsReaderModule : Module() {
     Function("isNotificationAccessGranted") { !playBuild() && UpiNotificationListener.isEnabled(reactContext()) }
 
     Function("openNotificationAccessSettings") {
-      if (playBuild()) return@Function
-      val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      reactContext().startActivity(intent)
+      if (!playBuild()) {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        reactContext().startActivity(intent)
+      }
+      null
     }
 
     // Transaction alerts.
