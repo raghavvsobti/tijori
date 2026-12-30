@@ -258,7 +258,7 @@ const ALL_GUIDE: GuideSection[] = [
         icon: 'bank',
         tone: 'teal',
         about: 'Every bank account, card and wallet, grouped by currency.',
-        steps: ['Open Settings, Banks & accounts.', 'Tap + to add a bank, card or wallet.', 'Add the SMS sender name so Tijori reads its messages.', 'Tap an account for its balance, latest entries and details.'],
+        steps: ['Open Settings, Banks & accounts.', 'Tap + to add a bank, card or wallet.', PLAY_BUILD ? 'Add the SMS sender name to help identify pasted alerts.' : 'Add the SMS sender name so Tijori reads its messages.', 'Tap an account for its balance, latest entries and details.'],
         href: '/banks',
         open: 'Open accounts',
       },
@@ -283,7 +283,7 @@ const ALL_GUIDE: GuideSection[] = [
         icon: 'cash',
         tone: 'green',
         about: 'ATM withdrawals move money into cash. Cash spends take it out.',
-        steps: ['An ATM SMS adds to the wallet on its own.', 'Log cash spends with + on Home.', 'Open the wallet to see what is left.'],
+        steps: [PLAY_BUILD ? 'Record an ATM withdrawal manually.' : 'An ATM SMS adds to the wallet on its own.', 'Log cash spends with + on Home.', 'Open the wallet to see what is left.'],
         href: '/cash',
         open: 'Open cash',
       },
@@ -293,7 +293,7 @@ const ALL_GUIDE: GuideSection[] = [
         icon: 'transfer',
         tone: 'blue',
         about: 'Money moved between your own accounts is never counted as spending.',
-        steps: ['Tijori pairs the debit SMS and the credit SMS into one transfer.', 'Open Settings, Own account transfers, to fix any it counted twice.'],
+        steps: [PLAY_BUILD ? 'Record own-account transfers with the Transfer form.' : 'Tijori pairs the debit SMS and the credit SMS into one transfer.', 'Open Settings, Own account transfers, to fix any it counted twice.'],
         href: '/transfers',
         open: 'Open transfers',
       },
@@ -313,7 +313,7 @@ const ALL_GUIDE: GuideSection[] = [
         icon: 'check',
         tone: 'green',
         about: 'A bill payment is a transfer from the bank to the card. It is not a spend.',
-        steps: ['Pay from your bank app as usual.', 'The SMS lowers the bank balance and the card dues together.', 'No SMS? Open Credit cards and tap Pay bill.'],
+        steps: ['Pay from your bank app as usual.', PLAY_BUILD ? 'Use Pay bill to record the payment.' : 'The SMS lowers the bank balance and the card dues together.', 'No SMS? Open Credit cards and tap Pay bill.'],
         href: '/cards',
         open: 'Open cards',
       },
@@ -832,7 +832,7 @@ const ALL_GUIDE: GuideSection[] = [
 /** Topics that match what was typed, keeping their sections. Every word must appear somewhere in the topic. */
 export const GUIDE: GuideSection[] = PLAY_BUILD ? ALL_GUIDE.map(section => ({
   ...section,
-  topics: section.topics.filter(topic => !['upi', 'iphone-sms', 'pause'].includes(topic.id)),
+  topics: section.topics.filter(topic => !['upi', 'iphone-sms', 'tracking'].includes(topic.id)),
 })) : ALL_GUIDE;
 
 export function searchGuide(query: string, guide: GuideSection[] = GUIDE): GuideSection[] {

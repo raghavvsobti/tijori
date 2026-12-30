@@ -14,6 +14,9 @@ assert not names & {"expo.modules.smsreader.BackgroundSmsReceiver",
                     "expo.modules.smsreader.UpiNotificationListener"}, "Automatic capture component present"
 assert any(el.attrib.get(a+"name") == "tijori.playBuild" and el.attrib.get(a+"value") == "true"
            for el in app.findall("meta-data")), "Missing native Play guard"
+assert any(el.attrib.get(a+"name") == "expo.modules.updates.ENABLED" and el.attrib.get(a+"value") == "false"
+           for el in app.findall("meta-data")), "Expo OTA must be disabled"
+assert not any(el.attrib.get(a+"scheme") == "tijori-test" for el in app.iter("data")), "Test deep-link scheme present"
 assert root.attrib.get("package") == "com.tijori.app", "Unexpected package ID"
 assert int(root.find("uses-sdk").attrib[a+"targetSdkVersion"]) >= 36, "Target API must be at least 36"
 print("Play package, target SDK, native guard and restricted permission/component checks passed.")
