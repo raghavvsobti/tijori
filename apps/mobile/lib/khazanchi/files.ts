@@ -73,6 +73,7 @@ const safeName = (name: string): string => name.replace(/["\n\r\]]/g, ' ').trim(
 export function fileNote(ref: FileRef, fresh: boolean): string {
   const f = open.get(ref.id);
   const head = `File ${ref.id}, "${safeName(ref.name)}"`;
+  if (!fresh) return `[A file named "${safeName(ref.name)}" was attached earlier. Ask the user to attach it again to read it.]`;
   if (!f) return `[${head} was attached here. It is no longer open. Ask the user to attach it again if you need it.]`;
   const known = f.statement
     ? ` Tijori knows this bank statement format: ${f.statement.lines} lines, ${f.statement.from} to ${f.statement.to}, closing balance ${f.statement.currency ?? ''} ${f.statement.closing}${f.statement.last4 ? `, account ending ${f.statement.last4}` : ''}. To add the whole statement use open_import.`
@@ -81,6 +82,5 @@ export function fileNote(ref: FileRef, fresh: boolean): string {
       : '';
   if (f.text === undefined) return `[${head}: ${f.kind === 'pdf' ? 'a scanned PDF' : 'a picture'}, shown to you.${known}]`;
   const parts = partsOf(f.text);
-  if (!fresh) return `[${head}, ${parts.length} part${parts.length === 1 ? '' : 's'}. Call read_file to read it again.${known}]`;
   return `[${head}, part 1 of ${parts.length}.${known}${parts.length > 1 ? ' Call read_file for the other parts.' : ''}]\n<file id="${f.id}">\n${parts[0]!.replace(/<\/?file\b/gi, '< file')}\n</file>`;
 }

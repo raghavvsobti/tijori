@@ -14,7 +14,7 @@ import { anchorAfter } from '../lib/backdate';
 import { nowLocal } from '../lib/clock';
 import { tapHaptic } from '../lib/haptic';
 import { newId } from '../lib/ids';
-import { KHAZANCHI_CHAT_KEY, KHAZANCHI_MODELS_KEY, historyFor, trimChat, type ChatItem, type ModelCache } from '../lib/khazanchi/config';
+import { KHAZANCHI_CHAT_KEY, KHAZANCHI_MODELS_KEY, requestContext, trimChat, type ChatItem, type ModelCache } from '../lib/khazanchi/config';
 import { LockedFile, openPicked, pick, type PickFrom, type Picked } from '../lib/khazanchi/attach';
 import { ask } from '../lib/khazanchi/engine';
 import { closeFiles, keepOpen, type OpenFile } from '../lib/khazanchi/files';
@@ -253,11 +253,16 @@ export default function Khazanchi() {
       const q = raw.trim() || (sent.length ? FILE_QUESTION : '');
       if (!q || abort.current) return;
       const c = configRef.current;
+      if (o.again && [...itemsRef.current].reverse().find(i => i.role === 'user')?.provider !== c.provider) {
+        setNote('To retry, select the original provider, or type a new question. Older conversations remain on this phone.');
+        return;
+      }
       const apiKey = await getKey(c.provider);
       if (!apiKey) {
         router.push('/khazanchi-settings' as never);
         return;
       }
+      if (configRef.current.provider !== c.provider || abort.current) return;
       stopSpeaking();
       setSpeakingId(null);
       setNote('');
@@ -266,7 +271,7 @@ export default function Khazanchi() {
       const kept = o.again ? itemsRef.current.filter((i, n, all) => !(n === all.length - 1 && i.failed)) : itemsRef.current;
       const asked: ChatItem[] = o.again
         ? [...kept]
-        : trimChat([...kept, { id: newId('kq'), role: 'user', text: q, at: nowLocal(), ...(sent.length ? { files: sent.map(({ id, name: file, kind }) => ({ id, name: file, kind })) } : {}), ...(o.voice ? { voice: true } : {}) }]);
+        : trimChat([...kept, { id: newId('kq'), role: 'user', provider: c.provider, text: q, at: nowLocal(), ...(sent.length ? { files: sent.map(({ id, name: file, kind }) => ({ id, name: file, kind })) } : {}), ...(o.voice ? { voice: true } : {}) }]);
       sent.forEach(keepOpen);
       if (sent.length) setFiles([]);
       itemsRef.current = asked;
@@ -292,8 +297,7 @@ export default function Khazanchi() {
           provider: c.provider,
           key: apiKey,
           model: usedModel,
-          book,
-          history: historyFor(asked),
+          ...requestContext(asked, c.provider, book),
           fetch: aiFetch,
           signal: ctrl.signal,
           ...(name ? { userName: name } : {}),
@@ -306,7 +310,7 @@ export default function Khazanchi() {
           onStatus: (status) => setLive((l) => (l ? { ...l, status } : l)),
           onCards: (cards) => setLive((l) => (l ? { ...l, cards: [...l.cards, ...cards] } : l)),
         });
-        const item: ChatItem = { id: newId('ka'), role: 'assistant', text: answer.text, at: nowLocal(), cards: answer.cards, usage: answer.usage, model: usedModel, ...(o.voice ? { voice: true } : {}) };
+        const item: ChatItem = { id: newId('ka'), role: 'assistant', provider: c.provider, text: answer.text, at: nowLocal(), cards: answer.cards, usage: answer.usage, model: usedModel, ...(o.voice ? { voice: true } : {}) };
         // The cards on screen may have been saved while the answer was still arriving, so those are the ones to keep.
         setLive((l) => (l ? { ...l, text: answer.text, status: null, done: { ...item, cards: l.cards } } : l));
         if (answer.text && (o.voice || c.speak || handsFree.current)) speak(item, () => handsFree.current && hearRef.current());
@@ -317,11 +321,11 @@ export default function Khazanchi() {
         const partial = buf.current.trim();
         setLive(null);
         if (stopped) {
-          if (partial) commit({ id: newId('ka'), role: 'assistant', text: partial, at: nowLocal(), ...(usedModel ? { model: usedModel } : {}) });
+          if (partial) commit({ id: newId('ka'), role: 'assistant', provider: c.provider, text: partial, at: nowLocal(), ...(usedModel ? { model: usedModel } : {}) });
         } else {
           handsFree.current = false;
           setVoiceMode(false);
-          commit({ id: newId('ka'), role: 'assistant', text: e instanceof AiError || e instanceof Error ? e.message : 'Something went wrong. Try again.', at: nowLocal(), failed: true });
+          commit({ id: newId('ka'), role: 'assistant', provider: c.provider, text: e instanceof AiError || e instanceof Error ? e.message : 'Something went wrong. Try again.', at: nowLocal(), failed: true });
         }
       } finally {
         abort.current = null;
@@ -801,6 +805,7 @@ export default function Khazanchi() {
             <View style={{ padding: 14, gap: 12 }}>
               <Text style={{ fontSize: 17, fontWeight: '700', color: p.text }}>Model</Text>
               <Segmented options={PROVIDERS.map((x) => ({ key: x.id, label: x.name }))} value={config.provider} onChange={(id) => change({ provider: id })} testID="khazanchi.provider" />
+              <Text style={{ fontSize: 13, color: p.sub }}>Each provider gets only its own previous messages. Earlier attachments are not sent again unless you attach them or retry that question.</Text>
             </View>
             <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: 8 }}>
               <ModelList key={config.provider} provider={config.provider} apiKey={key} selected={model} onPick={(id) => change({ models: { ...configRef.current.models, [configRef.current.provider]: id } })} />

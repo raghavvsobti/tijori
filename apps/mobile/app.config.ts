@@ -1,7 +1,9 @@
 import type { ExpoConfig } from 'expo/config';
 
 const PLAY_BLOCKED = ['android.permission.READ_SMS', 'android.permission.RECEIVE_SMS',
-  'android.permission.REQUEST_INSTALL_PACKAGES'];
+  'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.READ_MEDIA_IMAGES',
+  'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_EXTERNAL_STORAGE',
+  'android.permission.WRITE_EXTERNAL_STORAGE', 'android.permission.SYSTEM_ALERT_WINDOW'];
 
 /** Play is an isolated channel. Never share the sideload preview OTA or E2E scheme. */
 export default ({ config }: { config: ExpoConfig }): ExpoConfig => {
@@ -16,6 +18,7 @@ export default ({ config }: { config: ExpoConfig }): ExpoConfig => {
     scheme: 'tijori',
     android: {
       ...config.android,
+      allowBackup: false,
       permissions: (config.android?.permissions ?? []).filter(p => !PLAY_BLOCKED.includes(p)),
       blockedPermissions: [...new Set([...(config.android?.blockedPermissions ?? []), ...PLAY_BLOCKED])],
     },

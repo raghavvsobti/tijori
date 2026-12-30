@@ -178,12 +178,12 @@ class SmsReaderModule : Module() {
       }
     }
 
-    Function("setWatch") { senders: List<String>, tracking: Boolean -> Notifier.setWatch(reactContext(), senders, tracking) }
+    Function("setWatch") { senders: List<String>, tracking: Boolean -> if (!playBuild()) Notifier.setWatch(reactContext(), senders, tracking) }
 
     // Notifications that came while the app was closed, oldest first. Clears the queue.
-    Function("drainUpiNotifications") { UpiNotificationListener.drain(reactContext()) }
+    Function("drainUpiNotifications") { if (playBuild()) emptyList<Map<String, Any>>() else UpiNotificationListener.drain(reactContext()) }
 
-    Function("lastUpiNotification") { UpiNotificationListener.last(reactContext()) }
+    Function("lastUpiNotification") { if (playBuild()) null else UpiNotificationListener.last(reactContext()) }
 
     AsyncFunction("getPermissionStatus") { promise: expo.modules.kotlin.Promise ->
       promise.resolve(if (hasPermission()) "granted" else "undetermined")
