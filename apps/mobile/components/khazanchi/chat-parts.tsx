@@ -442,15 +442,15 @@ export const UserBubble = memo(function UserBubble({ text, files }: { text: stri
   );
 });
 
-export const AnswerBubble = memo(function AnswerBubble({ item, a, onSpeak, onRetry, speaking }: { item: ChatItem; a: CardActions; onSpeak: (item: ChatItem) => void; onRetry: () => void; speaking: boolean }) {
+export const AnswerBubble = memo(function AnswerBubble({ item, a, onSpeak, onRetry, speaking }: { item: ChatItem; a: CardActions; onSpeak: (item: ChatItem) => void; onRetry?: () => void; speaking: boolean }) {
   const { p } = useTheme();
   if (item.failed) {
     return (
       <View testID="khazanchi.failed" style={{ alignSelf: 'stretch', borderRadius: 16, padding: 14, gap: 10, backgroundColor: p.card, borderWidth: 1, borderColor: p.neg }}>
         <Text style={{ fontSize: 15, lineHeight: 21, color: p.text }}>{item.text}</Text>
-        <Pressable hitSlop={8} onPress={onRetry}>
+        {onRetry ? <Pressable hitSlop={8} onPress={onRetry}>
           <Text style={{ fontSize: 15, fontWeight: '700', color: p.link }}>Try again</Text>
-        </Pressable>
+        </Pressable> : null}
       </View>
     );
   }

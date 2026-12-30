@@ -137,6 +137,15 @@ export function requestContext(items: readonly ChatItem[], provider: ProviderId,
   };
 }
 
+/** A Retry click must identify the *current tail failure*, never some later question.
+ * The explicit ID is checked again after any async key lookup and pending answer flush. */
+export function retryQuestion(items: readonly ChatItem[], failedId: string, provider: ProviderId): ChatItem | undefined {
+  const failure = items[items.length - 1];
+  const question = items[items.length - 2];
+  return failure?.id === failedId && failure.failed && failure.role === 'assistant' &&
+    failure.provider === provider && question?.role === 'user' && question.provider === provider ? question : undefined;
+}
+
 export const trimChat = (items: readonly ChatItem[]): ChatItem[] => items.slice(-KEEP_ITEMS);
 
 /** "1.2k" for 1234. Token counts are how providers bill, so they show under each answer. */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Account, Category, Entry } from '@tijori/core';
-import { historyFor, requestContext, type ChatItem } from './config';
+import { historyFor, requestContext, retryQuestion, type ChatItem } from './config';
 import { PART_SIZE, closeFiles, fileNote, keepOpen, openFile, partsOf, rowsToText, type OpenFile } from './files';
 import { ask as askEngine } from './engine';
 import { start } from './providers';
@@ -95,6 +95,19 @@ describe('files in the chat', () => {
     const explicit = requestContext([...items,user('5','Read this', [photo], 'gemini')], 'gemini', () => book({files:[photo,text]}));
     expect(explicit.book().files).toEqual([photo]);
     expect(JSON.stringify(explicit.history)).toContain('QUJD');
+  });
+
+  it('rejects a retry click on an older failure, a completed tail, or a different provider', () => {
+    keepOpen(photo);
+    const failed = (id: string): ChatItem => ({id, role:'assistant', provider:'claude', text:'Failed', failed:true, at:''});
+    const items = [user('first','Older question'), failed('old-error'), user('latest','Receipt',[photo]), failed('last-error')];
+    expect(retryQuestion(items, 'old-error', 'claude')).toBeUndefined();
+    expect(retryQuestion(items, 'last-error', 'gemini')).toBeUndefined();
+    expect(retryQuestion(items, 'last-error', 'claude')?.id).toBe('latest');
+    // If a different question/answer lands during key lookup, the previously valid click is stale.
+    const after = [...items, user('new','Other question'), {id:'done', role:'assistant', provider:'claude', text:'OK', at:''} as ChatItem];
+    expect(retryQuestion(after,'last-error','claude')).toBeUndefined();
+    expect(retryQuestion(after,'done','claude')).toBeUndefined();
   });
 
   it('a file cannot close its own frame, and only so many stay open', () => {

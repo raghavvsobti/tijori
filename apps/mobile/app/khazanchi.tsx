@@ -14,7 +14,7 @@ import { anchorAfter } from '../lib/backdate';
 import { nowLocal } from '../lib/clock';
 import { tapHaptic } from '../lib/haptic';
 import { newId } from '../lib/ids';
-import { KHAZANCHI_CHAT_KEY, KHAZANCHI_MODELS_KEY, requestContext, trimChat, type ChatItem, type ModelCache } from '../lib/khazanchi/config';
+import { KHAZANCHI_CHAT_KEY, KHAZANCHI_MODELS_KEY, requestContext, retryQuestion, trimChat, type ChatItem, type ModelCache } from '../lib/khazanchi/config';
 import { LockedFile, openPicked, pick, type PickFrom, type Picked } from '../lib/khazanchi/attach';
 import { ask } from '../lib/khazanchi/engine';
 import { closeFiles, keepOpen, type OpenFile } from '../lib/khazanchi/files';
@@ -248,28 +248,31 @@ export default function Khazanchi() {
   const hearRef = useRef<() => void>(() => undefined);
 
   const send = useCallback(
-    async (raw: string, o: { voice?: boolean; again?: boolean } = {}) => {
-      const sent = o.again ? [] : filesRef.current;
-      const q = raw.trim() || (sent.length ? FILE_QUESTION : '');
-      if (!q || abort.current) return;
+    async (raw: string, o: { voice?: boolean; retryId?: string } = {}) => {
       const c = configRef.current;
-      if (o.again && [...itemsRef.current].reverse().find(i => i.role === 'user')?.provider !== c.provider) {
+      const retrying = o.retryId !== undefined;
+      const retry = retrying ? retryQuestion(itemsRef.current, o.retryId!, c.provider) : undefined;
+      if (retrying && !retry) {
         setNote('To retry, select the original provider, or type a new question. Older conversations remain on this phone.');
         return;
       }
+      const sent = retrying ? [] : filesRef.current;
+      const q = (retrying ? retry!.text : raw).trim() || (sent.length ? FILE_QUESTION : '');
+      if (!q || abort.current) return;
       const apiKey = await getKey(c.provider);
       if (!apiKey) {
         router.push('/khazanchi-settings' as never);
         return;
       }
-      if (configRef.current.provider !== c.provider || abort.current) return;
+      if (configRef.current.provider !== c.provider || abort.current || (retrying && retryQuestion(itemsRef.current, o.retryId!, c.provider)?.id !== retry?.id)) return;
       stopSpeaking();
       setSpeakingId(null);
       setNote('');
       flush();
-      // Asking again after a failure reuses the question that is already on screen.
-      const kept = o.again ? itemsRef.current.filter((i, n, all) => !(n === all.length - 1 && i.failed)) : itemsRef.current;
-      const asked: ChatItem[] = o.again
+      if (retrying && retryQuestion(itemsRef.current, o.retryId!, c.provider)?.id !== retry?.id) return;
+      // Only remove the precise, still-current failure identified by the button.
+      const kept = retrying ? itemsRef.current.slice(0, -1) : itemsRef.current;
+      const asked: ChatItem[] = retrying
         ? [...kept]
         : trimChat([...kept, { id: newId('kq'), role: 'user', provider: c.provider, text: q, at: nowLocal(), ...(sent.length ? { files: sent.map(({ id, name: file, kind }) => ({ id, name: file, kind })) } : {}), ...(o.voice ? { voice: true } : {}) }]);
       sent.forEach(keepOpen);
@@ -497,9 +500,8 @@ export default function Khazanchi() {
     [speak, speakingId],
   );
 
-  const retry = useCallback(() => {
-    const last = [...itemsRef.current].reverse().find((i) => i.role === 'user');
-    if (last) void send(last.text, { again: true });
+  const retry = useCallback((failedId: string) => {
+    void send('', { retryId: failedId });
   }, [send]);
 
   const caughtUp = useCallback(() => {
@@ -569,7 +571,7 @@ export default function Khazanchi() {
                 <UserBubble text={item.text} files={item.files} />
               ) : (
                 <View onLayout={index === items.length - 1 ? (e) => setLastHeight(e.nativeEvent.layout.height) : undefined}>
-                  <AnswerBubble item={item} a={actions} onSpeak={onSpeak} onRetry={retry} speaking={speakingId === item.id} />
+                  <AnswerBubble item={item} a={actions} onSpeak={onSpeak} {...(!busy && retryQuestion(items, item.id, config.provider) ? { onRetry: () => retry(item.id) } : {})} speaking={speakingId === item.id} />
                 </View>
               )
             }
