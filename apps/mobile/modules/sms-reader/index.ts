@@ -1,3 +1,4 @@
+import { PLAY_BUILD } from '../../lib/distribution';
 import { Platform } from 'react-native';
 import { readPdfInBrowser } from '../../lib/pdf-web';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
@@ -68,19 +69,20 @@ export interface SharedFile {
 const native = Platform.OS === 'android' || Platform.OS === 'ios' ? requireOptionalNativeModule<SmsReaderNativeModule>('SmsReader') : null;
 /** SMS, UPI notifications, sounds per kind, widgets and the screenshot block exist only on Android. */
 const droid = Platform.OS === 'android' ? native : null;
+const autoCapture = PLAY_BUILD ? null : droid;
 
 /** 'unsupported' on iOS (Apple does not allow third-party SMS reading) and on Android whenever the
  *  native module isn't linked into this build yet. */
 export async function getPermissionStatus(): Promise<SmsPermissionStatus> {
-  if (!droid) return 'unsupported';
-  return droid.getPermissionStatus();
+  if (!autoCapture) return 'unsupported';
+  return autoCapture.getPermissionStatus();
 }
 
 /** Shows the Android runtime permission dialog for READ_SMS/RECEIVE_SMS. No-op, resolving
  *  'unsupported', anywhere else. */
 export async function requestPermission(): Promise<SmsPermissionStatus> {
-  if (!droid) return 'unsupported';
-  return droid.requestPermission();
+  if (!autoCapture) return 'unsupported';
+  return autoCapture.requestPermission();
 }
 
 const toSmsMessage = (m: NativeSmsMessage): SmsMessage => ({ ...m, receivedAt: localIsoFromMillis(m.receivedAtMillis) });
@@ -88,15 +90,15 @@ const toSmsMessage = (m: NativeSmsMessage): SmsMessage => ({ ...m, receivedAt: l
 /** Backlog scan: SMS in the device inbox newer than `sinceMillis` (epoch ms, 0 for all), oldest
  *  first, read via content://sms/inbox. Returns [] when unsupported or not yet granted. */
 export async function scanInbox(sinceMillis = 0): Promise<SmsMessage[]> {
-  if (!droid) return [];
-  return (await droid.scanInbox(sinceMillis)).map(toSmsMessage);
+  if (!autoCapture) return [];
+  return (await autoCapture.scanInbox(sinceMillis)).map(toSmsMessage);
 }
 
 /** Fires once per incoming SMS, for as long as the subscription is held, backed by the module's
  *  BroadcastReceiver (registered only while at least one listener is attached). Returns null
  *  anywhere the native module isn't available. */
 export function addSmsReceivedListener(listener: (message: SmsMessage) => void): EventSubscription | null {
-  return droid ? droid.addListener('onSmsReceived', (m) => listener(toSmsMessage(m))) : null;
+  return autoCapture ? autoCapture.addListener('onSmsReceived', (m) => listener(toSmsMessage(m))) : null;
 }
 
 /** A UPI app's payment notification, shaped like an SMS so the same pipeline reads it: the sender
@@ -113,18 +115,18 @@ const toUpi = (n: NativeUpiNotification, senderFor: (pkg: string) => string | un
 /** Notification access is a system setting, not a runtime permission: false until the user turns
  *  Tijori on in that list. Always false where the native module is missing. */
 export function isNotificationAccessGranted(): boolean {
-  return droid ? droid.isNotificationAccessGranted() : false;
+  return autoCapture ? autoCapture.isNotificationAccessGranted() : false;
 }
 
 /** Opens Android's Notification access page so the user can turn Tijori on. */
 export function openNotificationAccessSettings(): void {
-  droid?.openNotificationAccessSettings();
+  autoCapture?.openNotificationAccessSettings();
 }
 
 /** UPI notifications that arrived while the app was closed, oldest first. */
 export function drainUpiNotifications(senderFor: (pkg: string) => string | undefined): UpiNotification[] {
-  if (!droid) return [];
-  return droid
+  if (!autoCapture) return [];
+  return autoCapture
     .drainUpiNotifications()
     .map((n) => toUpi(n, senderFor))
     .filter((n): n is UpiNotification => n !== null);
@@ -133,12 +135,12 @@ export function drainUpiNotifications(senderFor: (pkg: string) => string | undef
 /** Fires on each new UPI notification while the app runs. The notification itself waits in the
  *  native queue: call drainUpiNotifications() to read it, so none is ever lost. */
 export function addUpiNudgeListener(listener: () => void): EventSubscription | null {
-  return droid ? droid.addListener('onUpiNotification', () => listener()) : null;
+  return autoCapture ? autoCapture.addListener('onUpiNotification', () => listener()) : null;
 }
 
 /** The latest UPI notification the phone handed to Tijori, read or not. */
 export function lastUpiNotification(): { body: string; receivedAt: string } | null {
-  const n = droid?.lastUpiNotification();
+  const n = autoCapture?.lastUpiNotification();
   return n ? { body: n.body, receivedAt: localIsoFromMillis(n.receivedAtMillis) } : null;
 }
 
@@ -190,7 +192,7 @@ export function setDebitSound(on: boolean): void {
 
 /** Tells the background receivers which senders are the user's and whether tracking is on. */
 export function setWatch(senders: string[], tracking: boolean): void {
-  droid?.setWatch(senders, tracking);
+  autoCapture?.setWatch(senders, tracking);
 }
 
 /** Schedules a reminder notification at a local time (YYYY-MM-DDTHH:mm). Same id replaces it. */
@@ -257,11 +259,11 @@ export function onSharedFile(listener: () => void): EventSubscription | null {
 /** The installed APK's number (apk-N), or null on builds that cannot tell. */
 export const appBuild = (): number | null => (droid?.appBuild ? droid.appBuild() : null);
 /** True when this build can install a downloaded APK itself. */
-export const canInstallApk = (): boolean => !!droid?.installApk;
+export const canInstallApk = (): boolean => !PLAY_BUILD && !!droid?.installApk;
 /** False until the user lets Tijori install apps. */
-export const canInstallApps = (): boolean => droid?.canInstallApps?.() ?? false;
-export const openInstallSettings = (): void => droid?.openInstallSettings?.();
-export const installApk = (contentUri: string): void => droid?.installApk?.(contentUri);
+export const canInstallApps = (): boolean => !PLAY_BUILD && (droid?.canInstallApps?.() ?? false);
+export const openInstallSettings = (): void => { if (!PLAY_BUILD) droid?.openInstallSettings?.(); };
+export const installApk = (contentUri: string): void => { if (!PLAY_BUILD) droid?.installApk?.(contentUri); };
 
 /** True when this build and this phone can turn speech into text. */
 export const canHearSpeech = (): boolean => {

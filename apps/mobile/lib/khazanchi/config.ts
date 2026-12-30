@@ -1,6 +1,6 @@
 import type { Settings } from '@tijori/capture';
 import { readJson, writeJson } from '../persisted';
-import type { Card } from './tools';
+import type { Book, Card } from './tools';
 import { fileNote, openFile, type FileRef } from './files';
 import type { ModelInfo, ProviderId, Turn, Usage } from './types';
 
@@ -80,6 +80,8 @@ export interface ChatItem {
   /** Files that came with the question. Only their names are saved. */
   files?: FileRef[];
   usage?: Usage;
+  /** Provider that handled this question or answer. Older local items without provenance stay visible, never sent. */
+  provider?: ProviderId;
   /** Which model answered. */
   model?: string;
   /** Set when the answer failed. The text then holds what went wrong. */
@@ -106,18 +108,42 @@ function cardNote(c: Card): string {
   return `[You showed an entry card: ${what}. The user ${state}.]`;
 }
 
-/** Earlier messages as plain text for the model, oldest first. Cards become one line each, so it knows what was saved. */
-export function historyFor(items: readonly ChatItem[], max = HISTORY_ITEMS): Turn[] {
-  const kept = items.filter((i) => !i.failed).slice(-max);
-  const last = kept[kept.length - 1];
-  // Only the newest pictures go again with a follow-up question. Sending all of them each time costs too much.
-  const pictured = [...kept].reverse().find((i) => i.files?.some((f) => openFile(f.id)?.media));
+/** Keep prior text/cards visible locally, but only send history from the chosen provider.
+ * Old media and raw extracted file text are available only on the explicit attached question (or its retry). */
+export function historyFor(items: readonly ChatItem[], provider: ProviderId, max = HISTORY_ITEMS): Turn[] {
+  const latest = [...items].reverse().find(i => !i.failed);
+  if (latest?.role !== 'user' || latest.provider !== provider) return [];
+  const kept = items.filter(i => !i.failed && i.provider === provider).slice(-max);
   return kept
     .map((i): Turn => {
-      const media = i === pictured ? (i.files ?? []).flatMap((f) => openFile(f.id)?.media ?? []) : [];
-      return { role: i.role, text: [...(i.files ?? []).map((f) => fileNote(f, i === last)), i.text.trim(), ...(i.cards ?? []).map(cardNote)].filter(Boolean).join('\n'), ...(media.length ? { media } : {}) };
+      const fresh = i === latest;
+      const media = fresh ? (i.files ?? []).flatMap(f => openFile(f.id)?.media ?? []) : [];
+      return { role: i.role, text: [...(i.files ?? []).map(f => fileNote(f, fresh)), i.text.trim(), ...(i.cards ?? []).map(cardNote)].filter(Boolean).join('\n'), ...(media.length ? { media } : {}) };
     })
-    .filter((t) => t.text);
+    .filter(t => t.text);
+}
+
+/** Scope both the request's conversation and its file tools. Don't give systemPrompt/read_file
+ * access to the global in-memory attachment cache: even a neutral follow-up must not leak a prior provider's file. */
+export function requestContext(items: readonly ChatItem[], provider: ProviderId, book: () => Book): { history: Turn[]; book: () => Book } {
+  const latest = [...items].reverse().find(i => !i.failed);
+  const allowed = new Set(latest?.role === 'user' && latest.provider === provider ? latest.files?.map(f => f.id) ?? [] : []);
+  return {
+    history: historyFor(items, provider),
+    book: () => {
+      const current = book();
+      return { ...current, files: (current.files ?? []).filter(f => allowed.has(f.id)) };
+    },
+  };
+}
+
+/** A Retry click must identify the *current tail failure*, never some later question.
+ * The explicit ID is checked again after any async key lookup and pending answer flush. */
+export function retryQuestion(items: readonly ChatItem[], failedId: string, provider: ProviderId): ChatItem | undefined {
+  const failure = items[items.length - 1];
+  const question = items[items.length - 2];
+  return failure?.id === failedId && failure.failed && failure.role === 'assistant' &&
+    failure.provider === provider && question?.role === 'user' && question.provider === provider ? question : undefined;
 }
 
 export const trimChat = (items: readonly ChatItem[]): ChatItem[] => items.slice(-KEEP_ITEMS);

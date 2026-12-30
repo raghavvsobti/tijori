@@ -1,3 +1,4 @@
+import { PLAY_BUILD } from './distribution';
 import { Linking, Platform } from 'react-native';
 import * as Updates from 'expo-updates';
 import { Paths } from 'expo-file-system';
@@ -46,7 +47,7 @@ async function findApk(): Promise<ApkRelease | null> {
 
 /** Looks for a newer APK, then for an OTA update. Downloads the OTA update so one tap restarts into it. Android only. */
 export async function findUpdate(): Promise<Found> {
-  if (Platform.OS !== 'android') return { kind: 'none' };
+  if (PLAY_BUILD || Platform.OS !== 'android') return { kind: 'none' };
   const apk = await findApk().catch(() => null);
   if (apk) return { kind: 'apk', release: apk };
   if (!Updates.isEnabled) return { kind: 'none' };
@@ -64,6 +65,7 @@ export const restartIntoUpdate = (): Promise<void> => Updates.reloadAsync();
  * Returns 'allow' when the user must first let Tijori install apps.
  */
 export async function installRelease(release: ApkRelease, onProgress: (share: number) => void): Promise<'started' | 'allow' | 'browser'> {
+  if (PLAY_BUILD) throw new Error('Update Tijori through Google Play.');
   if (!canInstallApk()) {
     await Linking.openURL(release.url);
     return 'browser';

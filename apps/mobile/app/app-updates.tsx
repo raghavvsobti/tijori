@@ -1,3 +1,4 @@
+import { PLAY_BUILD } from '../lib/distribution';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -17,7 +18,7 @@ export default function AppUpdates() {
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState('');
 
-  const on = Platform.OS !== 'web' && Updates.isEnabled;
+  const on = !PLAY_BUILD && Platform.OS !== 'web' && Updates.isEnabled;
   const facts: [string, string][] = [
     ['Updates', on ? 'On' : Platform.OS === 'web' ? 'Not used on the web' : 'Off in this build'],
     ['Running', Updates.isEmbeddedLaunch ? 'The code built into the app' : 'A downloaded update'],
@@ -30,6 +31,7 @@ export default function AppUpdates() {
   if (Updates.isEmergencyLaunch) facts.push(['Problem', `The last update failed to start, so Tijori went back to the built-in code. ${Updates.emergencyLaunchReason ?? ''}`.trim()]);
 
   const check = async () => {
+    if (PLAY_BUILD) return;
     setBusy(true);
     setStatus('Checking…');
     try {
@@ -82,7 +84,7 @@ export default function AppUpdates() {
   return (
     <SheetScreen testID="updates.screen" title="App updates" left={<NavLink label="Done" onPress={() => router.back()} testID="updates.close" />}>
       <Text style={{ fontSize: 15, lineHeight: 22, color: p.text, paddingHorizontal: 4 }}>
-        Small changes reach Tijori without a new APK. They download when you open the app, and show up the next time you open it. Tap the button to get them now.
+        {PLAY_BUILD ? 'Google Play manages updates for this version.' : 'Small changes reach Tijori without a new APK. They download when you open the app, and show up the next time you open it. Tap the button to get them now.'}
       </Text>
       <Card style={{ paddingVertical: 4 }}>
         {facts.map(([k, v], i) => (

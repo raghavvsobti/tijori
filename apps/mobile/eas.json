@@ -40,6 +40,20 @@
         "NPM_CONFIG_NODE_LINKER": "hoisted"
       },
       "channel": "production"
+    },
+    "play": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "pnpm": "10.28.0",
+      "node": "22.14.0",
+      "env": {
+        "NPM_CONFIG_NODE_LINKER": "hoisted",
+        "EXPO_PUBLIC_TIJORI_PLAY": "1"
+      },
+      "channel": "play"
     }
   },
   "submit": {

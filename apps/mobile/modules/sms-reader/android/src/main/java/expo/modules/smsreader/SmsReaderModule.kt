@@ -71,19 +71,23 @@ class SmsReaderModule : Module() {
 
     // Android asks once if Tijori may install apps. False until the user allows it.
     Function("canInstallApps") {
-      if (Build.VERSION.SDK_INT >= 26) reactContext().packageManager.canRequestPackageInstalls() else true
+      if (playBuild()) false else if (Build.VERSION.SDK_INT >= 26) reactContext().packageManager.canRequestPackageInstalls() else true
     }
 
     // Opens the setting where the user allows Tijori to install apps.
     Function("openInstallSettings") {
-      val ctx = reactContext()
-      val i = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
-      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      ctx.startActivity(i)
+      if (!playBuild()) {
+        val ctx = reactContext()
+        val i = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(i)
+      }
+      null
     }
 
     // Hands a downloaded APK (as a content:// address) to Android's installer.
     Function("installApk") { contentUri: String ->
+      if (playBuild()) return@Function
       val i = Intent(Intent.ACTION_VIEW)
       i.setDataAndType(Uri.parse(contentUri), "application/vnd.android.package-archive")
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -95,11 +99,14 @@ class SmsReaderModule : Module() {
 
     // UPI app notifications (Google Pay, PhonePe, Paytm, BHIM). Needs Notification access, which
     // only the user can turn on, in system settings.
-    Function("isNotificationAccessGranted") { UpiNotificationListener.isEnabled(reactContext()) }
+    Function("isNotificationAccessGranted") { !playBuild() && UpiNotificationListener.isEnabled(reactContext()) }
 
     Function("openNotificationAccessSettings") {
-      val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      reactContext().startActivity(intent)
+      if (!playBuild()) {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        reactContext().startActivity(intent)
+      }
+      null
     }
 
     // Transaction alerts.
@@ -175,19 +182,20 @@ class SmsReaderModule : Module() {
       }
     }
 
-    Function("setWatch") { senders: List<String>, tracking: Boolean -> Notifier.setWatch(reactContext(), senders, tracking) }
+    Function("setWatch") { senders: List<String>, tracking: Boolean -> if (!playBuild()) Notifier.setWatch(reactContext(), senders, tracking) }
 
     // Notifications that came while the app was closed, oldest first. Clears the queue.
-    Function("drainUpiNotifications") { UpiNotificationListener.drain(reactContext()) }
+    Function("drainUpiNotifications") { if (playBuild()) emptyList<Map<String, Any>>() else UpiNotificationListener.drain(reactContext()) }
 
-    Function("lastUpiNotification") { UpiNotificationListener.last(reactContext()) }
+    Function("lastUpiNotification") { if (playBuild()) null else UpiNotificationListener.last(reactContext()) }
 
     AsyncFunction("getPermissionStatus") { promise: expo.modules.kotlin.Promise ->
       promise.resolve(if (hasPermission()) "granted" else "undetermined")
     }
 
     AsyncFunction("requestPermission") { promise: expo.modules.kotlin.Promise ->
-      Permissions.askForPermissionsWithPermissionsManager(appContext.permissions, promise, *SMS_PERMISSIONS)
+      if (playBuild()) promise.resolve(mapOf("status" to "denied", "granted" to false))
+      else Permissions.askForPermissionsWithPermissionsManager(appContext.permissions, promise, *SMS_PERMISSIONS)
     }
 
     // sinceMillis: only messages strictly newer than this (epoch millis). 0 reads the whole inbox.
@@ -211,7 +219,7 @@ class SmsReaderModule : Module() {
     // the first addSmsReceivedListener() call triggers OnStartObserving, the last removal triggers
     // OnStopObserving (Expo Modules API semantics — both can fire multiple times, hence the guard).
     OnStartObserving {
-      if (!receiverRegistered) {
+      if (!playBuild() && !receiverRegistered) {
         SmsReceiver.register(reactContext()) { sender, body, receivedAtMillis ->
           sendEvent("onSmsReceived", mapOf("sender" to sender, "body" to body, "receivedAtMillis" to receivedAtMillis.toDouble()))
         }
@@ -240,8 +248,14 @@ class SmsReaderModule : Module() {
   private fun reactContext(): Context =
     appContext.reactContext ?: throw IllegalStateException("SmsReader: no react context available")
 
+  @Suppress("DEPRECATION")
+  private fun playBuild(): Boolean {
+    val ctx = reactContext()
+    return ctx.packageManager.getApplicationInfo(ctx.packageName, PackageManager.GET_META_DATA).metaData?.getBoolean("tijori.playBuild", false) ?: false
+  }
+
   private fun hasPermission(): Boolean =
-    SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(reactContext(), it) == PackageManager.PERMISSION_GRANTED }
+    !playBuild() && SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(reactContext(), it) == PackageManager.PERMISSION_GRANTED }
 
   /** Oldest-first backlog read over content://sms/inbox, the standard Android SMS provider. */
   private fun readInbox(sinceMillis: Long): List<Map<String, Any>> {

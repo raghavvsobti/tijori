@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Account, Category, Entry } from '@tijori/core';
-import { historyFor, type ChatItem } from './config';
+import { historyFor, requestContext, retryQuestion, type ChatItem } from './config';
 import { PART_SIZE, closeFiles, fileNote, keepOpen, openFile, partsOf, rowsToText, type OpenFile } from './files';
+import { ask as askEngine } from './engine';
 import { start } from './providers';
 import { runTool, systemPrompt, toolsFor, type Book, type Card } from './tools';
-import type { FetchLike } from './types';
+import type { FetchLike, ProviderId } from './types';
 
 const accounts: Account[] = [
   { id: 'liv', profileId: 'me', currency: 'AED', kind: 'bank', institution: 'Liv', last4: '4821', smsSenders: [] },
@@ -32,7 +33,7 @@ const book = (o: Partial<Book> = {}): Book => ({
   ...o,
 });
 const run = (name: string, args: Record<string, unknown>, o: Partial<Book> = {}) => runTool(book(o), { id: 't', name, args });
-const user = (id: string, t: string, files?: OpenFile[]): ChatItem => ({ id, role: 'user', text: t, at: '', ...(files ? { files } : {}) });
+const user = (id: string, t: string, files?: OpenFile[], provider: ProviderId = 'claude'): ChatItem => ({ id, role: 'user', provider, text: t, at: '', ...(files ? { files } : {}) });
 
 afterEach(closeFiles);
 
@@ -48,21 +49,65 @@ describe('files in the chat', () => {
 
   it('sends the words with the new question, and only a pointer with later ones', () => {
     keepOpen(text);
-    const first = historyFor([user('1', 'What is this?', [text])]);
+    const first = historyFor([user('1', 'What is this?', [text])], 'claude');
     expect(first[0]!.text).toContain('2026-12-01,12.00');
-    const later = historyFor([user('1', 'What is this?', [text]), { id: '2', role: 'assistant', text: 'A list.', at: '' }, user('3', 'Add it')]);
+    const later = historyFor([user('1', 'What is this?', [text]), { id: '2', role: 'assistant', provider: 'claude', text: 'A list.', at: '' }, user('3', 'Add it')], 'claude');
     expect(later[0]!.text).not.toContain('12.00');
-    expect(later[0]!.text).toContain('Call read_file');
+    expect(later[0]!.text).toContain('attach it again');
     closeFiles();
     expect(fileNote(text, true)).toContain('no longer open');
   });
 
-  it('keeps the newest picture for follow-up questions', () => {
+  it('only sends pictures explicitly attached to the current question or retry', () => {
     const old = { ...photo, id: 'f0' };
     keepOpen(old);
     keepOpen(photo);
-    const h = historyFor([user('1', 'a', [old]), user('2', 'b', [photo]), user('3', 'c')]);
-    expect(h.map((t) => t.media?.length ?? 0)).toEqual([0, 1, 0]);
+    const h = historyFor([user('1', 'a', [old]), user('2', 'b', [photo]), user('3', 'c')], 'claude');
+    expect(h.map((t) => t.media?.length ?? 0)).toEqual([0, 0, 0]);
+    expect(historyFor([user('1','a',[old]), user('2','b',[photo])], 'claude').map(t => t.media?.length ?? 0)).toEqual([0,1]);
+  });
+
+  it('isolates old provider text, cards, raw receipt bytes and file tools in the actual request', async () => {
+    keepOpen(text);
+    keepOpen(photo);
+    const items: ChatItem[] = [
+      {id:'legacy', role:'user', text:'LEGACY_PRIVATE', at:''},
+      user('1','CLAUDE_PRIVATE',[photo,text]),
+      {id:'2', role:'assistant', provider:'claude', text:'PRIVATE_ANSWER', at:'', cards:[{type:'entry', id:'prior-card', status:'saved', draft:{kind:'expense', minor:4500, currency:'AED', accountId:'liv', categoryId:'food', merchant:'OLD_MERCHANT', date:'2026-12-22'}}]},
+      user('3','Neutral follow-up',undefined,'gemini'),
+    ];
+    const context = requestContext(items, 'gemini', () => book({files:[photo,text]}));
+    const bodies: string[] = [];
+    const fetch: FetchLike = async (_url, init) => {
+      bodies.push(init!.body!);
+      return { ok:true, status:200, text:async()=>'',json:async()=>({}),arrayBuffer:async()=>new ArrayBuffer(0),body:null };
+    };
+    await askEngine({provider:'gemini', key:'dummy', model:'m', ...context, fetch, onText:()=>{}, onStatus:()=>{}, onCards:()=>{}});
+    const payload = bodies.join('\n');
+    expect(payload).toContain('Neutral follow-up');
+    for (const marker of ['LEGACY_PRIVATE','CLAUDE_PRIVATE','PRIVATE_ANSWER','OLD_MERCHANT','QUJD','dec.csv','pay.png','read_file']) expect(payload).not.toContain(marker);
+    const back = requestContext([...items,user('4','Back to Claude')], 'claude', () => book({files:[photo,text]}));
+    expect(JSON.stringify(back.history)).toContain('PRIVATE_ANSWER');
+    expect(JSON.stringify(back.history)).toContain('OLD_MERCHANT');
+    expect(JSON.stringify(back.history)).not.toContain('Neutral follow-up');
+    expect(JSON.stringify(back.history)).not.toContain('QUJD');
+    expect(back.book().files).toEqual([]);
+    const explicit = requestContext([...items,user('5','Read this', [photo], 'gemini')], 'gemini', () => book({files:[photo,text]}));
+    expect(explicit.book().files).toEqual([photo]);
+    expect(JSON.stringify(explicit.history)).toContain('QUJD');
+  });
+
+  it('rejects a retry click on an older failure, a completed tail, or a different provider', () => {
+    keepOpen(photo);
+    const failed = (id: string): ChatItem => ({id, role:'assistant', provider:'claude', text:'Failed', failed:true, at:''});
+    const items = [user('first','Older question'), failed('old-error'), user('latest','Receipt',[photo]), failed('last-error')];
+    expect(retryQuestion(items, 'old-error', 'claude')).toBeUndefined();
+    expect(retryQuestion(items, 'last-error', 'gemini')).toBeUndefined();
+    expect(retryQuestion(items, 'last-error', 'claude')?.id).toBe('latest');
+    // If a different question/answer lands during key lookup, the previously valid click is stale.
+    const after = [...items, user('new','Other question'), {id:'done', role:'assistant', provider:'claude', text:'OK', at:''} as ChatItem];
+    expect(retryQuestion(after,'last-error','claude')).toBeUndefined();
+    expect(retryQuestion(after,'done','claude')).toBeUndefined();
   });
 
   it('a file cannot close its own frame, and only so many stay open', () => {

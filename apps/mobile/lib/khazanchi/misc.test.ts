@@ -61,18 +61,19 @@ describe('chat', () => {
 
   it('tells the model what happened to the cards it showed, and skips failed answers', () => {
     const items: ChatItem[] = [
-      { id: '1', role: 'user', text: 'add 45 car wash', at: '' },
+      { id: '1', role: 'user', provider: 'claude', text: 'add 45 car wash', at: '' },
       {
         id: '2',
         role: 'assistant',
+        provider: 'claude',
         text: 'Ready.',
         at: '',
         cards: [{ type: 'entry', id: 'c', status: 'saved', draft: { kind: 'expense', minor: 4500, currency: 'AED', accountId: 'a', categoryId: 'c', merchant: 'Car wash', date: '2026-12-22' } }],
       },
-      { id: '3', role: 'user', text: 'and fuel?', at: '' },
-      { id: '4', role: 'assistant', text: 'Could not reach Claude.', at: '', failed: true },
+      { id: '3', role: 'user', provider: 'claude', text: 'and fuel?', at: '' },
+      { id: '4', role: 'assistant', provider: 'claude', text: 'Could not reach Claude.', at: '', failed: true },
     ];
-    expect(historyFor(items)).toEqual([
+    expect(historyFor(items, 'claude')).toEqual([
       { role: 'user', text: 'add 45 car wash' },
       { role: 'assistant', text: 'Ready.\n[You showed an entry card: expense AED 45.00 at Car wash on 2026-12-22. The user saved it.]' },
       { role: 'user', text: 'and fuel?' },

@@ -1,3 +1,4 @@
+import { PLAY_BUILD } from '../../lib/distribution';
 import { Alert } from 'react-native';
 import { signOutHere } from '../../lib/cloud/leave';
 import { SESSION_KEY } from '../../lib/cloud/cloud';
@@ -125,7 +126,7 @@ export default function Settings() {
         <SettingRow testID="settings.guide" icon="book" iconTone="blue" label="Guide" hint="Short steps for every feature" onPress={() => router.push('/guide')} />
         <SettingRow testID="settings.tour" icon="gift" iconTone="pink" label="App tour" hint="Ten cards, one minute" onPress={() => router.push('/tour')} last />
       </Card>
-      {Platform.OS === 'web' ? null : (
+      {PLAY_BUILD || Platform.OS === 'web' ? null : (
         <View style={{ gap: 6 }}>
           <Card>
             <SettingRow label="Track bank messages" switchValue={trackingOn} onSwitch={setTracking} testID="settings.tracking" last />
@@ -147,12 +148,13 @@ export default function Settings() {
 
       <GroupLabel>Capture & setup</GroupLabel>
       <Card>
-        {Platform.OS === 'android' ? <SmsPermissionRow /> : null}
+        {!PLAY_BUILD && Platform.OS === 'android' ? <SmsPermissionRow /> : null}
+        {PLAY_BUILD ? <Text style={{ padding: 12, color: p.sub }}>Paste bank messages in Add expense/income or import statements. This version never reads your SMS inbox.</Text> : null}
         {Platform.OS === 'android' || Platform.OS === 'ios' ? <AlertsRow /> : null}
         {Platform.OS === 'ios' ? (
           <SettingRow testID="settings.iphone-sms" icon="sms" iconTone="green" label="Bank messages on iPhone" hint="A Shortcut hands each bank SMS to Tijori" value="Set up" onPress={() => router.push('/guide?topic=iphone-sms')} />
         ) : null}
-        {Platform.OS === 'android' ? (
+        {!PLAY_BUILD && Platform.OS === 'android' ? (
           <SettingRow testID="settings.upi" icon="bell" iconTone="purple" label="UPI apps" hint="Google Pay, PhonePe, Paytm" value={upiAccount(accounts) ? 'On' : 'Off'} onPress={() => router.push('/upi')} />
         ) : null}
         <SettingRow testID="settings.connect" icon="link" iconTone="green" label="Investments" hint="Zerodha, Groww, CAS statement" onPress={() => router.push('/connect')} />
@@ -243,7 +245,7 @@ export default function Settings() {
             onPress={() => router.push('/lock-door')}
           />
         ) : null}
-        <SettingRow testID="settings.updates" icon="refresh" iconTone="blue" label="App updates" hint="See which version runs, and get the newest now" onPress={() => router.push('/app-updates')} />
+        <SettingRow testID="settings.updates" icon="refresh" iconTone="blue" label="App updates" hint={PLAY_BUILD ? "Updates through Google Play" : "See which version runs, and get the newest now"} onPress={() => router.push('/app-updates')} />
         <SettingRow
           testID="settings.appIcon"
           icon="metal"

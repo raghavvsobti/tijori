@@ -1,3 +1,4 @@
+import { PLAY_BUILD } from '../lib/distribution';
 import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { Text } from '../components/text';
@@ -35,6 +36,7 @@ export default function Upi() {
 
   const link = (id: string | null) => linkUpi(accounts, id).forEach(saveAccount);
 
+  if (PLAY_BUILD) return <SheetScreen title="UPI payments" left={<NavLink label="Close" onPress={close} />}><Text>Paste the payment message in Add expense/income, or enter it manually. This version does not read other apps’ notifications.</Text></SheetScreen>;
   return (
     <SheetScreen testID="upi.screen" title="UPI apps" left={<NavLink label="Close" onPress={close} />}>
       <Text style={{ marginHorizontal: 4, fontSize: 15, lineHeight: 21, color: p.sub2 }}>

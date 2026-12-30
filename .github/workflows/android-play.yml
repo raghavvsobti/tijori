@@ -1,0 +1,57 @@
+name: Android Play AAB (verification)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - '.github/workflows/android-play.yml'
+      - 'scripts/check-play-manifest.py'
+      - 'pnpm-lock.yaml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: play-aab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_TIJORI_PLAY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile --node-linker=hoisted
+      - name: Play config and manual capture regression
+        run: pnpm exec vitest run apps/mobile/lib/play-distribution.test.ts apps/mobile/lib/pasted-sms.test.ts apps/mobile/lib/app-update.test.ts
+      - name: Generate native project
+        working-directory: apps/mobile
+        run: npx expo prebuild --clean --platform android --no-install
+      - name: Build verification AAB (not an upload-key artifact)
+        working-directory: apps/mobile/android
+        run: ./gradlew bundleRelease --build-cache
+      - name: Verify packaged manifest
+        env:
+          BUNDLE: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+        run: |
+          curl --fail --location --retry 3 -o /tmp/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          java -jar /tmp/bundletool.jar validate --bundle="$BUNDLE"
+          java -jar /tmp/bundletool.jar dump manifest --bundle="$BUNDLE" > /tmp/play-manifest.xml
+          python3 scripts/check-play-manifest.py /tmp/play-manifest.xml
+          java -jar /tmp/bundletool.jar dump config --bundle="$BUNDLE" | tee /tmp/play-config.txt
+          grep -q PAGE_ALIGNMENT_16K /tmp/play-config.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tijori-play-verification-aab-NOT-FOR-UPLOAD
+          path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
